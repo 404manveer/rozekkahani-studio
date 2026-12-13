@@ -19,12 +19,9 @@ token = os.environ["CF_API_TOKEN"]
 model = os.environ.get("IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell")
 url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model}"
 
-# Same seed for every scene of one story -> more consistent look
-seed = sum(ord(c) for c in story_id) % 100000
-
 os.makedirs("out", exist_ok=True)
 for i, prompt in enumerate(prompts, 1):
-    body = json.dumps({"prompt": prompt[:2000], "steps": 6, "seed": seed}).encode("utf-8")
+    body = json.dumps({"prompt": prompt[:2000], "steps": 6}).encode("utf-8")
     for attempt in (1, 2, 3):
         req = urllib.request.Request(
             url, data=body, method="POST",
