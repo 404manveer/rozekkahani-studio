@@ -15,7 +15,7 @@ jobs:
       STORY_ID: ${{ github.event.client_payload.id }}
       TITLE: ${{ github.event.client_payload.title }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Tell Telegram the job started
         run: |
@@ -42,6 +42,36 @@ jobs:
             -F "audio=@out/voice.mp3" \
             --form-string "title=${TITLE}" \
             --form-string "caption=🎙️ Voiceover ready: ${TITLE}"
+
+      - name: Tell Telegram images are starting
+        run: |
+          curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=🖼️ Making scene images..."
+
+      - name: Make scene images
+        env:
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: python3 scripts/images.py
+
+      - name: Send images to Telegram as an album
+        run: |
+          media="["
+          args=()
+          i=0
+          for f in out/scene_*.jpg; do
+            [ $i -gt 0 ] && media+=","
+            media+="{\"type\":\"photo\",\"media\":\"attach://p$i\"}"
+            args+=(-F "p$i=@$f")
+            i=$((i+1))
+          done
+          media+="]"
+          curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMediaGroup" \
+            -F "chat_id=${CHAT_ID}" \
+            --form-string "media=${media}" \
+            "${args[@]}"
 
       - name: Tell Telegram if something failed
         if: failure()
