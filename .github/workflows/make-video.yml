@@ -1,0 +1,23 @@
+name: Make video
+
+on:
+  repository_dispatch:
+    types: [make-video]   # triggered by the bot when you tap Approve
+  workflow_dispatch:      # lets you also run it manually from GitHub for testing
+
+jobs:
+  make-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Tell Telegram the job started
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+          STORY_ID: ${{ github.event.client_payload.id }}
+          TITLE: ${{ github.event.client_payload.title }}
+        run: |
+          curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=🎬 GitHub got story #${STORY_ID}: ${TITLE}
+          Video making will run here (next steps)."
