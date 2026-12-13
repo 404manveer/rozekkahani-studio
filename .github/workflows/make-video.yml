@@ -19,10 +19,15 @@ jobs:
 
       - name: Tell Telegram the job started
         run: |
-          curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${CHAT_ID}" \
             --data-urlencode "text=🎬 Studio started: ${TITLE} (#${STORY_ID})
           🎙️ Making voiceover..."
+
+      - name: Install video tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
 
       - name: Make voiceover
         env:
@@ -30,24 +35,11 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python3 scripts/voice.py
 
-      - name: Convert to MP3
-        run: |
-          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
-          ffmpeg -y -loglevel error -i out/voice.wav -codec:a libmp3lame -b:a 128k out/voice.mp3
-
-      - name: Send voiceover to Telegram
-        run: |
-          curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendAudio" \
-            -F "chat_id=${CHAT_ID}" \
-            -F "audio=@out/voice.mp3" \
-            --form-string "title=${TITLE}" \
-            --form-string "caption=🎙️ Voiceover ready: ${TITLE}"
-
       - name: Tell Telegram images are starting
         run: |
-          curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${CHAT_ID}" \
-            --data-urlencode "text=🖼️ Making scene images..."
+            --data-urlencode "text=🖼️ Voice ready. Making scene images..."
 
       - name: Make scene images
         env:
@@ -56,26 +48,30 @@ jobs:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: python3 scripts/images.py
 
-      - name: Send images to Telegram as an album
+      - name: Tell Telegram video is rendering
         run: |
-          media="["
-          args=()
-          i=0
-          for f in out/scene_*.jpg; do
-            [ $i -gt 0 ] && media+=","
-            media+="{\"type\":\"photo\",\"media\":\"attach://p$i\"}"
-            args+=(-F "p$i=@$f")
-            i=$((i+1))
-          done
-          media+="]"
-          curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMediaGroup" \
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=🎞️ Images ready. Rendering video (2–4 min)..."
+
+      - name: Render video
+        env:
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+        run: python3 scripts/render.py
+
+      - name: Send video to Telegram
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" \
             -F "chat_id=${CHAT_ID}" \
-            --form-string "media=${media}" \
-            "${args[@]}"
+            -F "video=@out/final.mp4" \
+            -F "supports_streaming=true" \
+            -F "width=1080" \
+            -F "height=1920" \
+            --form-string "caption=🎬 ${TITLE}: preview ready! (#${STORY_ID})"
 
       - name: Tell Telegram if something failed
         if: failure()
         run: |
-          curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${CHAT_ID}" \
             --data-urlencode "text=❌ Studio job failed for #${STORY_ID}. Open GitHub → Actions to see why."
