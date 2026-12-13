@@ -2,22 +2,50 @@ name: Make video
 
 on:
   repository_dispatch:
-    types: [make-video]   # triggered by the bot when you tap Approve
-  workflow_dispatch:      # lets you also run it manually from GitHub for testing
+    types: [make-video]
+  workflow_dispatch:
 
 jobs:
   make-video:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      STORY_ID: ${{ github.event.client_payload.id }}
+      TITLE: ${{ github.event.client_payload.title }}
     steps:
+      - uses: actions/checkout@v4
+
       - name: Tell Telegram the job started
-        env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
-          STORY_ID: ${{ github.event.client_payload.id }}
-          TITLE: ${{ github.event.client_payload.title }}
         run: |
           curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${CHAT_ID}" \
-            --data-urlencode "text=🎬 GitHub got story #${STORY_ID}: ${TITLE}
-          Video making will run here (next steps)."
+            --data-urlencode "text=🎬 Studio started: ${TITLE} (#${STORY_ID})
+          🎙️ Making voiceover..."
+
+      - name: Make voiceover
+        env:
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 scripts/voice.py
+
+      - name: Convert to MP3
+        run: |
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          ffmpeg -y -loglevel error -i out/voice.wav -codec:a libmp3lame -b:a 128k out/voice.mp3
+
+      - name: Send voiceover to Telegram
+        run: |
+          curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendAudio" \
+            -F "chat_id=${CHAT_ID}" \
+            -F "audio=@out/voice.mp3" \
+            --form-string "title=${TITLE}" \
+            --form-string "caption=🎙️ Voiceover ready: ${TITLE}"
+
+      - name: Tell Telegram if something failed
+        if: failure()
+        run: |
+          curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=❌ Studio job failed for #${STORY_ID}. Open GitHub → Actions to see why."
