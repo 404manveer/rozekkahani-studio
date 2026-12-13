@@ -21,6 +21,9 @@ url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model}"
 
 os.makedirs("out", exist_ok=True)
 for i, prompt in enumerate(prompts, 1):
+        # Remove "Name:" labels (e.g. "Maya: ", "Stray Puppy: ") so the model doesn't write them on the image
+    prompt = re.sub(r"\b[A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)?:\s+", "", prompt)
+    prompt += " No text, no letters, no names, no watermark, no signature."
     body = json.dumps({"prompt": prompt[:2000], "steps": 6}).encode("utf-8")
     for attempt in (1, 2, 3):
         req = urllib.request.Request(
