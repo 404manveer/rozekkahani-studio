@@ -68,8 +68,7 @@ for i, (img, dur) in enumerate(zip(images, scene_durs), 1):
     ], check=True)
     clips.append(out)
     print(f"Clip {i}/{n} done")
-
-# ---- 3. Join clips + voiceover ----
+# ---- 3. Join clips + voiceover (audio in Facebook's format: AAC, stereo, 48 kHz) ----
 with open("out/clips.txt", "w") as f:
     f.writelines(f"file '{os.path.basename(c)}'\n" for c in clips)
 
@@ -79,12 +78,24 @@ def final(crf):
         "-f", "concat", "-safe", "0", "-i", "out/clips.txt",
         "-i", "out/voice.wav",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "128k",
+        "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
         "-shortest", "-movflags", "+faststart", "out/final.mp4",
     ], check=True)
 
 final(22)
 size_mb = os.path.getsize("out/final.mp4") / 1e6
+if size_mb > 48:   # Telegram bots can send max 50 MB
+    print(f"{size_mb:.1f} MB is too big, re-encoding smaller")
+    final(28)
+
+# ---- 4. Facebook Reels must be 3–90 seconds ----
+video_dur = float(subprocess.check_output([
+    "ffprobe", "-v", "error", "-show_entries", "format=duration",
+    "-of", "default=nw=1:nk=1", "out/final.mp4"]).decode().strip())
+print(f"Saved out/final.mp4 ({os.path.getsize('out/final.mp4') / 1e6:.1f} MB, {video_dur:.1f}s)")
+if video_dur > 90:
+    sys.exit(f"Video is {video_dur:.0f}s. Facebook Reels must be 90 seconds or less. "
+             "Use Edit to shorten the story, then approve again.")
 if size_mb > 48:   # Telegram bots can send max 50 MB
     print(f"{size_mb:.1f} MB is too big, re-encoding smaller")
     final(28)
