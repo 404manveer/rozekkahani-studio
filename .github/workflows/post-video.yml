@@ -1,0 +1,48 @@
+name: Post video
+
+on:
+  repository_dispatch:
+    types: [post-video]
+
+permissions:
+  actions: read      # needed to download the video saved by the "Make video" run
+  contents: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      STORY_ID: ${{ github.event.client_payload.id }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download the rendered video
+        uses: actions/download-artifact@v4
+        with:
+          name: video-${{ github.event.client_payload.id }}
+          run-id: ${{ github.event.client_payload.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: out
+
+      - name: Publish Reel to Facebook
+        env:
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+        run: python3 scripts/post_facebook.py
+
+      - name: Tell Telegram the result
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=$(cat out/post_result.txt)"
+
+      - name: Tell Telegram if something failed
+        if: failure()
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=❌ Posting failed for #${STORY_ID}. Open GitHub → Actions → Post video to see why."
