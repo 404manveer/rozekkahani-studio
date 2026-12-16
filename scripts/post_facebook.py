@@ -1,0 +1,87 @@
+"""
+Publishes out/final.mp4 as a Reel on the Roz Ek Kahani Facebook Page,
+using Meta's Reels Publishing API:
+  1) start an upload session  2) upload the file  3) publish  4) wait until it's live
+"""
+import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+
+VERSION = "v25.0"
+GRAPH = f"https://graph.facebook.com/{VERSION}"
+
+page_id = os.environ["FB_PAGE_ID"].strip()
+token = os.environ["FB_PAGE_TOKEN"].strip()
+payload = json.loads(os.environ.get("PAYLOAD") or "{}")
+caption = (payload.get("caption") or payload.get("title") or "").strip()
+video_path = "out/final.mp4"
+
+def call(method, url, data=None, headers=None, body=None):
+    """Small helper; never prints the token."""
+    headers = dict(headers or {})
+    if data is not None:
+        body = urllib.parse.urlencode(data).encode("utf-8")
+        headers["content-type"] = "application/x-www-form-urlencoded"
+    req = urllib.request.Request(url, data=body, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        where = url.split("?")[0]
+        sys.exit(f"Facebook error {e.code} at {where}: {e.read().decode()[:500]}")
+
+# 1) Start an upload session
+start = call("POST", f"{GRAPH}/{page_id}/video_reels",
+             data={"upload_phase": "start", "access_token": token})
+video_id = start.get("video_id")
+if not video_id:
+    sys.exit("Could not start upload: " + json.dumps(start)[:300])
+print("Upload session started, video_id:", video_id)
+
+# 2) Upload the video file
+with open(video_path, "rb") as f:
+    data = f.read()
+up = call("POST", f"https://rupload.facebook.com/video-upload/{VERSION}/{video_id}",
+          headers={"Authorization": f"OAuth {token}", "offset": "0", "file_size": str(len(data))},
+          body=data)
+if not up.get("success"):
+    sys.exit("Upload failed: " + json.dumps(up)[:300])
+print(f"Uploaded {len(data) / 1e6:.1f} MB")
+
+# 3) Publish it as a Reel with the story caption
+pub = call("POST", f"{GRAPH}/{page_id}/video_reels", data={
+    "upload_phase": "finish",
+    "video_id": video_id,
+    "video_state": "PUBLISHED",
+    "description": caption,
+    "access_token": token,
+})
+if not pub.get("success"):
+    sys.exit("Publish failed: " + json.dumps(pub)[:300])
+print("Publish requested, waiting for Facebook to process...")
+
+# 4) Wait until Facebook finishes processing (up to ~6 minutes)
+link = f"https://www.facebook.com/reel/{video_id}"
+state = "processing"
+for _ in range(36):
+    time.sleep(10)
+    st = call("GET", f"{GRAPH}/{video_id}?" + urllib.parse.urlencode(
+        {"fields": "status,permalink_url", "access_token": token}))
+    status = st.get("status") or {}
+    publishing = (status.get("publishing_phase") or {}).get("status")
+    processing = (status.get("processing_phase") or {}).get("status")
+    print("Status:", status.get("video_status"), "| processing:", processing, "| publishing:", publishing)
+    if "error" in (status.get("video_status"), processing, publishing):
+        sys.exit("Facebook processing error: " + json.dumps(status)[:500])
+    if st.get("permalink_url"):
+        p = st["permalink_url"]
+        link = p if p.startswith("http") else "https://www.facebook.com" + p
+    if publishing == "complete":
+        state = "live"
+        break
+
+os.makedirs("out", exist_ok=True)
+with open("out/post_result.txt", "w", encoding="utf-8") as f:
+    if state == "live":
+        f.write(f"✅ Posted on Facebook!\n{link}")
+    else:
+        f.write(f"📤 Uploaded. Facebook is still processing it, so it should appear in a few minutes.\n{link}")
+print("Done:", state, link)
