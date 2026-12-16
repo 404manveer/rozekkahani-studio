@@ -59,15 +59,24 @@ jobs:
           PAYLOAD: ${{ toJSON(github.event.client_payload) }}
         run: python3 scripts/render.py
 
-      - name: Send video to Telegram
+      - name: Keep the video for posting (3 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-${{ github.event.client_payload.id }}
+          path: out/final.mp4
+          retention-days: 3
+
+      - name: Send video to Telegram with Post / Reject buttons
         run: |
+          KEYBOARD="{\"inline_keyboard\":[[{\"text\":\"📤 Post to Facebook\",\"callback_data\":\"post:${STORY_ID}:${GITHUB_RUN_ID}\"},{\"text\":\"❌ Reject\",\"callback_data\":\"reject:${STORY_ID}\"}]]}"
           curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" \
             -F "chat_id=${CHAT_ID}" \
             -F "video=@out/final.mp4" \
             -F "supports_streaming=true" \
             -F "width=1080" \
             -F "height=1920" \
-            --form-string "caption=🎬 ${TITLE}: preview ready! (#${STORY_ID})"
+            --form-string "caption=🎬 ${TITLE}: preview ready! (#${STORY_ID})" \
+            --form-string "reply_markup=${KEYBOARD}"
 
       - name: Tell Telegram if something failed
         if: failure()
