@@ -81,7 +81,8 @@ print("Container created:", creation_id)
 with open(video_path, "rb") as f:
     data = f.read()
 up = call("POST", f"https://rupload.facebook.com/ig-api-upload/{VERSION}/{creation_id}",
-          headers={"Authorization": f"OAuth {token}", "offset": "0", "file_size": str(len(data))},
+          headers={"Authorization": f"OAuth {token}", "offset": "0", "file_size": str(len(data)),
+                   "Content-Type": "application/octet-stream"},
           body=data)
 if not up.get("success"):
     result("\u274c Instagram upload failed: " + json.dumps(up)[:300])
