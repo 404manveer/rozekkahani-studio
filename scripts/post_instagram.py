@@ -2,8 +2,8 @@
 Publishes out/final.mp4 as a Reel on the Roz Ek Kahani Instagram account
 (rozekkahani.official), using Meta's Instagram Content Publishing API:
   1) find the Instagram account linked to the Page
-  2) create a Reels container (resumable upload, AI label on)
-  3) upload the file  4) wait until processed  5) publish
+  2) get the video link from the Facebook Reel just posted
+  3) create a Reels container from that link (AI label on)  4) wait until processed  5) publish
 Never prints the token. Writes a one-line result to out/ig_result.txt.
 """
 import json, os, sys, time, urllib.error, urllib.parse, urllib.request
@@ -55,10 +55,26 @@ if not ig_id:
     result("\u26a0\ufe0f No Instagram account is linked to the Page, so Instagram was skipped.")
     sys.exit(0)
 
-# 2) Create a Reels container with the AI label
+# 2) Get a public link to the same video from the Facebook Reel we just posted
+#    (Instagram fetches the video from this link itself; no direct upload needed)
+source = None
+for _ in range(12):
+    reels = call("GET", f"{GRAPH}/{page_id}/video_reels?" + urllib.parse.urlencode(
+        {"fields": "id,source,created_time", "limit": "1", "access_token": token}), soft=True)
+    items = reels.get("data") or []
+    if items and items[0].get("source"):
+        source = items[0]["source"]
+        break
+    time.sleep(10)
+if not source:
+    result("\u274c Could not get the video link from Facebook, so Instagram was skipped.")
+    sys.exit(1)
+print("Got the Facebook video link")
+
+# 3) Create a Reels container with the AI label
 container = {
     "media_type": "REELS",
-    "upload_type": "resumable",
+    "video_url": source,
     "caption": caption,
     "share_to_feed": "true",
     "is_ai_generated": "true",  # Meta "AI info" label: our narration is a realistic AI voice
@@ -76,18 +92,6 @@ if not creation_id:
     result("\u274c Could not create Instagram container: " + json.dumps(c)[:300])
     sys.exit(1)
 print("Container created:", creation_id)
-
-# 3) Upload the video file
-with open(video_path, "rb") as f:
-    data = f.read()
-up = call("POST", f"https://rupload.facebook.com/ig-api-upload/{VERSION}/{creation_id}",
-          headers={"Authorization": f"OAuth {token}", "offset": "0", "file_size": str(len(data)),
-                   "Content-Type": "application/octet-stream"},
-          body=data)
-if not up.get("success"):
-    result("\u274c Instagram upload failed: " + json.dumps(up)[:300])
-    sys.exit(1)
-print(f"Uploaded {len(data) / 1e6:.1f} MB")
 
 # 4) Wait until Instagram has processed it (up to ~6 minutes)
 status = "IN_PROGRESS"
