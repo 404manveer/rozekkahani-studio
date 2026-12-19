@@ -40,6 +40,21 @@ jobs:
             --data-urlencode "chat_id=${CHAT_ID}" \
             --data-urlencode "text=$(cat out/post_result.txt)"
 
+      - name: Publish Reel to Instagram
+        continue-on-error: true   # an Instagram problem never blocks the Facebook post
+        env:
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+        run: python3 scripts/post_instagram.py
+
+      - name: Tell Telegram the Instagram result
+        run: |
+          [ -f out/ig_result.txt ] || echo "❌ Instagram posting failed. Open GitHub → Actions → Post video to see why." > out/ig_result.txt
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=$(cat out/ig_result.txt)"
+
       - name: Tell Telegram if something failed
         if: failure()
         run: |
