@@ -5,16 +5,20 @@ using Meta's Reels Publishing API:
 """
 import json, os, sys, time, urllib.error, urllib.parse, urllib.request
 
-VERSION = "v25.0"
+VERSION = "v26.0"
 GRAPH = f"https://graph.facebook.com/{VERSION}"
 
 page_id = os.environ["FB_PAGE_ID"].strip()
 token = os.environ["FB_PAGE_TOKEN"].strip()
 payload = json.loads(os.environ.get("PAYLOAD") or "{}")
 caption = (payload.get("caption") or payload.get("title") or "").strip()
+# Transparency note for viewers (Meta also gets the AI flag below)
+AI_NOTE = "\U0001F916 AI-assisted story"
+if AI_NOTE not in caption:
+    caption = (caption + "\n\n" + AI_NOTE).strip()
 video_path = "out/final.mp4"
 
-def call(method, url, data=None, headers=None, body=None):
+def call(method, url, data=None, headers=None, body=None, soft=False):
     """Small helper; never prints the token."""
     headers = dict(headers or {})
     if data is not None:
@@ -25,6 +29,8 @@ def call(method, url, data=None, headers=None, body=None):
         with urllib.request.urlopen(req, timeout=300) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
+        if soft:
+            return {"error": e.read().decode()[:500]}
         where = url.split("?")[0]
         sys.exit(f"Facebook error {e.code} at {where}: {e.read().decode()[:500]}")
 
@@ -47,13 +53,20 @@ if not up.get("success"):
 print(f"Uploaded {len(data) / 1e6:.1f} MB")
 
 # 3) Publish it as a Reel with the story caption
-pub = call("POST", f"{GRAPH}/{page_id}/video_reels", data={
+finish = {
     "upload_phase": "finish",
     "video_id": video_id,
     "video_state": "PUBLISHED",
     "description": caption,
+    "is_ai_generated": "true",  # Meta "AI info" label: our narration is a realistic AI voice
     "access_token": token,
-})
+}
+pub = call("POST", f"{GRAPH}/{page_id}/video_reels", data=finish, soft=True)
+if "error" in pub:
+    print("Publish with AI label failed, retrying without it:", pub["error"][:200])
+    finish.pop("is_ai_generated")
+    pub = call("POST", f"{GRAPH}/{page_id}/video_reels", data=finish)
+    pub["ai_label_missing"] = True
 if not pub.get("success"):
     sys.exit("Publish failed: " + json.dumps(pub)[:300])
 print("Publish requested, waiting for Facebook to process...")
@@ -84,4 +97,6 @@ with open("out/post_result.txt", "w", encoding="utf-8") as f:
         f.write(f"✅ Posted on Facebook!\n{link}")
     else:
         f.write(f"📤 Uploaded. Facebook is still processing it, so it should appear in a few minutes.\n{link}")
+    if pub.get("ai_label_missing"):
+        f.write("\n\u26a0\ufe0f AI label could not be set automatically. Add it in the Reel's settings.")
 print("Done:", state, link)
