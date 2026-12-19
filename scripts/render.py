@@ -79,7 +79,7 @@ def final(crf):
         "-i", "out/voice.wav",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
-        "-shortest", "-movflags", "+faststart", "out/final.mp4",
+        "-shortest", "-use_editlist", "0", "-movflags", "+faststart", "out/final.mp4",
     ], check=True)
 
 final(22)
