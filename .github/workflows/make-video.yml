@@ -8,7 +8,7 @@ on:
 jobs:
   make-video:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 20
     env:
       BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
       CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
@@ -35,42 +35,26 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python3 scripts/voice.py
 
-      - name: Tell Telegram animation is starting
+      - name: Tell Telegram images are starting
         run: |
           curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${CHAT_ID}" \
-            --data-urlencode "text=🎞️ Voice ready. Animating Munni & Tommy (about 8-12 min)..."
-
-      # New: character animation engine. If anything goes wrong here, the old image slideshow below takes over.
-      - name: Animate with the Munni & Tommy engine
-        id: engine
-        continue-on-error: true
-        timeout-minutes: 30
-        env:
-          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
-        run: |
-          unzip -q -o engine.zip
-          pip install --quiet numpy scipy
-          (cd engine && npm install --no-audit --no-fund --silent)
-          python3 engine/run_engine.py
-
-      - name: Tell Telegram the engine failed (using images instead)
-        if: steps.engine.outcome != 'success'
-        run: |
-          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
-            --data-urlencode "chat_id=${CHAT_ID}" \
-            --data-urlencode "text=⚠️ Animation engine failed for #${STORY_ID}. Switching to the image video instead..."
+            --data-urlencode "text=🖼️ Voice ready. Making scene images..."
 
       - name: Make scene images
-        if: steps.engine.outcome != 'success'
         env:
           PAYLOAD: ${{ toJSON(github.event.client_payload) }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: python3 scripts/images.py
 
-      - name: Render video (image fallback)
-        if: steps.engine.outcome != 'success'
+      - name: Tell Telegram rendering
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=🎬 Images ready. Rendering the video..."
+
+      - name: Render video
         env:
           PAYLOAD: ${{ toJSON(github.event.client_payload) }}
         run: python3 scripts/render.py
