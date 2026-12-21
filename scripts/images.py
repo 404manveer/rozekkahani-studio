@@ -22,7 +22,7 @@ account = os.environ["CF_ACCOUNT_ID"]
 token = os.environ["CF_API_TOKEN"]
 BASE = os.environ.get("CF_API_BASE", "https://api.cloudflare.com/client/v4")
 TEXT_MODEL = os.environ.get("IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell")
-REF_MODEL = os.environ.get("REF_IMAGE_MODEL", "@cf/black-forest-labs/flux-2-klein-9b")
+REF_MODEL = os.environ.get("REF_IMAGE_MODEL", "@cf/black-forest-labs/flux-2-klein-4b")
 USE_REFS = os.environ.get("USE_REFS", "1") != "0"
 W, H = 864, 1536  # 9:16, inside the model's 256-1920 limits
 
