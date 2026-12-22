@@ -1,0 +1,773 @@
+const MODEL = "gemini-3.5-flash-lite";
+const DAILY_CRON = "15 3 * * *";            // 8:45 AM India time: daily story
+const AUTO_WAIT_MS = 5 * 60 * 1000;         // autopilot waits 5 minutes for you
+
+// One genre per weekday (India time), so the Page gets variety automatically
+const GENRES = [
+  { label: "Inspiring", brief: "an inspiring story about hard work, courage or kindness, with fictional everyday characters" }, // Sunday
+  { label: "Moral", brief: "a moral / life-lesson story for the whole family" },                                              // Monday
+  { label: "Mystery", brief: "a light mystery or spooky story that is family-friendly (no gore, nothing too scary for kids)" }, // Tuesday
+  { label: "Emotional", brief: "an emotional story about family, friendship or sacrifice" },                                  // Wednesday
+  { label: "Village / folk", brief: "an ORIGINAL story set in Indian village life with a folk-tale feel (not a retelling of any famous tale)" }, // Thursday
+  { label: "Funny", brief: "a funny, light-hearted story with a clever twist at the end" },                                    // Friday
+  { label: "Kids adventure", brief: "a kids' adventure story with animals, nature or gentle magic" },                         // Saturday
+];
+
+export default {
+  async fetch(request, env, ctx) {
+    if (request.method !== "POST") {
+      return new Response("Roz Ek Kahani bot is running ✅");
+    }
+
+    // GitHub tells us a video preview was sent (used for auto-posting)
+    if (new URL(request.url).pathname === "/video-ready") {
+      const want = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(env.BOT_TOKEN)))].map(b => b.toString(16).padStart(2, "0")).join(""); if (request.headers.get("X-Studio-Secret") !== want) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const { id, run_id, msg_id } = await request.json();
+      ctx.waitUntil(onVideoReady(env, id, run_id, msg_id));
+      return new Response("ok");
+    }
+    if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) {
+      return new Response("Forbidden", { status: 403 });
+    }
+
+    const update = await request.json();
+
+    // 1) Button taps (Approve / Rewrite / Edit / Post / Reject)
+    if (update.callback_query) {
+      const cq = update.callback_query;
+      if (String(cq.from.id) !== String(env.OWNER_CHAT_ID)) {
+        await tg(env, "answerCallbackQuery", { callback_query_id: cq.id, text: "⛔ Private bot" });
+        return new Response("ok");
+      }
+      ctx.waitUntil(handleButton(env, cq));
+      return new Response("ok");
+    }
+
+    // 2) Normal text messages
+    const msg = update.message;
+    if (!msg?.text) return new Response("ok");
+
+    const chatId = msg.chat.id;
+    if (String(chatId) !== String(env.OWNER_CHAT_ID)) {
+      await sendMessage(env, chatId, "⛔ This is a private bot.");
+      return new Response("ok");
+    }
+
+    ctx.waitUntil(handleText(env, chatId, msg.text.trim()));
+    return new Response("ok");
+  },
+
+  // 3) Daily automatic story (runs on the Cron Trigger set in Cloudflare)
+  async scheduled(event, env, ctx) {
+    // Every-minute checker: auto-approve / auto-post anything waiting more than 5 minutes
+    if (event.cron !== DAILY_CRON) {
+      await processPending(env);
+      return;
+    }
+    try {
+      await autoStory(env, env.OWNER_CHAT_ID, "hi", 2);
+    } catch (err) {
+      console.log("Daily story error:", err.message);
+      await sendMessage(env, env.OWNER_CHAT_ID, "❌ Daily story failed: " + err.message);
+    }
+  },
+};
+
+/* ---------------- Text messages ---------------- */
+
+async function handleText(env, chatId, text) {
+  // Autopilot on/off: /autopilot on  |  /autopilot off  |  /autopilot
+  const ap = text.match(/^\/autopilot(?:\s+(on|off))?\s*$/i);
+  if (ap) {
+    if (ap[1]) {
+      const on = ap[1].toLowerCase() === "on";
+      await env.STORIES.put("autopilot", on ? "on" : "off");
+      if (!on) await env.STORIES.put("pending", "[]");
+      return sendMessage(env, chatId, on
+        ? "🤖 Autopilot ON\nIf you don't tap anything within 5 minutes, scripts are approved and videos are posted automatically."
+        : "✋ Autopilot OFF\nNothing happens without your tap.");
+    }
+    return sendMessage(env, chatId, `🤖 Autopilot is ${(await autopilotOn(env)) ? "ON" : "OFF"}.\nSend /autopilot on or /autopilot off`);
+  }
+
+  // Fresh story with no idea needed: /new  or  /new en
+  const n = text.match(/^\/new(?:\s+(hi|en))?\s*$/i);
+  if (n) {
+    await env.STORIES.delete(`pending_edit:${chatId}`);
+    await sendMessage(env, chatId, "💡 Finding a fresh idea and writing the story... (15–25 sec)");
+    try {
+      await autoStory(env, chatId, (n[1] || "hi").toLowerCase(), 1);
+    } catch (err) {
+      console.log("New story error:", err.message);
+      await sendMessage(env, chatId, "❌ Error: " + err.message);
+    }
+    return;
+  }
+
+  // Story from your own idea: /hi <idea> or /en <idea>
+  const m = text.match(/^\/(hi|en)\s+([\s\S]+)/i);
+  if (m) {
+    await env.STORIES.delete(`pending_edit:${chatId}`); // cancel any unfinished edit
+    const lang = m[1].toLowerCase();
+    const idea = m[2];
+
+    await sendMessage(env, chatId, "✍️ Writing and polishing your story... (15–25 sec)");
+    try {
+      const draft = await writeScript(env, lang, idea);
+      const script = await reviewScript(env, draft);
+      const story = {
+        id: Date.now().toString(36),
+        lang, idea, script,
+        source: "manual",
+        status: "draft",
+        createdAt: new Date().toISOString(),
+      };
+      await saveStory(env, story);
+      await addHistory(env, titleOf(script), ideaOf(script) || idea);
+      await showStory(env, chatId, story);
+    } catch (err) {
+      console.log("Write error:", err.message);
+      await sendMessage(env, chatId, "❌ Error: " + err.message);
+    }
+    return;
+  }
+
+  // Waiting for an edit instruction?
+  const pendingId = await env.STORIES.get(`pending_edit:${chatId}`);
+  if (pendingId && !text.startsWith("/")) {
+    await env.STORIES.delete(`pending_edit:${chatId}`);
+    const story = await getStory(env, pendingId);
+    if (!story) return sendMessage(env, chatId, "❌ Story not found.");
+
+    await sendMessage(env, chatId, "✏️ Updating your story...");
+    try {
+      story.script = await editScript(env, story.script, text);
+      story.status = "draft";
+      await saveStory(env, story);
+      await showStory(env, chatId, story);
+    } catch (err) {
+      console.log("Edit error:", err.message);
+      await sendMessage(env, chatId, "❌ Error: " + err.message);
+    }
+    return;
+  }
+
+  return sendHelp(env, chatId);
+}
+
+/* ---------------- Automatic stories ---------------- */
+
+async function autoStory(env, chatId, lang, maxAttempts) {
+  const genre = genreOfToday();
+  const history = await getHistory(env);
+
+  let script = "";
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const draft = await writeAutoScript(env, lang, genre, history);
+    script = await reviewScript(env, draft);
+    if (!isDuplicate(titleOf(script), history)) break;
+    console.log("Duplicate title, trying again:", titleOf(script));
+  }
+
+  const story = {
+    id: Date.now().toString(36),
+    lang,
+    idea: ideaOf(script) || genre.brief,
+    script,
+    source: "auto",
+    genre: genre.label,
+    status: "draft",
+    createdAt: new Date().toISOString(),
+  };
+  await saveStory(env, story);
+  await addHistory(env, titleOf(script), story.idea);
+
+  await sendMessage(env, chatId, `🌅 New story ready! Genre: ${genre.label}\nRead it, then Approve, Rewrite or Edit.`);
+  await showStory(env, chatId, story);
+}
+
+function genreOfToday() {
+  // India time = UTC + 5:30
+  const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+  return GENRES[ist.getUTCDay()];
+}
+
+/* ---------------- Story history (avoid repeats) ---------------- */
+
+async function getHistory(env) {
+  const raw = await env.STORIES.get("history");
+  return raw ? JSON.parse(raw) : [];
+}
+
+async function addHistory(env, title, idea) {
+  const history = await getHistory(env);
+  history.push({ t: title, i: String(idea || "").slice(0, 160), d: new Date().toISOString().slice(0, 10) });
+  await env.STORIES.put("history", JSON.stringify(history.slice(-300))); // keep the last 300
+}
+
+function normalise(s) {
+  return String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+function isDuplicate(title, history) {
+  const t = normalise(title);
+  return !!t && history.some(h => normalise(h.t) === t);
+}
+
+/* ---------------- Button taps ---------------- */
+
+async function handleButton(env, cq) {
+  const chatId = cq.message.chat.id;
+  const [action, id, runId] = (cq.data || "").split(":");
+
+  // Stop the loading spinner, and remove the buttons (prevents double taps)
+  await tg(env, "answerCallbackQuery", { callback_query_id: cq.id });
+  await tg(env, "editMessageReplyMarkup", {
+    chat_id: chatId,
+    message_id: cq.message.message_id,
+    reply_markup: { inline_keyboard: [] },
+  });
+
+  const story = await getStory(env, id);
+  if (!story) return sendMessage(env, chatId, "❌ Story not found.");
+
+  // You acted on this story, so cancel any autopilot timer for it
+  await removePending(env, id);
+
+  if (action === "approve") return approveStory(env, chatId, story, false);
+
+  if (action === "post") {
+    if (!runId) return sendMessage(env, chatId, "❌ Missing video reference. Approve the story again.");
+    return postStory(env, chatId, story, runId, false);
+  }
+
+  if (action === "reject") {
+    story.status = "rejected";
+    await saveStory(env, story);
+    return sendMessage(env, chatId,
+      `🗑️ Rejected: ${titleOf(story.script)}\nNothing will be posted. Send /new for a fresh story anytime.`);
+  }
+
+  if (action === "rewrite") {
+    await sendMessage(env, chatId, "🔄 Writing a fresh version...");
+    try {
+      const draft = story.source === "auto"
+        ? await writeAutoScript(env, story.lang, genreByLabel(story.genre), await getHistory(env))
+        : await writeScript(env, story.lang, story.idea);
+      story.script = await reviewScript(env, draft);
+      story.idea = ideaOf(story.script) || story.idea;
+      story.status = "draft";
+      await saveStory(env, story);
+      await addHistory(env, titleOf(story.script), story.idea);
+      await showStory(env, chatId, story);
+    } catch (err) {
+      console.log("Rewrite error:", err.message);
+      await sendMessage(env, chatId, "❌ Error: " + err.message);
+    }
+    return;
+  }
+
+  if (action === "edit") {
+    // Remember which story is being edited (expires after 1 hour)
+    await env.STORIES.put(`pending_edit:${chatId}`, id, { expirationTtl: 3600 });
+    return sendMessage(env, chatId,
+      "✏️ Send your change in one message, for example:\n" +
+      "• Scene 7 ki line smooth karo\n" +
+      "• Ending ko aur emotional banao\n" +
+      "• Ladke ka naam Aman karo");
+  }
+}
+
+async function approveStory(env, chatId, story, auto) {
+  if (story.status !== "draft") {
+    return sendMessage(env, chatId, `ℹ️ "${titleOf(story.script)}" is already ${story.status}.`);
+  }
+  story.status = "approved";
+  story.approvedAt = new Date().toISOString();
+  await saveStory(env, story);
+  await sendMessage(env, chatId, (auto ? "⏰ No reply in 5 min, so I auto-approved: " : "✅ Approved: ") +
+    `${titleOf(story.script)}\n\nSending to the video studio...`);
+  try {
+    await triggerVideo(env, story);
+  } catch (err) {
+    console.log("GitHub error:", err.message);
+    await sendMessage(env, chatId, "❌ Could not start video job: " + err.message);
+  }
+}
+
+async function postStory(env, chatId, story, runId, auto) {
+  if (["posting", "posted", "rejected"].includes(story.status)) {
+    return sendMessage(env, chatId, `ℹ️ "${titleOf(story.script)}" is already ${story.status}.`);
+  }
+  story.status = "posting";
+  await saveStory(env, story);
+  await sendMessage(env, chatId, (auto ? "⏰ No reply in 5 min, so I'm auto-posting: " : "📤 Posting to Facebook: ") +
+    `${titleOf(story.script)}\n(usually 1–3 min)`);
+  try {
+    await triggerGitHub(env, "post-video", {
+      id: story.id,
+      run_id: runId,
+      title: titleOf(story.script),
+      caption: captionOf(story.script),
+    });
+  } catch (err) {
+    console.log("GitHub error:", err.message);
+    await sendMessage(env, chatId, "❌ Could not start posting: " + err.message);
+  }
+}
+
+/* ---------------- Autopilot (5-minute auto-approve / auto-post) ---------------- */
+
+async function autopilotOn(env) {
+  return (await env.STORIES.get("autopilot")) !== "off"; // ON by default
+}
+
+async function getPending(env) {
+  const raw = await env.STORIES.get("pending");
+  return raw ? JSON.parse(raw) : [];
+}
+
+async function addPending(env, item) {
+  const list = (await getPending(env)).filter(p => !(p.id === item.id && p.type === item.type));
+  list.push(item);
+  await env.STORIES.put("pending", JSON.stringify(list));
+}
+
+async function removePending(env, id) {
+  const list = await getPending(env);
+  const rest = list.filter(p => p.id !== id);
+  if (rest.length !== list.length) await env.STORIES.put("pending", JSON.stringify(rest));
+}
+
+async function onVideoReady(env, id, runId, msgId) {
+  if (!(await autopilotOn(env))) return;
+  const story = await getStory(env, id);
+  if (!story || ["posting", "posted", "rejected"].includes(story.status)) return;
+  await addPending(env, { id, type: "video", run_id: String(runId), msg: msgId ? Number(msgId) : null, due: Date.now() + AUTO_WAIT_MS });
+  await sendMessage(env, env.OWNER_CHAT_ID,
+    `⏳ "${titleOf(story.script)}" will be posted automatically in 5 minutes.\nTap ❌ Reject on the video to stop it.`);
+}
+
+async function processPending(env) {
+  const list = await getPending(env);
+  if (!list.length) return;
+  if (!(await autopilotOn(env))) return;
+
+  const now = Date.now();
+  const due = list.filter(p => p.due <= now);
+  if (!due.length) return;
+  // Remove them first so a slow run can never process the same item twice
+  await env.STORIES.put("pending", JSON.stringify(list.filter(p => p.due > now)));
+
+  const chatId = env.OWNER_CHAT_ID;
+  for (const p of due) {
+    try {
+      const story = await getStory(env, p.id);
+      if (!story) continue;
+      if (p.msg) {
+        await tg(env, "editMessageReplyMarkup", { chat_id: chatId, message_id: p.msg, reply_markup: { inline_keyboard: [] } });
+      }
+      if (p.type === "script" && story.status === "draft") await approveStory(env, chatId, story, true);
+      if (p.type === "video") await postStory(env, chatId, story, p.run_id, true);
+    } catch (err) {
+      console.log("Autopilot error:", err.message);
+      await sendMessage(env, chatId, "❌ Autopilot error: " + err.message);
+    }
+  }
+}
+
+function genreByLabel(label) {
+  return GENRES.find(g => g.label === label) || genreOfToday();
+}
+
+/* ---------------- Story display & storage ---------------- */
+
+async function showStory(env, chatId, story) {
+  // Show a readable version: the long English picture prompts stay hidden (they are still saved and used for the video)
+  const shown = story.script.split("\n").filter(l => !/^\s*\**Image prompt\**\s*:/i.test(l)).join("\n").replace(/\n{3,}/g, "\n\n");
+  await sendLongMessage(env, chatId, shown);
+  let ruleLine = "";
+  try {
+    const rc = checkScript(story.script);
+    ruleLine = (rc.hard.length ? "⚠️ Rule problems: " + rc.hard.map(h => h.split(":")[0]).join(", ") : "✅ Rules passed") +
+      ` · ${rc.stats.words} words · ~${rc.stats.seconds}s · ${rc.stats.shots} shots` + (rc.warn.length ? "\n📝 " + rc.warn.join("; ") : "") + "\n";
+  } catch (e) { console.log("rule line failed", e.message); }
+  const auto = await autopilotOn(env);
+  const res = await sendMessage(env, chatId,
+    ruleLine + `Story #${story.id} — what next?` + (auto ? "\n⏳ Auto-approves in 5 min if you don't tap anything." : ""), {
+    reply_markup: {
+      inline_keyboard: [
+        [
+          { text: "✅ Approve", callback_data: `approve:${story.id}` },
+          { text: "🔄 Rewrite", callback_data: `rewrite:${story.id}` },
+        ],
+        [
+          { text: "✏️ Edit", callback_data: `edit:${story.id}` },
+          { text: "❌ Reject", callback_data: `reject:${story.id}` },
+        ],
+      ],
+    },
+  });
+  if (auto) {
+    const data = await res.json().catch(() => ({}));
+    await addPending(env, { id: story.id, type: "script", msg: data.result?.message_id || null, due: Date.now() + AUTO_WAIT_MS });
+  }
+}
+
+async function saveStory(env, story) {
+  await env.STORIES.put(`story:${story.id}`, JSON.stringify(story));
+}
+
+async function getStory(env, id) {
+  const raw = await env.STORIES.get(`story:${id}`);
+  return raw ? JSON.parse(raw) : null;
+}
+
+function titleOf(script) {
+  return (script.match(/TITLE:\s*(.+)/) || [])[1]?.replace(/\*\*/g, "").trim() || "Untitled";
+}
+
+function ideaOf(script) {
+  return (script.match(/IDEA:\s*(.+)/) || [])[1]?.replace(/\*\*/g, "").trim() || "";
+}
+
+function captionOf(script) {
+  const m = script.match(/CAPTION:\s*([\s\S]+)$/);
+  return m ? m[1].replace(/\*\*/g, "").trim() : "#RozEkKahani";
+}
+
+function sendHelp(env, chatId) {
+  return sendMessage(env, chatId,
+    "📖 Roz Ek Kahani Studio\n\n" +
+    "/new  → I find a fresh idea and write the story (Hindi)\n" +
+    "/new en  → same, in English\n" +
+    "/hi <idea>  → Hindi story from your idea\n" +
+    "/en <idea>  → English story from your idea\n" +
+    "/autopilot on | off  → auto-approve & auto-post after 5 min\n\n" +
+    "A new story also arrives automatically every morning 🌅");
+}
+
+/* ---------------- Gemini ---------------- */
+
+function langLabel(lang) {
+  return lang === "hi"
+    ? "Hindi, written in Devanagari script (simple, everyday Hindi)"
+    : "simple English";
+}
+
+function formatAndRules(lang) {
+  return `Language for title, hook, narration, ending and caption: ${langLabel(lang)}.
+IDEA, CHARACTERS, STYLE and Image prompts must always be in English.
+
+Use EXACTLY this format:
+
+IDEA: <the story premise in one short English sentence>
+TITLE: <short catchy title>
+HOOK: <one line of AT MOST 12 words (about 2 seconds) that opens with a question, a surprise or a moment of danger; never reveal the ending; never open with "एक बार की बात है" / "Ek baar ki baat hai" or any "once upon a time" line>
+
+CHARACTERS:
+<Name>: <fixed visual description in English: age, ethnicity, hair, skin, clothes with colours>
+(list every character who appears in any image)
+
+STYLE: ${STYLE_LINE}
+
+SHOT 1
+Narration: <ONE sentence of 6 to 12 words (it is spoken in about 2 to 4 seconds), simple natural Hindi a child can follow. Sound like a warm human storyteller: say what happens, what the character feels or says (use short spoken dialogue in many shots), and keep one shot flowing into the next.>
+Image prompt: <START with the shot size: wide, medium, close-up, object or over-the-shoulder, then the camera angle> + <copy the full CHARACTERS description word-for-word for every character visible> + <exactly what is happening at this moment: the action, the facial expression, the place and background details, the lighting> + <copy the STYLE line word-for-word>. No text or words in the image.
+
+SHOT 2
+...
+
+(EXACTLY 16 SHOTS in total. Every SHOT is one visual beat with its own picture, so the picture changes about every 4 to 5 seconds. The whole story needs: a beginning that introduces the character and place, a clear problem, the character's decision and WHY, rising trouble, a climax, a twist or emotional moment, a satisfying resolution.)
+
+Shot variety (very important):
+- Mix wide, medium, close-up, object and over-the-shoulder shots, each with a purpose (wide = place, close-up = emotion, object = clue). Never use the same shot size in two shots in a row.
+- Name the light in the Image prompt: morning, golden evening, moonlight, lamp light or soft indoor light, and keep it logical for the time of day.
+- A single picture cannot show walking, running or picking something up. Show the moment before or after instead (for example the empty doorway, or the object already in the hand).
+- When a character's expression, action or the place changes, that is a NEW shot.
+- Every Image prompt must show exactly what its Narration sentence says is happening right then (the same action, emotion and place).
+
+ENDING: <the one-line lesson, then ONE short closing line of at most 12 words that only invites viewers to follow the Page and come back tomorrow; NEVER ask to like, share, subscribe or comment; word it differently every day>
+CAPTION: <Facebook caption, 1–2 lines + 3 to 5 hashtags including #RozEkKahani; no giveaways, no tagging people, no "like/comment/share to win or to see" style bait>
+
+Rules:
+- Family-friendly, emotional and engaging; total narration (HOOK + all Narration + ENDING) 175–195 words. Spoken Hindi runs about 2.8 words per second, so 195 words is about 70 seconds; the Reel must stay under 90 seconds, so NEVER go above 205 words (count them). Real story with feelings and detail, not a short summary.
+- Cause and effect: every event happens BECAUSE of an earlier one. Explain why characters decide what they do. No sudden jumps, no unexplained events, no unrealistic endings.
+- The moral must grow out of what happens; show it, do not preach it.
+- Narration should flow like one continuous story told by a human storyteller. Show the reason with plain words ("क्योंकि", "इसलिए"); do not lean on filler connectors: use "तभी", "अचानक", "लेकिन" at most 3 times in the whole story. No repeated words, no filler sentences.
+- At most 3 characters in the whole story. Every Image prompt copies the same description for each visible character.
+- Kid-safe: nothing scary, violent or hurtful; gentle suspense only. Original idea, not a copy of any known story or character.
+- Include some short, natural dialogue, a little humour or suspense where it fits, and the characters' emotional reactions.
+- Keep every character's look (face, hair, clothes, proportions), the places and the art style identical in every shot.
+- Put one twist or emotional moment just before the ENDING, then the one-line lesson.
+- The story must be logically consistent: a character's choices and the outcome must match the moral.
+- Prefer Indian settings, names and ideas; never retell a famous existing story (no Panchatantra/Akbar-Birbal/Aladdin retellings, no real people, no brands, no copyrighted characters).
+- List EVERY character who appears in any image prompt in CHARACTERS and copy their description word-for-word.
+- Use correct, natural, everyday Hindi grammar when writing in Hindi; write lamp as "दीया" (not "दिया").`;
+}
+
+async function writeScript(env, lang, idea) {
+  const prompt = `You are the scriptwriter for "Roz Ek Kahani", a Facebook page posting one short story every day.
+Write an ORIGINAL 60–80 second story for a vertical Facebook Reel, based on this idea from the creator:
+"${idea}"
+
+${formatAndRules(lang)}`;
+
+  return callGemini(env, prompt, 0.9);
+}
+
+async function writeAutoScript(env, lang, genre, history) {
+  const used = history.slice(-60).map(h => `- ${h.t} — ${h.i}`).join("\n") || "(none yet)";
+  const prompt = `You are the head writer for "Roz Ek Kahani", a Facebook page posting one short story every day.
+Invent ONE brand-new, ORIGINAL story idea and write it as a 60–80 second vertical Facebook Reel.
+
+Today's genre: ${genre.brief}.
+
+The idea must be clearly different from every story already made for this page (different premise, characters and twist, not just a new title):
+${used}
+
+Make the idea feel fresh: a surprising situation, a relatable everyday problem, or a twist viewers will want to share.
+
+${formatAndRules(lang)}`;
+
+  return callGemini(env, prompt, 1.0);
+}
+
+
+/* Spoken words = HOOK + every Narration + ENDING. Hindi narration runs ~2.8 words/second, and Reels must be under 90 s. */
+const MAX_SPOKEN_WORDS = 232;
+function spokenWords(script) {
+  const clean = String(script).replace(/[*#_]+/g, "");
+  const lines = [...clean.matchAll(/^\s*(?:HOOK|Narration|ENDING)\s*:\s*(.+)$/gim)].map(m => m[1]);
+  return lines.join(" ").split(/\s+/).filter(Boolean).length;
+}
+
+async function lengthGuard(env, script) {
+  for (let i = 0; i < 3; i++) {
+    const words = spokenWords(script);
+    if (words <= MAX_SPOKEN_WORDS) return script;
+    console.log(`Script has ${words} spoken words (max ${MAX_SPOKEN_WORDS}); shortening, round ${i + 1}`);
+    const prompt = `This Reel script has ${words} spoken words (HOOK + every Narration line + ENDING). It must have at most 225, because spoken Hindi runs about 2.8 words per second and the video must stay under 90 seconds.
+Shorten it to 195–225 words:
+- merge or remove the least important SHOTs (keep 14 to 20 SHOTs), tighten the sentences;
+- the ENDING stays a one-line lesson plus ONE short closing line of at most 15 words;
+- keep the story logic and cause and effect, the HOOK, CHARACTERS and STYLE, the format, and make every remaining Image prompt still match its Narration (copy the CHARACTERS descriptions word-for-word).
+Return ONLY the full shortened script in exactly the same format, nothing else.
+
+Script:
+${script}`;
+    script = await callGemini(env, prompt, 0.3);
+  }
+  return script;
+}
+
+
+// ==RULES-START==
+const STYLE_LINE = "warm 2D Indian storybook illustration, soft lighting, vertical 9:16";
+const PALETTE_LINE = "colour palette: warm yellow, sky blue, soft green, brick red, cream";
+const NO_TEXT_LINE = "No text, letters, logos or watermarks in the picture.";
+const BANNED_TERMS = /(doraemon|chhota bheem|chota bheem|motu patlu|mickey|disney|pixar|marvel|pokemon|peppa|tom and jerry|spider-?man|batman|superman|hello kitty|minion|coca[- ]?cola|pepsi|mcdonald)/i;
+
+function parseScript(script) {
+  const clean = String(script).replace(/[*#_]+/g, "");
+  const one = (k) => { const m = clean.match(new RegExp("^[ \\t]*" + k + "[ \\t]*:[ \\t]*(.+)$", "im")); return m ? m[1].trim() : ""; };
+  const all = (k) => [...clean.matchAll(new RegExp("^[ \\t]*" + k + "[ \\t]*:[ \\t]*(.*)$", "gim"))].map(m => m[1].trim());
+  return { clean, hook: one("HOOK"), ending: one("ENDING"), narr: all("Narration"), imgs: all("Image prompt") };
+}
+const wc = (t) => String(t || "").split(/\s+/).filter(Boolean).length;
+
+function shotSize(img) {
+  const t = String(img).toLowerCase().slice(0, 90);
+  if (/over[- ]the[- ]shoulder/.test(t)) return "ots";
+  if (/close[- ]?up|extreme close/.test(t)) return "close";
+  if (/\bobject\b|detail shot|insert shot/.test(t)) return "object";
+  if (/\bwide\b|establishing|long shot/.test(t)) return "wide";
+  if (/\bmedium\b|mid shot|waist/.test(t)) return "medium";
+  return "?";
+}
+
+function checkScript(script) {
+  const P = parseScript(script);
+  const hard = [], warn = [];
+  const words = spokenWords(script);
+  const shots = P.narr.length;
+  if (words > 205) hard.push(`LEN-001: the story has ${words} spoken words; it must be at most 205 (aim for 175 to 195). Cut the least important lines.`);
+  else if (words < 160) warn.push(`story is short (${words} words)`);
+  if (shots < 14 || shots > 18) hard.push(`STORY-006: ${shots} SHOTs; it must be exactly 16.`);
+  if (P.imgs.length !== shots) hard.push(`STORY-007: ${shots} Narration lines but ${P.imgs.length} Image prompts; every SHOT needs both.`);
+  if (wc(P.hook) > 14) hard.push(`STORY-002: the HOOK has ${wc(P.hook)} words; it must be at most 12.`);
+  if (/एक बार की बात है|once upon|ek baar ki baat/i.test(P.hook)) hard.push("STORY-002: the HOOK must not start with 'once upon a time' / 'एक बार की बात है'.");
+  const last = String(P.ending).split(/[।.!?]/).map(x => x.trim()).filter(Boolean).pop() || "";
+  if (wc(last) > 15) hard.push(`STORY-003: the closing line of the ENDING has ${wc(last)} words; it must be at most 12.`);
+  if (/लाइक|शेयर|सब्सक्राइब|कमेंट|कमेन्ट|\blike\b|\bshare\b|subscribe|comment/i.test(last)) hard.push("STORY-003: the closing line must not ask viewers to like, share, subscribe or comment; it may only invite them to follow and come back tomorrow.");
+  for (let i = 1; i < P.imgs.length; i++) {
+    const a = shotSize(P.imgs[i - 1]), b = shotSize(P.imgs[i]);
+    if (a !== "?" && a === b) { hard.push(`CAM-001: SHOT ${i} and SHOT ${i + 1} use the same shot size (${a}); change one of them.`); break; }
+  }
+  const fillers = (P.narr.join(" ").match(/तभी|अचानक|लेकिन/g) || []).length;
+  if (fillers > 3) hard.push(`STORY-005: the filler connectors "तभी/अचानक/लेकिन" appear ${fillers} times; use at most 3 in the story. Show cause with "क्योंकि"/"इसलिए" or plain sentences.`);
+  if (BANNED_TERMS.test(P.clean)) hard.push("ORIG-001: the script names a famous character or brand; remove it.");
+  if (P.imgs.length && !/(light|glow|sunset|dusk|moon|lamp|lantern|sunlight|shadow|dawn|golden)/i.test(P.imgs.join(" "))) warn.push("no lighting mood named in the picture prompts");
+  const long = P.narr.filter(n => wc(n) > 14).length;
+  if (long) warn.push(`${long} narration line(s) over 14 words`);
+  return { hard, warn, stats: { words, shots, seconds: Math.round(words / 2.8) } };
+}
+
+async function ruleGuard(env, script) {
+  let best = script, bestN = checkScript(script).hard.length;
+  for (let i = 0; i < 2 && bestN > 0; i++) {
+    const r = checkScript(best);
+    console.log(`Rule check: ${r.hard.length} hard failure(s), round ${i + 1}: ${r.hard.join(" | ")}`);
+    const prompt = `This Reel script for "Roz Ek Kahani" breaks these rules:
+${r.hard.map(h => "- " + h).join("\n")}
+
+Fix ONLY these problems and change nothing else. Keep the story, the cause and effect, CHARACTERS and the format. Every SHOT must keep its Narration and its Image prompt that matches it.
+Return ONLY the full corrected script in exactly the same format (IDEA, TITLE, HOOK, CHARACTERS, STYLE, SHOTs, ENDING, CAPTION), nothing else.
+
+Script:
+${best}`;
+    let next;
+    try { next = await callGemini(env, prompt, 0.3); } catch (e) { console.log("ruleGuard Gemini error:", e.message); break; }
+    const n = checkScript(next).hard.length;
+    if (n <= bestN) { best = next; bestN = n; }
+  }
+  return best;
+}
+
+function houseStyle(script) {
+  const P = parseScript(script);
+  const oldStyle = P.clean.match(/^[ \t]*STYLE[ \t]*:[ \t]*(.+)$/im);
+  const oldVal = oldStyle ? oldStyle[1].trim() : "";
+  return String(script).split("\n").map(line => {
+    const sm = line.match(/^(\s*\**\s*STYLE\s*\**\s*:\s*\**\s*)(.*)$/i);
+    if (sm && !/^\s*\**\s*Image prompt/i.test(line)) return sm[1] + STYLE_LINE;
+    const im = line.match(/^(\s*\**\s*Image prompt\s*\**\s*:\s*\**\s*)(.*)$/i);
+    if (!im) return line;
+    let body = im[2].replace(/\bNo text[^.]*\.?/gi, "").replace(/colour palette:[^.]*\.?/gi, "").trim();
+    if (oldVal && body.includes(oldVal)) body = body.replace(oldVal, STYLE_LINE);
+    else if (!body.includes(STYLE_LINE)) body = body.replace(/[.\s]+$/, "") + ". " + STYLE_LINE;
+    body = body.replace(/[.\s]+$/, "") + ". " + PALETTE_LINE + ". " + NO_TEXT_LINE;
+    return im[1] + body;
+  }).join("\n");
+}
+
+async function finalizeScript(env, script) {
+  return houseStyle(await ruleGuard(env, script));
+}
+// ==RULES-END==
+
+async function reviewScript(env, script) {
+  return finalizeScript(env, await reviewOnce(env, script));
+}
+
+async function reviewOnce(env, script) {
+  const prompt = `You are a strict story editor for "Roz Ek Kahani", a Facebook page of short story Reels.
+Check this Reel script and FIX every problem you find. Do not make it shorter or more summary-like.
+1. HOOK: opens in the first 2 seconds with a question, surprise or danger (never "Ek baar ki baat hai") and does not reveal the ending. The ENDING has a one-line lesson plus ONE short follow-and-come-back-tomorrow line of at most 12 words; it never asks viewers to like, share, subscribe or comment.
+2. STORY FLOW: clear beginning, character introduction, problem, development, climax, resolution and satisfying ending. Every event has a cause; characters' decisions are explained and lead to the next event; no sudden jumps, unexplained events or unrealistic endings; the moral grows out of the story.
+3. NARRATION: sounds like a professional human storyteller, not disconnected AI sentences; simple, natural, expressive Hindi; sentences connect smoothly; has meaningful dialogue, emotion, suspense or humour; no repetition, filler or hard vocabulary; a child understands what is happening, why, and what comes next.
+4. SHOTS: EXACTLY 16 SHOTs, each with ONE sentence of 6 to 12 words; each Image prompt starts with its shot size. Each Image prompt shows exactly what its Narration sentence says at that moment (action, expression, place). Shot types are varied (wide, medium, close-up, reaction, environment); the same shot size is never used twice in a row; the light is named; no repeated pictures; no shot depends on walking, running or picking up (show the moment before or after).
+5. LENGTH: total narration (HOOK + all Narration + ENDING) between 175 and 195 words (spoken Hindi is about 2.8 words per second; never above 205). The HOOK is at most 12 words. Filler connectors "तभी", "अचानक", "लेकिन" appear at most 3 times in the whole story. At most 3 characters.
+6. CONSISTENCY: every character in any Image prompt is listed in CHARACTERS; each Image prompt copies the CHARACTERS description and the STYLE line word-for-word; places and clothes stay the same; no text in images.
+7. ORIGINALITY AND SAFETY: not a retelling of a famous story; no real people, brands or copyrighted characters; family-friendly, nothing violent or scary for kids, hateful or misleading.
+
+Return ONLY the improved full script in exactly the same format (IDEA, TITLE, HOOK, CHARACTERS, STYLE, SHOTs, ENDING, CAPTION).
+No notes, no explanations, no markdown.
+
+Script:
+${script}`;
+
+  return callGemini(env, prompt, 0.4);
+}
+
+async function editScript(env, script, instruction) {
+  return finalizeScript(env, await editOnce(env, script, instruction));
+}
+
+async function editOnce(env, script, instruction) {
+  const prompt = `You are the scriptwriter for "Roz Ek Kahani". Below is the current Reel script.
+Apply the creator's requested change and return the FULL updated script in exactly the same format
+(IDEA, TITLE, HOOK, CHARACTERS, STYLE, SHOTs, ENDING, CAPTION).
+Change only what the request needs; keep everything else the same.
+If a character's look changes, update CHARACTERS and every Image prompt to match, word-for-word.
+Return only the script, nothing else.
+
+Creator's change request: "${instruction}"
+
+Current script:
+${script}`;
+
+  return callGemini(env, prompt, 0.5);
+}
+
+async function callGemini(env, prompt, temperature) { for (let a = 0; a < 3; a++) { try { return await callGeminiOnce(env, prompt, temperature); } catch (e) { if (a === 2 || !/^(429|500|503)\b/.test(e.message)) throw e; console.log("Gemini busy, retrying:", e.message); await new Promise(r => setTimeout(r, 2000 * (a + 1))); } } }
+async function callGeminiOnce(env, prompt, temperature) {
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature, maxOutputTokens: 16384 },
+      }),
+    }
+  );
+  const data = await res.json();
+  if (!res.ok) throw new Error(`${res.status} ${data.error?.message || "Gemini request failed"}`);
+
+  const text = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("");
+  if (!text) throw new Error("Gemini returned an empty answer");
+  return text.replace(/^```\w*\s*|```\s*$/g, "").trim();
+}
+
+/* ---------------- Telegram helpers ---------------- */
+
+async function tg(env, method, body) {
+  const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) console.log(`Telegram ${method} error:`, res.status, await res.text());
+  return res;
+}
+
+function sendMessage(env, chatId, text, extra = {}) {
+  return tg(env, "sendMessage", { chat_id: chatId, text, ...extra });
+}
+
+async function sendLongMessage(env, chatId, text) {
+  for (let i = 0; i < text.length; i += 4000) {
+    await sendMessage(env, chatId, text.slice(i, i + 4000));
+  }
+}
+
+/* ---------------- GitHub (video studio) ---------------- */
+
+async function triggerGitHub(env, eventType, clientPayload) {
+  const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/dispatches`, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${env.GITHUB_TOKEN}`,
+      "Accept": "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "rozekkahani-bot",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ event_type: eventType, client_payload: clientPayload }),
+  });
+  // GitHub answers 204 (no content) on success
+  if (res.status !== 204) throw new Error(`GitHub ${res.status}: ${await res.text()}`);
+}
+
+function triggerVideo(env, story) {
+  return triggerGitHub(env, "make-video", {
+    id: story.id,
+    title: titleOf(story.script),
+    lang: story.lang,
+    script: story.script,
+  });
+}
