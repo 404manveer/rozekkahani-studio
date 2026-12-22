@@ -4,6 +4,12 @@ name: Test engine
 # It does NOT post to Facebook or Instagram and does NOT call the Worker.
 on:
   workflow_dispatch:
+    inputs:
+      pictures:
+        description: "cloudflare = draw the 16 story pictures; examples = use the 2 sample pictures that came with the engine"
+        default: "cloudflare"
+        type: choice
+        options: [cloudflare, examples]
 
 jobs:
   test-engine:
@@ -37,6 +43,7 @@ jobs:
           nproc; free -g
 
       - name: Make scene pictures
+        if: inputs.pictures == 'cloudflare'
         env:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -71,7 +78,13 @@ jobs:
           python -m pipeline.models
 
       - name: Build story.json
-        run: python3 engine/to_story_json.py test/shoe_thief_v2.txt . out/story.json kokoro
+        run: |
+          mkdir -p out
+          if [ "${{ inputs.pictures }}" = "cloudflare" ]; then
+            python3 engine/to_story_json.py test/shoe_thief_v2.txt . out/story.json kokoro
+          else
+            cp -r engine/examples/3b-auto/. out/
+          fi
 
       - name: Make the video
         id: make
