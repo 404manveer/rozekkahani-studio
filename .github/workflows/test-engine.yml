@@ -1,0 +1,113 @@
+name: Test engine
+
+# Test only. Makes the pictures, runs the new animation engine, sends the video and a report to the owner's Telegram.
+# It does NOT post to Facebook or Instagram and does NOT call the Worker.
+on:
+  workflow_dispatch:
+
+jobs:
+  test-engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      ROZ_MODELS: ${{ github.workspace }}/models
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Tell Telegram the test started
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=🧪 Engine test started (test only, nothing will be posted). Making pictures first..."
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libegl1 libgles2 libgl1
+          unzip -q engine2.zip -d engine
+          nproc; free -g
+
+      - name: Make scene pictures
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json
+          s = open("test/shoe_thief_v2.txt", encoding="utf-8").read()
+          json.dump({"id": "enginetest", "title": "Engine test", "lang": "hi", "script": s}, open("payload.json", "w"), ensure_ascii=False)
+          PY
+          export PAYLOAD="$(cat payload.json)"
+          python3 scripts/images.py
+          ls out | head -40
+
+      - name: Tell Telegram pictures are ready
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=🖼️ Pictures ready. Installing the animation engine and rendering (this takes a while)..."
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            models
+            ~/.cache/hyperframes
+          key: roz-engine-v1-${{ hashFiles('engine2.zip') }}
+
+      - name: Install engine
+        working-directory: engine
+        run: |
+          pip install -q -r requirements.lock.txt
+          npm ci --no-audit --no-fund
+          python -m pipeline.models
+
+      - name: Build story.json
+        run: python3 engine/to_story_json.py test/shoe_thief_v2.txt . out/story.json kokoro
+
+      - name: Make the video
+        id: make
+        working-directory: engine
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set +e
+          python make.py ../out/story.json --out ../out/final.mp4
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Keep the files for 3 days
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-test
+          path: |
+            out/final.mp4
+            out/final.mp4.report.json
+            out/story.json
+            out/scene_*.jpg
+          retention-days: 3
+
+      - name: Send video and report to Telegram (owner only)
+        if: always()
+        run: |
+          if [ -f out/final.mp4 ]; then
+            SUMMARY=$(jq -r '"mode: \(.mode), \(.duration)s, ok: \(.ok)\nanimated shots: \([.shots[]|select(.mode=="animated")]|length) of \(.shots|length)\ntime: \(.timing.total_s)s (render \(.timing.render_s)s)\nfailed shots: \([.shots[]|select(.fails|length>0)|"#\(.shot+1) "+(.fails|join("; "))]|join(" | "))"' out/final.mp4.report.json)
+            curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" \
+              -F "chat_id=${CHAT_ID}" -F "video=@out/final.mp4" -F "supports_streaming=true" -F "width=1080" -F "height=1920" \
+              --form-string "caption=🧪 Engine test (not posted)"
+            curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" \
+              -F "chat_id=${CHAT_ID}" -F "document=@out/final.mp4.report.json" --form-string "caption=${SUMMARY:0:900}"
+          else
+            curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${CHAT_ID}" \
+              --data-urlencode "text=❌ Engine test made no video (make.py exit code: ${{ steps.make.outputs.code }}). Open GitHub → Actions → Test engine to see why."
+          fi
