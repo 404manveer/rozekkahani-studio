@@ -6,10 +6,14 @@ on:
   workflow_dispatch:
     inputs:
       pictures:
-        description: "cloudflare = draw the 16 story pictures; examples = use the 2 sample pictures that came with the engine"
+        description: "cloudflare = draw the story pictures; examples = use the 2 sample pictures that came with the engine"
         default: "cloudflare"
         type: choice
         options: [cloudflare, examples]
+      story:
+        description: "Story file in the test/ folder (only used when pictures = cloudflare)"
+        default: "test/shoe_thief_v2.txt"
+        type: string
 
 jobs:
   test-engine:
@@ -47,10 +51,11 @@ jobs:
         env:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          STORY_FILE: ${{ inputs.story }}
         run: |
           python3 - <<'PY'
-          import json
-          s = open("test/shoe_thief_v2.txt", encoding="utf-8").read()
+          import json, os
+          s = open(os.environ["STORY_FILE"], encoding="utf-8").read()
           json.dump({"id": "enginetest", "title": "Engine test", "lang": "hi", "script": s}, open("payload.json", "w"), ensure_ascii=False)
           PY
           export PAYLOAD="$(cat payload.json)"
@@ -78,10 +83,12 @@ jobs:
           python -m pipeline.models
 
       - name: Build story.json
+        env:
+          STORY_FILE: ${{ inputs.story }}
         run: |
           mkdir -p out
           if [ "${{ inputs.pictures }}" = "cloudflare" ]; then
-            python3 engine/to_story_json.py test/shoe_thief_v2.txt . out/story.json kokoro
+            python3 engine/to_story_json.py "$STORY_FILE" . out/story.json kokoro
           else
             cp -r engine/examples/3b-auto/. out/
           fi
