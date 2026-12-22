@@ -1,0 +1,76 @@
+TITLE: अनोखा चोर और एक जूते का रहस्य
+HOOK: हर सुबह गली में किसी का एक जूता गायब! आख़िर चोर कौन?
+
+CHARACTERS:
+Rohan: 10-year-old Indian boy with round brown eyes, short messy black hair, fair skin, wearing a bright red t-shirt and blue denim shorts.
+Chhotu: A fluffy brown stray puppy with floppy ears, big curious black eyes, and a small black patch over his left eye.
+Aunty Sharma: 45-year-old Indian woman with black hair tied in a neat bun, wearing a yellow cotton saree with a green border, wearing round glasses.
+
+STYLE: warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+SHOT 1
+Narration: आज रोहन का बायाँ जूता भी ग़ायब था!
+Image prompt: Wide shot, eye level, small Indian home entrance, early morning. 10-year-old Indian boy with round brown eyes, short messy black hair, fair skin, wearing a bright red t-shirt and blue denim shorts. Standing, arms raised, panicked, searching for a shoe. Warm morning light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+SHOT 2
+Narration: बाहर शर्मा आंटी भी अपनी अकेली चप्पल लिए परेशान थीं।
+Image prompt: Medium shot, eye level, village lane outside a door, morning. 45-year-old Indian woman with black hair tied in a neat bun, wearing a yellow cotton saree with a green border, wearing round glasses. Standing, holding one slipper, worried, pointing at her bare foot. Soft morning light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+SHOT 3
+Narration: रोहन झुका तो धूल में छोटे-छोटे पंजों के निशान दिखे।
+Image prompt: Medium shot, eye level, dusty lane, morning. 10-year-old Indian boy with round brown eyes, short messy black hair, fair skin, wearing a bright red t-shirt and blue denim shorts. Crouching, curious, studying small paw prints in the dust. Warm morning light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+SHOT 4
+Narration: वह बोला, चोर इंसान नहीं है, पर उसे पकड़ूँगा कैसे?
+Image prompt: Close-up, eye level, the lane, morning. 10-year-old Indian boy with round brown eyes, short messy black hair, fair skin, wearing a bright red t-shirt and blue denim shorts. Head and shoulders, thoughtful, hand on chin, thinking aloud. Warm morning light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+SHOT 5
+Narration: उसे तरकीब सूझी, नए जूते में लाल धागे की रील बाँध दी।
+Image prompt: Medium shot, eye level, veranda at evening. 10-year-old Indian boy with round brown eyes, short messy black hair, fair skin, wearing a bright red t-shirt and blue denim shorts. Kneeling, pleased, an idea, tying a spool of red thread to a new shoe. Golden evening light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+SHOT 6
+Narration: जूता चलेगा तो धागा खुलता जाएगा और रास्ता दिख जाएगा।
+Image prompt: Close-up of an object, low angle, veranda edge, evening, thread spool beside the shoe. Golden evening light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+SHOT 7
+Narration: रात भर रोहन पर्दे के पीछे से बरामदे को देखता रहा।
+Image prompt: Medium shot, eye level, inside the room at night, curtain, veranda visible outside. 10-year-old Indian boy with round brown eyes, short messy black hair, fair skin, wearing a bright red t-shirt and blue denim shorts. Hiding behind a curtain, alert, one eye peeking, watching the veranda. Cool moonlight. warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+SHOT 8
+Narration: आधी रात को एक छोटी सी परछाईं दबे पाँव आई।
+Image prompt: Wide shot, low angle, moonlit veranda at midnight, a small dark shadow of a tiny four-legged animal creeping towards the new shoe. Silver moonlight, long shadows. warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+SHOT 9
+Narration: अरे, यह तो मोहल्ले का भूरा पिल्ला छोटू था!
+Image prompt: Close-up, eye level, moonlit veranda, a new shoe at his paws. A fluffy brown stray puppy with floppy ears, big curious black eyes, and a small black patch over his left eye. Standing, head tilted, cute and a little guilty, looking at the camera. Silver moonlight. warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+SHOT 10
+Narration: छोटू ने जूता दबाया और भागा, पीछे लाल धागा खुलता गया।
+Image prompt: Medium shot, side view, veranda edge, moonlit night. A fluffy brown stray puppy with floppy ears, big curious black eyes, and a small black patch over his left eye. Running, shoe in mouth, excited, running off with the shoe, a long red thread trailing behind. Silver moonlight. warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+SHOT 11
+Narration: सुबह रोहन उसी धागे को पकड़े झाड़ियों तक पहुँच गया।
+Image prompt: Medium shot, seen from behind, village edge at sunrise, green bushes ahead. 10-year-old Indian boy with round brown eyes, short messy black hair, fair skin, wearing a bright red t-shirt and blue denim shorts. Walking away from camera, determined, following the red thread held in his hand. Golden sunrise. warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+SHOT 12
+Narration: वहाँ पुराने डिब्बे में बायें जूतों का ख़ज़ाना जमा था।
+Image prompt: Wide shot, eye level, behind green bushes, a big old cardboard box overflowing with left shoes and slippers of every colour and size, the red thread ends at the box. Soft sunrise light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+SHOT 13
+Narration: और उन्हीं के बीच छोटू गोल होकर सो रहा था।
+Image prompt: Close-up, high angle, inside the box on a pile of shoes. A fluffy brown stray puppy with floppy ears, big curious black eyes, and a small black patch over his left eye. Curled up asleep, peaceful, one ear flopped over, sleeping. Warm sunrise light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+SHOT 14
+Narration: रोहन समझ गया, छोटू अकेला है, जूतों में उसे अपनापन मिलता है।
+Image prompt: Over-the-shoulder medium shot, eye level, beside the box, golden sunrise. 10-year-old Indian boy with round brown eyes, short messy black hair, fair skin, wearing a bright red t-shirt and blue denim shorts. Kneeling, seen from behind his shoulder, soft and understanding, looking at the sleeping puppy. A fluffy brown stray puppy with floppy ears, big curious black eyes, and a small black patch over his left eye. Curled up asleep, peaceful, sleeping. Warm golden light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+SHOT 15
+Narration: रोहन ने उसे सहलाया, चल, आज से तू मेरा दोस्त।
+Image prompt: Medium shot, eye level, beside the box, golden light. 10-year-old Indian boy with round brown eyes, short messy black hair, fair skin, wearing a bright red t-shirt and blue denim shorts. Kneeling, gently stroking, warm smile, petting the puppy. A fluffy brown stray puppy with floppy ears, big curious black eyes, and a small black patch over his left eye. Sitting, looking up, happy, tongue out, wagging his tail. Warm golden light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+SHOT 16
+Narration: गली वालों ने जूते लौटा लिए और छोटू को नरम बिस्तर दिया।
+Image prompt: Wide shot, eye level, happy village lane in the morning, neighbours smiling, a soft bed for the puppy. 10-year-old Indian boy with round brown eyes, short messy black hair, fair skin, wearing a bright red t-shirt and blue denim shorts. Standing smiling, joyful, holding the puppy. 45-year-old Indian woman with black hair tied in a neat bun, wearing a yellow cotton saree with a green border, wearing round glasses. Standing smiling, pleased, holding her recovered slipper. A fluffy brown stray puppy with floppy ears, big curious black eyes, and a small black patch over his left eye. Sitting on a soft bed, happy, wagging his tail. Bright morning light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+ENDING: प्यार से हर रहस्य सुलझ जाता है। ऐसी कहानियों के लिए फॉलो करें, कल फिर मिलेंगे!
+CAPTION: एक जूता गायब, चोर कौन? 🐶👟 #RozEkKahani #हिंदीकहानी #बच्चोंकीकहानी
