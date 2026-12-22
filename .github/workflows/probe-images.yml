@@ -1,0 +1,91 @@
+name: Probe image providers
+# Read-only check. Tests Cloudflare Workers AI and other picture sources from GitHub's side and sends a short report to the owner on Telegram.
+# It posts nothing anywhere and does not touch the Worker or the story queue.
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.error, base64, datetime
+          out = []
+          def log(s):
+              print(s); out.append(s)
+          def call(url, data=None, headers=None, method=None, timeout=60):
+              req = urllib.request.Request(url, data=json.dumps(data).encode() if data is not None else None,
+                                           headers=headers or {}, method=method or ("POST" if data is not None else "GET"))
+              try:
+                  with urllib.request.urlopen(req, timeout=timeout) as r:
+                      return r.status, dict(r.headers), r.read()
+              except urllib.error.HTTPError as e:
+                  return e.code, dict(e.headers), e.read()
+              except Exception as e:
+                  return 0, {}, str(e).encode()
+          def short(b, n=170):
+              return b.decode("utf-8", "replace").replace("\n", " ")[:n]
+          log("Picture source check " + datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"))
+
+          # 1) Cloudflare
+          acc = os.environ["CF_ACCOUNT_ID"]; tok = os.environ["CF_API_TOKEN"]
+          H = {"Authorization": "Bearer " + tok, "Content-Type": "application/json"}
+          s, h, b = call("https://api.cloudflare.com/client/v4/user/tokens/verify", headers=H)
+          log(f"CF token verify: HTTP {s} {short(b, 90)}")
+          s, h, b = call("https://api.cloudflare.com/client/v4/accounts", headers=H)
+          try:
+              ids = [a["id"] for a in json.loads(b).get("result", [])]
+              log(f"CF accounts this token can see: {len(ids)}; secret account id is among them: {acc in ids}; secret ends ...{acc[-4:]}; visible ids end {[i[-4:] for i in ids]}")
+          except Exception:
+              log(f"CF accounts list: HTTP {s} {short(b, 90)}")
+          for model in ["@cf/black-forest-labs/flux-1-schnell", "@cf/lykon/dreamshaper-8-lcm",
+                        "@cf/bytedance/stable-diffusion-xl-lightning", "@cf/stabilityai/stable-diffusion-xl-base-1.0"]:
+              body = {"prompt": "a small red apple, flat cartoon style"}
+              if "flux" in model: body["steps"] = 2
+              s, h, b = call(f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/run/{model}", body, H)
+              note = short(b, 140)
+              rl = {k: v for k, v in h.items() if "limit" in k.lower() or "neuron" in k.lower() or "retry" in k.lower()}
+              ok = s == 200
+              log(f"CF {model.split('/')[-1]}: HTTP {s} {'WORKS' if ok else note} {rl if rl else ''}")
+
+          # 2) Gemini image models (free key)
+          gk = os.environ["GEMINI_API_KEY"]; GH = {"x-goog-api-key": gk, "Content-Type": "application/json"}
+          s, h, b = call("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", headers=GH)
+          names = []
+          try:
+              for m in json.loads(b).get("models", []):
+                  n = m["name"].split("/")[-1]
+                  if "image" in n or "imagen" in n: names.append((n, m.get("supportedGenerationMethods", [])))
+          except Exception:
+              log(f"Gemini model list: HTTP {s} {short(b, 90)}")
+          log("Gemini image-type models listed: " + (", ".join(n for n, _ in names) or "none"))
+          for n, meth in names[:5]:
+              if "generateContent" in meth:
+                  body = {"contents": [{"parts": [{"text": "A cute cartoon puppy, flat colours, white background"}]}],
+                          "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]}}
+                  s, h, b = call(f"https://generativelanguage.googleapis.com/v1beta/models/{n}:generateContent", body, GH, timeout=90)
+                  has = b'inlineData' in b or b'inline_data' in b
+                  log(f"Gemini {n}: HTTP {s} {'IMAGE RETURNED' if (s == 200 and has) else short(b, 140)}")
+              elif "predict" in meth:
+                  body = {"instances": [{"prompt": "A cute cartoon puppy, flat colours"}], "parameters": {"sampleCount": 1}}
+                  s, h, b = call(f"https://generativelanguage.googleapis.com/v1beta/models/{n}:predict", body, GH, timeout=90)
+                  log(f"Gemini {n} (predict): HTTP {s} {'IMAGE RETURNED' if (s == 200 and b'bytesBase64' in b) else short(b, 140)}")
+
+          # 3) Pollinations anonymous (only checks if it answers; its terms are not checked here)
+          s, h, b = call("https://image.pollinations.ai/prompt/cute%20cartoon%20puppy?width=256&height=256&nologo=true", timeout=60)
+          log(f"Pollinations anonymous: HTTP {s} type {h.get('Content-Type', '?')} size {len(b)} bytes" + ("" if s == 200 else " " + short(b, 100)))
+
+          text = "\n".join(out)
+          msg = "🔎 " + text
+          call(f"https://api.telegram.org/bot{os.environ['BOT_TOKEN']}/sendMessage",
+               {"chat_id": os.environ["CHAT_ID"], "text": msg[:3900]}, {"Content-Type": "application/json"})
+          PY
