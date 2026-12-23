@@ -4,7 +4,8 @@ GEMINI_MODEL picks the model (default below, from Google's image-understanding d
 Returns, per character: label, kind, box, polygon cut-out, eye points, head box, neck point, tail base/tip."""
 import base64, json, os, re, urllib.request, urllib.error, cv2, numpy as np
 API = "https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"
-MODELS = [m for m in [os.environ.get("GEMINI_MODEL"), "gemini-3.8-flash", "gemini-2.5-flash", "gemini-flash-lite-latest"] if m]   # tried in order; busy/quota/unknown model -> next
+DEAD = set()   # models whose free quota is used up in this run: not tried again
+MODELS = [m for m in [os.environ.get("GEMINI_MODEL"), "gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-flash", "gemini-flash-lite-latest"] if m]   # tried in order; busy/quota/unknown model -> next
 PROMPT = """You are labelling a cartoon story illustration for a 2D puppet animator.
 For EVERY character (person or animal) in the picture, return one JSON object. Return ONLY a JSON list.
 Coordinates are integers normalised to 0-1000 over the WHOLE image. Points are [y, x]. Boxes are [ymin, xmin, ymax, xmax].
@@ -29,7 +30,8 @@ def _call(img_bgr, prompt, timeout=90):
             "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"}}
     last = None
     for model in MODELS:
-        for attempt in range(3):
+        if model in DEAD: continue
+        for attempt in range(2):
             req = urllib.request.Request(API.format(m=model), data=json.dumps(body).encode(),
                                          headers={"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
             try:
@@ -37,12 +39,13 @@ def _call(img_bgr, prompt, timeout=90):
                 txt = "".join(p.get("text", "") for p in res["candidates"][0]["content"]["parts"])
                 return parse(txt)
             except urllib.error.HTTPError as e:
-                last = e; detail = e.read()[:160]
+                last = e; detail = e.read()[:120]
                 print(f"[gemini] {model} attempt {attempt + 1}: HTTP {e.code} {detail!r}")
-                if e.code in (429, 500, 503): time.sleep(3 * (attempt + 1)); continue     # busy: retry, then next model
-                break                                                                    # 400/404: this model will not work, next one
-            except Exception as e:                                                       # timeout, bad JSON, empty answer
-                last = e; print(f"[gemini] {model} attempt {attempt + 1}: {type(e).__name__} {str(e)[:120]}"); time.sleep(2)
+                if e.code == 429: DEAD.add(model); break                  # quota used up: skip this model for the rest of the run
+                if e.code in (500, 503): time.sleep(2 * (attempt + 1)); continue   # busy: one more try, then next model
+                DEAD.add(model); break                                    # 400/404: will never work
+            except Exception as e:                                         # timeout, bad JSON, empty answer
+                last = e; print(f"[gemini] {model} attempt {attempt + 1}: {type(e).__name__} {str(e)[:100]}"); time.sleep(2)
     raise last if last else RuntimeError("no Gemini model answered")
 def parse(txt):
     """Tolerant JSON parse: strips ``` fences, accepts a dict with a list inside."""
