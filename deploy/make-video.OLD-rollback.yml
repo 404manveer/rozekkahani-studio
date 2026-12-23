@@ -1,0 +1,93 @@
+name: Make video
+
+on:
+  repository_dispatch:
+    types: [make-video]
+  workflow_dispatch:
+
+jobs:
+  make-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      STORY_ID: ${{ github.event.client_payload.id }}
+      TITLE: ${{ github.event.client_payload.title }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Tell Telegram the job started
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=🎬 Studio started: ${TITLE} (#${STORY_ID})
+          🎙️ Making voiceover..."
+
+      - name: Install video tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Make voiceover
+        env:
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 scripts/voice.py
+
+      - name: Tell Telegram images are starting
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=🖼️ Voice ready. Making scene images..."
+
+      - name: Make scene images
+        env:
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: python3 scripts/images.py
+
+      - name: Tell Telegram rendering
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=🎬 Images ready. Rendering the video..."
+
+      - name: Render video
+        env:
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+        run: python3 scripts/render.py
+
+      - name: Keep the video for posting (3 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-${{ github.event.client_payload.id }}
+          path: out/final.mp4
+          retention-days: 3
+
+      - name: Send video to Telegram with Post / Reject buttons
+        run: |
+          KEYBOARD="{\"inline_keyboard\":[[{\"text\":\"📤 Post to Facebook\",\"callback_data\":\"post:${STORY_ID}:${GITHUB_RUN_ID}\"},{\"text\":\"❌ Reject\",\"callback_data\":\"reject:${STORY_ID}\"}]]}"
+          RESP=$(curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" \
+            -F "chat_id=${CHAT_ID}" \
+            -F "video=@out/final.mp4" \
+            -F "supports_streaming=true" \
+            -F "width=1080" \
+            -F "height=1920" \
+            --form-string "caption=🎬 ${TITLE}: preview ready! (#${STORY_ID})" \
+            --form-string "reply_markup=${KEYBOARD}")
+          MSG_ID=$(echo "$RESP" | jq -r '.result.message_id // empty')
+          # Tell the bot the preview is ready -> auto-posts in 5 min unless you tap a button
+          SIG=$(printf '%s' "$BOT_TOKEN" | sha256sum | cut -d' ' -f1)
+          curl -s --retry 3 --retry-all-errors -X POST "https://rozekkahani-bot.shah099880.workers.dev/video-ready" \
+            -H "X-Studio-Secret: ${SIG}" \
+            -H "content-type: application/json" \
+            -d "{\"id\":\"${STORY_ID}\",\"run_id\":\"${GITHUB_RUN_ID}\",\"msg_id\":\"${MSG_ID}\"}"
+
+      - name: Tell Telegram if something failed
+        if: failure()
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=❌ Studio job failed for #${STORY_ID}. Open GitHub → Actions to see why."
