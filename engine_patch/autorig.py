@@ -81,6 +81,7 @@ def analyze(img_path, out_dir, use_gemini=True, seed=0, expect_animals=0):
             if (piece & near).any() and pa < 0.3 * (hm > 0).sum():        # hair, a ponytail, a bag: part of this person
                 hm = hm | piece; soft_a = np.maximum(soft_a, np.minimum(a_any, piece))
             elif pa > 0.008 * H * W: leftovers.append(piece)
+        soft_a = np.maximum(soft_a, cv2.erode(hm, np.ones((9, 9), np.uint8)))      # keep the solid inside of a person fully opaque (no see-through boy)
         chars.append(dict(kind="human", src="mediapipe", mask=hm, alpha=soft_a, face=f))
     # anything else: Gemini (if a key is set), else accept only compact, free-standing shapes as body-only characters
     gem = gemini.characters(img) if (use_gemini and leftovers) else None

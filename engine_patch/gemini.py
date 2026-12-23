@@ -5,6 +5,8 @@ Returns, per character: label, kind, box, polygon cut-out, eye points, head box,
 import base64, json, os, re, urllib.request, urllib.error, cv2, numpy as np
 API = "https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"
 PATIENCE = 4   # tries per model when it is only busy (503/500); the free Gemini is often busy for minutes
+TOTAL_WAIT = 480   # seconds of Gemini waiting allowed in the WHOLE render (keeps a busy Gemini from making the video take 30+ minutes)
+SPENT = [0.0]
 DEAD = set()   # models whose free quota is used up in this run: not tried again
 MODELS = [m for m in [os.environ.get("GEMINI_MODEL"), "gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-flash", "gemini-flash-lite-latest"] if m]   # tried in order; busy/quota/unknown model -> next
 PROMPT = """You are labelling a cartoon story illustration for a 2D puppet animator.
@@ -24,6 +26,12 @@ Keys:
 Do not include background objects, furniture or ground."""
 def available(): return bool(os.environ.get("GEMINI_API_KEY"))
 def _call(img_bgr, prompt, timeout=90):
+    import time
+    if SPENT[0] > TOTAL_WAIT: raise RuntimeError('Gemini total waiting budget used up for this run; continuing without it')
+    t0 = time.time()
+    try: return _call_inner(img_bgr, prompt, timeout)
+    finally: SPENT[0] += time.time() - t0
+def _call_inner(img_bgr, prompt, timeout=90):
     import time
     ok, buf = cv2.imencode(".jpg", img_bgr, [cv2.IMWRITE_JPEG_QUALITY, 92])
     body = {"contents": [{"parts": [{"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(buf.tobytes()).decode()}},
