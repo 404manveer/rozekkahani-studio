@@ -15,6 +15,9 @@ on:
         default: "test/shoe_thief_v2.txt"
         type: string
 
+permissions:
+  contents: write      # only to publish the QA pictures to the branch qa-reports
+
 jobs:
   test-engine:
     runs-on: ubuntu-latest
@@ -48,6 +51,7 @@ jobs:
           cp engine_patch/compose.py engine/pipeline/          # no whoosh/chime sound on scene changes; outro card support
           cp engine_patch/make.py engine_patch/to_story_json.py engine/   # fixed closing card instead of the written ending line
           mkdir -p engine/assets/outro && cp engine_patch/outro/*.png engine/assets/outro/
+          cp engine_patch/qa_video.py engine/                   # checks of the real rendered video
           nproc; free -g
 
       - name: Make scene pictures
@@ -108,6 +112,23 @@ jobs:
           echo "code=$?" >> "$GITHUB_OUTPUT"
           exit 0
 
+      - name: Check the real video (QA)
+        if: always()
+        working-directory: engine
+        run: |
+          if [ -f ../out/final.mp4 ] && [ -f ../out/final.mp4.report.json ]; then
+            python qa_video.py ../out/final.mp4 ../out/final.mp4.report.json ../out/work --outdir ../out/qa || echo "qa script failed"
+          fi
+
+      - name: Publish QA pictures (branch qa-reports, latest run only)
+        if: always()
+        run: |
+          [ -d out/qa ] || exit 0
+          rm -rf /tmp/qa && cp -r out/qa /tmp/qa
+          git config user.name "roz-bot"; git config user.email "roz-bot@users.noreply.github.com"
+          git checkout -q --orphan qa-tmp && git rm -rf -q . && cp /tmp/qa/* . && git add -A
+          git commit -q -m "QA of run ${{ github.run_id }}" && git push -q -f origin qa-tmp:qa-reports && echo "published to branch qa-reports" || echo "could not publish"
+
       - name: Keep the files for 3 days
         if: always()
         uses: actions/upload-artifact@v4
@@ -134,4 +155,13 @@ jobs:
             curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
               --data-urlencode "chat_id=${CHAT_ID}" \
               --data-urlencode "text=❌ Engine test made no video (make.py exit code: ${{ steps.make.outputs.code }}). Open GitHub → Actions → Test engine to see why."
+          fi
+
+      - name: Send QA report to Telegram (owner only)
+        if: always()
+        run: |
+          if [ -f out/qa/qa_report.md ]; then
+            S=$(head -1 out/qa/qa_report.md | tr -d '#')
+            curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" \
+              -F "chat_id=${CHAT_ID}" -F "document=@out/qa/qa_report.md" --form-string "caption=🔎 Real-video QA:${S}"
           fi
