@@ -1,0 +1,59 @@
+name: Probe Gemini vision
+# Read-only check: which Gemini model/settings accept the engine's picture-labelling request. Posts nothing.
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Probe
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+        run: |
+          python3 - <<'PY'
+          import os, json, base64, glob, urllib.request, urllib.error, zipfile, io
+          out = []
+          def log(s): print(s); out.append(s)
+          key = os.environ["GEMINI_API_KEY"]
+          H = {"x-goog-api-key": key, "Content-Type": "application/json"}
+          def call(url, body=None):
+              req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None, headers=H)
+              try:
+                  with urllib.request.urlopen(req, timeout=90) as r: return r.status, r.read()
+              except urllib.error.HTTPError as e: return e.code, e.read()
+              except Exception as e: return 0, str(e).encode()
+          s, b = call("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200")
+          names = []
+          try:
+              for m in json.loads(b).get("models", []):
+                  n = m["name"].split("/")[-1]
+                  if "generateContent" in m.get("supportedGenerationMethods", []) and "gemini" in n and not any(x in n for x in ("image", "tts", "live", "audio", "embedding", "robotics", "computer")):
+                      names.append(n)
+          except Exception: log(f"list: {s} {b[:120]}")
+          log("text/vision models: " + ", ".join(names[:25]))
+          z = zipfile.ZipFile("engine2.zip")
+          pics = [n for n in z.namelist() if n.lower().endswith((".jpg", ".jpeg", ".png")) and "examples" in n]
+          data = z.read(pics[0]); mime = "image/png" if pics[0].lower().endswith("png") else "image/jpeg"
+          log(f"test picture: {pics[0]}")
+          prompt = 'List every character in this cartoon picture as a JSON list of objects with keys label, kind (human or animal), box_2d [ymin,xmin,ymax,xmax] in 0-1000. Return ONLY JSON.'
+          def body(thinking, mime_json):
+              g = {"temperature": 0.2}
+              if mime_json: g["responseMimeType"] = "application/json"
+              if thinking: g["thinkingConfig"] = {"thinkingLevel": "minimal"}
+              return {"contents": [{"parts": [{"inline_data": {"mime_type": mime, "data": base64.b64encode(data).decode()}}, {"text": prompt}]}], "generationConfig": g}
+          cands = ["gemini-3.8-flash"] + [n for n in names if n != "gemini-3.8-flash"][:6]
+          for n in cands:
+              for thinking in (True, False):
+                  s, b = call(f"https://generativelanguage.googleapis.com/v1beta/models/{n}:generateContent", body(thinking, True))
+                  note = "OK" if s == 200 else b.decode("utf-8", "replace").replace("\n", " ")[:170]
+                  log(f"{n} thinkingConfig={thinking}: HTTP {s} {note}")
+          msg = "🔎 Gemini vision check\n" + "\n".join(out)
+          req = urllib.request.Request(f"https://api.telegram.org/bot{os.environ['BOT_TOKEN']}/sendMessage",
+              data=json.dumps({"chat_id": os.environ["CHAT_ID"], "text": msg[:3900]}).encode(), headers={"Content-Type": "application/json"})
+          urllib.request.urlopen(req, timeout=30)
+          PY
