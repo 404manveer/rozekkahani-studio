@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "assets": [
+    {"id": "BOY_BASE_001", "kind": "character", "category": "boy", "role": "base", "parent_id": null, "version": 1, "created": "2026-12-23",
+     "description": "Rohan: 10-year-old Indian boy, round brown eyes, short messy black hair, fair skin, bright red t-shirt, blue denim shorts.",
+     "style": "warm 2D Indian storybook illustration, soft lighting",
+     "attributes": {"age_range": "8-12", "hair": "short messy black", "skin": "fair", "clothing": "red t-shirt, blue denim shorts", "footwear": "black school shoes"},
+     "references": [], "poses": [], "layers": [], "compatible_presets": ["breathe", "blink", "head_turn", "gaze", "sway", "walk_toward"], "rig_config": null,
+     "status": "candidate", "quality": {"checks": [{"name": "identity", "result": "UNVERIFIED", "evidence": "approved reference image not yet saved into the library"}]},
+     "license": {"source": "own AI-generated character for the Roz Ek Kahani channel", "commercial_use": true, "provenance": "approved in test video, benchmark story shoe-thief"}, "usage": []},
+    {"id": "DOG_BASE_001", "kind": "character", "category": "dog", "role": "base", "parent_id": null, "version": 1, "created": "2026-12-23",
+     "description": "Chhotu: fluffy brown stray puppy, floppy ears, big curious black eyes, small black patch over left eye.",
+     "style": "warm 2D Indian storybook illustration, soft lighting",
+     "attributes": {"age_range": "puppy", "hair": "fluffy brown fur", "distinguishing": "black patch over left eye"},
+     "references": [], "poses": [], "layers": [], "compatible_presets": ["breathe", "blink", "head_turn", "tail_wag", "ear_flick", "hop", "sleep_breath"], "rig_config": null,
+     "status": "candidate", "quality": {"checks": [{"name": "identity", "result": "UNVERIFIED", "evidence": "approved reference image not yet saved into the library"}]},
+     "license": {"source": "own AI-generated character for the Roz Ek Kahani channel", "commercial_use": true, "provenance": "approved in test video, benchmark story shoe-thief"}, "usage": []}
+  ]
+}

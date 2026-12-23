@@ -20,3 +20,8 @@ This repo makes a daily Hindi kids' cartoon Reel. The owner approves every post 
 - No sound effects on scene changes. Closing card is fixed (assets/outro).
 - Secrets (BOT_TOKEN, GEMINI_API_KEY, CF_API_TOKEN, GITHUB_TOKEN) never go in logs, files or reports.
 - Daily production flow (`.github/workflows/make-video.yml`) changes only after the owner approves a corrected sample. Keep the rollback (previous workflow file) in git history.
+
+## Character library (added 2026-12-23)
+- Read `skills/character-asset-manager/SKILL.md` before choosing, creating or saving any character or reusable asset.
+- `python -m assetlib.cli validate` must PASS (runs in CI). Registry: `library/registry.json`. Never mark an asset approved by hand; use `assetlib.grow.add_asset`.
+- Seed characters Rohan (BOY_BASE_001) and Chhotu (DOG_BASE_001) are `candidate` until their approved reference images are added and verified.
