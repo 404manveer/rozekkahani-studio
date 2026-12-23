@@ -45,6 +45,9 @@ jobs:
           sudo apt-get install -y -qq ffmpeg libegl1 libgles2 libgl1
           unzip -q engine2.zip -d engine
           cp engine_patch/gemini.py engine_patch/autorig.py engine/pipeline/   # fixes: Gemini model chain, solid (not see-through) animals
+          cp engine_patch/compose.py engine/pipeline/          # no whoosh/chime sound on scene changes; outro card support
+          cp engine_patch/make.py engine_patch/to_story_json.py engine/   # fixed closing card instead of the written ending line
+          mkdir -p engine/assets/outro && cp engine_patch/outro/*.png engine/assets/outro/
           nproc; free -g
 
       - name: Make scene pictures
