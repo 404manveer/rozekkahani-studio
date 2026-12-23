@@ -1,0 +1,4 @@
+{"$schema": "http://json-schema.org/draft-07/schema#", "title": "Animation plan (one per shot)", "type": "object", "required": ["shot_id", "mode", "layers"],
+ "properties": {"shot_id": {"type": "integer"}, "mode": {"enum": ["animated", "camera"]},
+  "layers": {"type": "array", "items": {"type": "object", "required": ["target", "kind", "presets"], "properties": {"target": {"type": "string"}, "kind": {"enum": ["human", "animal"]}, "presets": {"type": "array", "items": {"type": "string"}}, "rig": {"type": "object", "properties": {"eyes": {"type": "integer"}, "tail": {"type": "boolean"}, "head": {"type": "boolean"}}}}}},
+  "objects_animated": {"type": "array", "maxItems": 0}}}

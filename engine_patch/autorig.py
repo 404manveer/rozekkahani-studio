@@ -21,7 +21,37 @@ def plate_fill(img, hole):
     p = np.zeros_like(s); cv2.xphoto.inpaint(s, 255 - hs, p, cv2.xphoto.INPAINT_FSR_FAST)
     p = cv2.resize(p, (W, H), interpolation=cv2.INTER_CUBIC)
     return np.where(hole[..., None] > 0, p, img)
-def analyze(img_path, out_dir, use_gemini=True, seed=0):
+
+def heuristic_animal(img, comp):
+    """Deterministic rig for an animal when Gemini cannot be reached (it is often busy). Returns a Gemini-style dict or None.
+    Head = the upper part of the body, eyes = the two biggest dark round spots in the head, tail = a thin part that sticks out
+    of the lower body, away from the head. Anything it cannot find is left out (no blink / no wag), never invented."""
+    H, W = img.shape[:2]; m = (comp > 0).astype(np.uint8) * 255; x, y, w, h = cv2.boundingRect(m)
+    if w < 40 or h < 40: return None
+    g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    ys, xs = np.nonzero(m); top = ys < y + 0.42 * h
+    hx, hy = float(xs[top].mean()), float(ys[top].mean()); hr = 0.27 * max(w, h)
+    hb = (hx - hr * 1.15, hy - hr * 0.9, hx + hr * 1.15, hy + hr * 1.0)            # head box (x1,y1,x2,y2)
+    hm = np.zeros((H, W), np.uint8); cv2.ellipse(hm, (int(hx), int(hy)), (int(hr * 1.1), int(hr * 0.95)), 0, 0, 360, 255, -1)
+    zone = (hm > 0) & (m > 0); dark = (g < np.percentile(g[zone], 12)) & zone if zone.any() else zone
+    n, lab, st, cen = cv2.connectedComponentsWithStats(dark.astype(np.uint8))
+    blobs = sorted([(st[i, cv2.CC_STAT_AREA], cen[i]) for i in range(1, n) if 0.0008 * hr * hr * 40 < st[i, cv2.CC_STAT_AREA] < 0.12 * hr * hr * 3.14], key=lambda t: -t[0])[:2]
+    eyes = [tuple(map(float, b[1])) for b in blobs]
+    if len(eyes) == 2 and not (0.25 * hr <= np.hypot(eyes[0][0] - eyes[1][0], eyes[0][1] - eyes[1][1]) <= 1.6 * hr): eyes = eyes[:1]
+    esz = float(np.sqrt(blobs[0][0] / np.pi) * 2) if blobs else 12.0
+    # tail: what an opening removes from the lower body, outside the head zone
+    body = cv2.morphologyEx(m, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (max(9, int(0.09 * w)),) * 2))
+    rest = cv2.bitwise_and(m, cv2.bitwise_not(cv2.dilate(body, np.ones((5, 5), np.uint8)))); rest[hm > 0] = 0; rest[: int(y + 0.45 * h)] = 0
+    rest = cv2.morphologyEx(rest, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)); tb = tt = None
+    nr, lr, sr, _ = cv2.connectedComponentsWithStats(rest)
+    cands = [k for k in range(1, nr) if sr[k, cv2.CC_STAT_AREA] > 0.0015 * w * h and max(sr[k, cv2.CC_STAT_WIDTH], sr[k, cv2.CC_STAT_HEIGHT]) > 0.12 * max(w, h)]
+    if cands:
+        k = max(cands, key=lambda k: sr[k, cv2.CC_STAT_AREA]); py, px = np.nonzero(lr == k)
+        d = np.hypot(px - hx, py - hy); tt = (float(px[d.argmax()]), float(py[d.argmax()]))
+        bd = cv2.dilate(body, np.ones((5, 5), np.uint8)); by_, bx_ = np.nonzero((bd > 0) & (cv2.dilate((lr == k).astype(np.uint8), np.ones((7, 7), np.uint8)) > 0))
+        if len(bx_): i = int(np.argmin(np.hypot(bx_ - tt[0], by_ - tt[1]))); tb = (float(bx_[i]), float(by_[i]))
+    return dict(label="animal", kind="animal", box=(x, y, x + w, y + h), mask=m, head_box=hb, eyes=eyes, eye_size=esz, neck=(hx, hy + hr * 0.9), tail_base=tb, tail_tip=tt, facing="front")
+def analyze(img_path, out_dir, use_gemini=True, seed=0, expect_animals=0):
     os.makedirs(out_dir, exist_ok=True); img = cv2.imread(img_path); H, W = img.shape[:2]
     rng = np.random.default_rng(seed); log = []
     # two general cut-out models (each tends to keep only the most eye-catching subject, so together they miss less)
@@ -62,6 +92,11 @@ def analyze(img_path, out_dir, use_gemini=True, seed=0):
             if ok: cand = dict(kind=best["kind"], src="gemini", g=best)
         area = comp.sum() / 255 / (H * W); b = V.borders(comp); sol = _solidity(comp)
         x, y, w, h = cv2.boundingRect(comp)
+        if cand is None and expect_animals > 0 and 0.01 <= comp.sum() / 255 / (H * W) <= 0.45 and V.borders(comp) <= 2:
+            hg = heuristic_animal(img, comp)          # the plan says an animal is in this shot and Gemini gave no answer
+            if hg is not None:
+                cand = dict(kind="animal", src="heuristic", g=hg); expect_animals -= 1
+                log.append(f"heuristic animal rig at {x},{y} {w}x{h}: {len(hg['eyes'])} eye(s), tail {'found' if hg['tail_tip'] else 'not found'}")
         if cand is None:
             # No living character was confirmed (Gemini busy, or the shape is an object such as a shoe or a box): leave it in the
             # picture, still. An object must never be animated as if it were a character (rule: no movement without a reason).
@@ -108,7 +143,7 @@ def make_rig(c, others, W, H, cid, rng):
             ew = e["w"] * 1.4; eh = max(e["h"] * 1.45, ew * 0.7)      # MediaPipe draws cartoon eyes too small
             r["blink"].append({"eye": nx(e["c"]), "w": nr(ew), "h": nr(eh), "tilt": round(f["tilt"], 1)})
         r["focus"] = nx((f["eyes"][0]["c"] + f["eyes"][1]["c"]) / 2)
-    elif c["kind"] in ("animal", "human") and c["src"] == "gemini":
+    elif c["kind"] in ("animal", "human") and c["src"] in ("gemini", "heuristic"):
         g = c["g"]; hx1, hy1, hx2, hy2 = g["head_box"]; hc = ((hx1 + hx2) / 2, (hy1 + hy2) / 2)
         neck = g["neck"] or (hc[0], hy2)
         head = dict(c=np.array(hc), r=((hx2 - hx1) / 2 * 1.05, (hy2 - hy1) / 2 * 1.05), neck=np.array(neck))
@@ -133,7 +168,7 @@ def make_rig(c, others, W, H, cid, rng):
     return r
 def overlay(img, chars, rigs):
     o = img.copy(); H, W = img.shape[:2]
-    col = {"mediapipe": (0, 200, 0), "gemini": (255, 140, 0), "shape": (0, 200, 255)}
+    col = {"mediapipe": (0, 200, 0), "gemini": (255, 140, 0), "heuristic": (200, 0, 255), "shape": (0, 200, 255)}
     for c, r in zip(chars, rigs):
         cs, _ = cv2.findContours((c["mask"] > 0).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         cv2.drawContours(o, cs, -1, col[c["src"]], 3)

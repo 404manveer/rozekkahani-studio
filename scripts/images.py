@@ -17,6 +17,11 @@ prompts = [p.strip() for p in re.findall(r"^\s*Image prompt\s*:\s*(.+)$", clean,
 if not prompts:
     sys.exit("No image prompts found in the script")
 print(f"Found {len(prompts)} image prompts")
+# Redo mode (used by the Director's picture check): ONLY="3,5" redraws just those scenes, OVERRIDES=file.json gives corrected prompts
+ONLY = {int(x) for x in os.environ.get("ONLY", "").replace(" ", "").split(",") if x}
+if os.environ.get("OVERRIDES") and os.path.exists(os.environ["OVERRIDES"]):
+    for k, v in json.load(open(os.environ["OVERRIDES"], encoding="utf-8")).items():
+        if 1 <= int(k) <= len(prompts): prompts[int(k) - 1] = v
 
 account = os.environ["CF_ACCOUNT_ID"]
 token = os.environ["CF_API_TOKEN"]
@@ -124,6 +129,8 @@ print("Characters:", [c[0] for c in chars])
 refs = {}  # name -> path of the small reference picture
 if USE_REFS and chars:
     for idx, (name, desc) in enumerate(chars):
+        if ONLY and os.path.exists(f"out/ref_{idx}.jpg"):      # redo mode: keep the character references already made
+            refs[name] = f"out/ref_{idx}.jpg"; continue
         p = (f"Character reference picture. {desc} Full body, standing, facing the viewer, "
              f"plain light neutral background, only this one character. {style} No text, no letters, no watermark.")
         img = retry(lambda: call_text(p, steps=8), f"Reference {name}")
@@ -157,6 +164,7 @@ def scene_characters(prompt):
 # ---------- 2. scene images ----------
 used_refs = 0
 for i, prompt in enumerate(prompts, 1):
+    if ONLY and i not in ONLY: continue
     img = None
     present = scene_characters(prompt)
     if present:

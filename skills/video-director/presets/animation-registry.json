@@ -1,0 +1,19 @@
+{
+  "_doc": "Animation capability registry. The Director may only request presets listed here. 'needs' = what the engine must have (rig point) for the preset to be real; 'never_on' = things that must not get it. Validated by director/validate_plan.py and qa_video.py.",
+  "presets": {
+    "breathe":     {"needs": ["body"],              "for": ["human", "animal"], "when": "always, gently", "limits": "amount <= 0.025"},
+    "blink":       {"needs": ["eyes"],              "for": ["human", "animal"], "when": "awake characters only", "limits": "every 2.6-3.4 s, 0.15 s long"},
+    "head_turn":   {"needs": ["head", "neck"],      "for": ["human", "animal"], "when": "noticing, looking at someone/something", "limits": "<= 8 degrees animals, <= 2.5 humans"},
+    "tail_wag":    {"needs": ["tail_base", "tail_tip"], "for": ["animal"],       "when": "happy, excited, greeting", "limits": "period ~0.4 s, <= 24 degrees; NOT while asleep or scared"},
+    "ear_flick":   {"needs": ["head"],              "for": ["animal"],          "when": "alert, curious",         "limits": "small and rare"},
+    "hop":         {"needs": ["body"],              "for": ["animal"],          "when": "excited puppy, arriving", "limits": "only awake and excited; never while sleeping"},
+    "sway":        {"needs": ["body"],              "for": ["human", "animal"], "when": "idle standing",          "limits": "1 degree"},
+    "walk_toward": {"needs": ["body"],              "for": ["human", "animal"], "when": "an approach is in the story", "limits": "<= 95 px"},
+    "gaze":        {"needs": ["eyes"],              "for": ["human"],           "when": "looking at a clue",      "limits": "tiny"},
+    "camera_push": {"needs": [],                    "for": ["scene"],           "when": "focus on a detail or emotion", "limits": "<= 12% zoom"},
+    "camera_drift":{"needs": [],                    "for": ["scene"],           "when": "calm scenes",            "limits": "<= 4% pan"},
+    "sleep_breath":{"needs": ["body"],              "for": ["animal", "human"], "when": "asleep",                 "limits": "breathing only, nothing else"}
+  },
+  "forbidden": ["object_bounce", "object_spin", "object_float", "random_particles_on_objects", "flash", "whoosh_sound", "chime_sound"],
+  "objects_rule": "Objects (shoes, boxes, props, footprints) are never animated unless the story moves them; the plan must then carry story_reason."
+}

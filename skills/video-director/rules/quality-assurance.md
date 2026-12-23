@@ -1,0 +1,5 @@
+# Quality assurance
+- Gate 1 plan (validate_plan), Gate 2 pictures (validate_images), Gate 3 before render (rig audit), Gate 4 real video (qa_video: frames, motion measured against camera, opacity, closing card, sound).
+- Every result: PASS (verified) / FAIL (confirmed defect) / UNVERIFIED (tools cannot confirm).
+- Config is not proof: 'tail_wag: true' proves nothing; qa_video measures motion in the rendered frames.
+- Critical UNVERIFIED -> mark 'human review required' in the Telegram preview. FAIL on a mandatory check -> do not offer Post.

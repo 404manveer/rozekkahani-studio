@@ -1,0 +1,15 @@
+{"by_state": {
+  "awake_happy":    ["breathe", "blink", "tail_wag", "ear_flick", "head_turn", "hop"],
+  "awake_curious":  ["breathe", "blink", "head_turn", "ear_flick"],
+  "awake_calm":     ["breathe", "blink", "sway", "head_turn"],
+  "awake_worried":  ["breathe", "blink", "gaze", "head_turn"],
+  "guilty_or_shy":  ["breathe", "blink", "head_turn"],
+  "asleep":         ["sleep_breath"],
+  "sitting_human":  ["breathe", "blink", "gaze"]},
+ "emotion_words": {
+  "awake_happy": ["happy", "joyful", "wagging", "tongue out", "excited", "smiling", "smile", "delighted", "playful"],
+  "asleep": ["asleep", "sleeping", "curled up", "napping", "dozing"],
+  "guilty_or_shy": ["guilty", "shy", "ashamed"],
+  "awake_worried": ["worried", "anxious", "scared", "nervous", "sad", "upset"],
+  "awake_curious": ["curious", "notices", "noticing", "looking at", "head tilted", "surprised", "an idea", "pleased"]},
+ "rules": ["A sleeping character only breathes", "Do not animate every part all the time", "Ground contact: no floating feet"]}

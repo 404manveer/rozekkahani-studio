@@ -1,0 +1,9 @@
+{"movements": {
+  "static_hold":   {"use": "reveal moments, held beat before a clue", "amount": 0},
+  "slow_push_in":  {"use": "close-ups on emotion or a clue", "amount": "5-12% zoom over the shot"},
+  "slow_pull_out": {"use": "ending, resolution, establishing the whole place", "amount": "5-8% zoom"},
+  "gentle_drift":  {"use": "calm wide and medium shots", "amount": "<= 4% pan"},
+  "parallax_tilt": {"use": "depth: the 3-layer scene rotates 2-3 degrees (already in the engine)", "amount": "2.5 deg"}
+},
+"size_by_purpose": {"hook": ["wide", "medium"], "setup": ["wide"], "clue": ["close-up", "object"], "discovery": ["medium", "close-up"], "emotion": ["close-up"], "climax": ["medium", "close-up"], "resolution": ["wide", "medium"]},
+"rules": ["Never the same shot size twice in a row", "Calm scene: no fast move", "Vertical 9:16: tilts and depth carry the frame, wide lateral pans read narrow", "Frame 1 must be a composed picture, never black"]}

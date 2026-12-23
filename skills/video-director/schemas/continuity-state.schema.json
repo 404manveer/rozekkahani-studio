@@ -1,0 +1,6 @@
+{"$schema": "http://json-schema.org/draft-07/schema#", "title": "Continuity registry", "type": "object", "required": ["characters", "objects", "timeline"],
+ "properties": {
+  "characters": {"type": "object", "additionalProperties": {"type": "object", "required": ["kind", "identity"],
+     "properties": {"kind": {"enum": ["human", "animal"]}, "identity": {"type": "string"}, "clothing": {"type": "string"}, "footwear": {"type": "string"}}}},
+  "objects": {"type": "object", "additionalProperties": {"type": "object", "properties": {"count": {"type": "integer"}, "state": {"type": "string"}}}},
+  "timeline": {"type": "array", "description": "state changes by shot (mutable state), e.g. 'from shot 2: left shoe missing'", "items": {"type": "object", "required": ["from_shot", "subject", "field", "value"], "properties": {"from_shot": {"type": "integer"}, "subject": {"type": "string"}, "field": {"type": "string"}, "value": {"type": "string"}}}}}}

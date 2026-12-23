@@ -1,0 +1,7 @@
+{"supported_by_engine": ["dolly", "cube", "whip", "bloom"],
+ "choose": {
+  "dolly": "moving closer / into a detail (clue, discovery, entering a place)",
+  "cube":  "change of place or time-of-day with a clear turn (street -> veranda, morning -> evening)",
+  "whip":  "quick action, chase, surprise, a sudden arrival",
+  "bloom": "soft emotional or light moment (sunrise, reunion, warm ending); at most 2 per video; never right after another bloom"},
+ "rules": ["Never the same transition twice in a row", "No white flash except bloom, which is soft", "No sound on any transition (no whoosh/chime)", "Night scene to a day scene may use cube; two scenes in the same place and time should use dolly or a plain dissolve-like dolly, not cube"]}

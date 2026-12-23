@@ -1,0 +1,25 @@
+{"$schema": "http://json-schema.org/draft-07/schema#", "title": "Roz Ek Kahani shot plan", "type": "object",
+ "required": ["title", "language", "style", "shots", "continuity"],
+ "properties": {
+  "title": {"type": "string"}, "language": {"enum": ["hi", "en"]}, "style": {"type": "string"},
+  "continuity": {"$ref": "continuity-state.schema.json"},
+  "shots": {"type": "array", "minItems": 1, "items": {
+    "type": "object",
+    "required": ["scene_id", "shot_id", "narration", "purpose", "characters", "objects", "camera", "lighting", "gemini_prompt", "negative", "animation", "sfx", "transition", "timing", "acceptance"],
+    "properties": {
+      "scene_id": {"type": "string"}, "shot_id": {"type": "integer", "minimum": 1},
+      "narration": {"type": "string", "minLength": 2},
+      "purpose": {"enum": ["hook", "setup", "clue", "discovery", "emotion", "climax", "resolution"]},
+      "characters": {"type": "array", "items": {"type": "object", "required": ["name", "kind", "emotion", "footwear"],
+         "properties": {"name": {"type": "string"}, "kind": {"enum": ["human", "animal"]}, "emotion": {"type": "string"}, "pose": {"type": "string"}, "footwear": {"type": "string"}, "clothing": {"type": "string"}, "position": {"type": "string"}}}},
+      "objects": {"type": "array", "items": {"type": "object", "required": ["name", "count"], "properties": {"name": {"type": "string"}, "count": {"type": "integer", "minimum": 0}, "state": {"type": "string"}, "position": {"type": "string"}}}},
+      "camera": {"type": "object", "required": ["size", "angle", "movement"], "properties": {"size": {"enum": ["wide", "medium", "close-up", "object", "extreme-close-up"]}, "angle": {"type": "string"}, "movement": {"type": "string"}}},
+      "layers": {"type": "object", "properties": {"foreground": {"type": "array", "items": {"type": "string"}}, "midground": {"type": "array", "items": {"type": "string"}}, "background": {"type": "array", "items": {"type": "string"}}}},
+      "lighting": {"type": "string", "minLength": 3}, "environment": {"type": "string"},
+      "gemini_prompt": {"type": "string", "minLength": 40}, "negative": {"type": "array", "items": {"type": "string"}},
+      "animation": {"type": "array", "items": {"type": "object", "required": ["target", "preset", "reason"], "properties": {"target": {"type": "string"}, "preset": {"type": "string"}, "reason": {"type": "string"}, "story_reason": {"type": "string"}}}},
+      "sfx": {"type": "array", "maxItems": 0},
+      "transition": {"enum": ["dolly", "cube", "whip", "bloom"]},
+      "timing": {"type": "object", "required": ["words", "est_seconds"], "properties": {"words": {"type": "integer"}, "est_seconds": {"type": "number"}}},
+      "acceptance": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["id", "check", "critical"], "properties": {"id": {"type": "string"}, "check": {"type": "string"}, "critical": {"type": "boolean"}, "kind": {"enum": ["vision", "code", "human"]}}}}
+    }}}}}

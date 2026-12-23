@@ -1,0 +1,15 @@
+{
+ "_doc": "Narration concepts -> what the picture MUST show. Hindi + English. 'in_narration': any of these words in the narration triggers the rule. 'prompt_any': at least one of these words must be in the image prompt. 'prompt_none': none of these may be in the prompt. Extend this file when a new mistake is found; every entry should have a regression test.",
+ "concepts": [
+  {"id": "footprints", "in_narration": ["निशान", "पंजों", "पैरों के", "footprint", "paw print", "pawprint", "tracks"], "prompt_any": ["paw print", "paw prints", "pawprint", "footprint", "footprints", "tracks"], "visual": "footprints / paw prints on the ground"},
+  {"id": "thread", "in_narration": ["धागा", "धागे", "thread"], "prompt_any": ["thread"], "visual": "a thread / string"},
+  {"id": "box", "in_narration": ["डिब्बे", "डिब्बा", "box"], "prompt_any": ["box"], "visual": "a box"},
+  {"id": "moon_night", "in_narration": ["आधी रात", "रात को", "midnight", "at night"], "prompt_any": ["moon", "night", "midnight", "dark"], "visual": "night / moonlight"},
+  {"id": "morning", "in_narration": ["सुबह", "morning", "sunrise"], "prompt_any": ["morning", "sunrise", "dawn", "daylight", "bright"], "visual": "morning light"},
+  {"id": "puppy", "in_narration": ["पिल्ला", "पिल्ले", "छोटू", "puppy"], "prompt_any": ["puppy", "dog"], "visual": "the puppy"},
+  {"id": "missing_item", "in_narration": ["ग़ायब", "गायब", "missing", "lost", "disappeared"], "prompt_any": ["single", "lone", "alone", "one ", "empty space", "missing", "only one"], "visual": "ONE item alone, with an empty place for the missing one"}
+ ],
+ "never_draw_missing_on_character": "A picture generator draws what it is told, so 'missing' things are shown with an OBJECT shot of what is left, never with a character who should lack the item.",
+ "object_nouns": {"shoe": ["shoe", "shoes", "जूता", "जूते"], "slipper": ["slipper", "slippers", "चप्पल"], "box": ["box"], "thread": ["thread", "spool"]},
+ "count_words": {"single": 1, "a single": 1, "lone": 1, "one": 1, "exactly one": 1, "a pair of": 2, "pair of": 2, "two": 2, "three": 3}
+}
