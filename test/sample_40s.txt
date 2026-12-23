@@ -13,7 +13,7 @@ Image prompt: Wide shot, eye level, quiet village lane at dawn, every doorstep h
 
 SHOT 2
 Narration: रोहन का बायाँ जूता भी ग़ायब था!
-Image prompt: Medium shot, eye level, small Indian home entrance, early morning. 10-year-old Indian boy with round brown eyes, short messy black hair, fair skin, wearing a bright red t-shirt and blue denim shorts. Standing, arms raised, panicked, searching for his missing left shoe. Warm morning light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16. colour palette: warm yellow, sky blue, soft green, brick red, cream. No text, letters, logos or watermarks in the picture.
+Image prompt: Object shot, low angle, a single brown shoe standing alone on the doorstep of a small Indian home, with a clear empty space beside it where the other shoe should be, early morning. Warm morning light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16. colour palette: warm yellow, sky blue, soft green, brick red, cream. No text, letters, logos or watermarks in the picture.
 
 SHOT 3
 Narration: धूल में नन्हे पंजों के निशान मिले।
