@@ -1,19 +1,26 @@
 name: Make video
 
+# Daily video job (Video Director flow). Plan check -> pictures -> picture check -> animation engine -> real-video QA -> Telegram preview.
+# If the engine fails, the old slideshow is made instead so a video always arrives.
+# Anything that FAILED a check is flagged in the Telegram caption and is NOT auto-posted (Post button still works). Rollback: deploy/make-video.OLD-rollback.yml
 on:
   repository_dispatch:
     types: [make-video]
   workflow_dispatch:
 
+permissions:
+  contents: write      # only to publish the QA pictures to the branch qa-reports
+
 jobs:
   make-video:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
       CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
       STORY_ID: ${{ github.event.client_payload.id }}
       TITLE: ${{ github.event.client_payload.title }}
+      ROZ_MODELS: ${{ github.workspace }}/models
     steps:
       - uses: actions/checkout@v5
 
@@ -22,42 +29,143 @@ jobs:
           curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${CHAT_ID}" \
             --data-urlencode "text=🎬 Studio started: ${TITLE} (#${STORY_ID})
-          🎙️ Making voiceover..."
+          🖼️ Making scene pictures..."
 
-      - name: Install video tools
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
+          sudo apt-get install -y -qq ffmpeg libegl1 libgles2 libgl1
+          unzip -q engine2.zip -d engine
+          cp engine_patch/gemini.py engine_patch/autorig.py engine/pipeline/   # fixes: Gemini model chain, solid (not see-through) animals
+          cp engine_patch/compose.py engine/pipeline/          # no whoosh/chime sound on scene changes; outro card support
+          cp engine_patch/make.py engine_patch/to_story_json.py engine/   # fixed closing card instead of the written ending line
+          cp engine_patch/qa_video.py engine/                   # checks of the real rendered video
+          mkdir -p engine/assets/outro && cp engine_patch/outro/*.png engine/assets/outro/
+          pip install -q jsonschema pillow
+          mkdir -p out
+          : > out/needs_review.txt
 
-      - name: Make voiceover
+      - name: Write the story file
         env:
           PAYLOAD: ${{ toJSON(github.event.client_payload) }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python3 scripts/voice.py
-
-      - name: Tell Telegram images are starting
         run: |
+          python3 - <<'PY'
+          import json, os
+          p = json.loads(os.environ["PAYLOAD"])
+          open("story.txt", "w", encoding="utf-8").write(p["script"])
+          PY
+
+      - name: Check the character library and the story rules (Gate 1)
+        id: plan
+        continue-on-error: true
+        run: |
+          python -m assetlib.cli validate || echo "library check failed" >> out/needs_review.txt
+          python -m director.plan story.txt out/plan.json
+          python -m director.validate_plan out/plan.json | tee out/plan_check.txt
+
+      - name: Note a Gate 1 failure (the video is still made, but not auto-posted)
+        if: steps.plan.outcome == 'failure'
+        run: |
+          echo "Gate 1 (shot plan): $(grep -E '^FAIL' out/plan_check.txt | head -4 | tr '\n' ' ')" >> out/needs_review.txt
           curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${CHAT_ID}" \
-            --data-urlencode "text=🖼️ Voice ready. Making scene images..."
+            --data-urlencode "text=⚠️ Story rule check found problems (#${STORY_ID}). The video will still be made but will NOT auto-post:
+          $(grep -E '^FAIL' out/plan_check.txt | head -6)"
 
-      - name: Make scene images
+      - name: Make scene pictures
         env:
           PAYLOAD: ${{ toJSON(github.event.client_payload) }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: python3 scripts/images.py
 
-      - name: Tell Telegram rendering
+      - name: Check the pictures, redraw only the bad ones (Gate 2)
+        continue-on-error: true
+        env:
+          STORY_FILE: story.txt
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          [ -f out/plan.json ] && python -m director.image_loop out/plan.json out || echo "no plan, picture check skipped"
+          if [ -s out/needs_human.json ] && [ "$(cat out/needs_human.json)" != "[]" ] && [ "$(cat out/needs_human.json)" != "{}" ]; then echo "Gate 2 (pictures): some pictures need a human look (see needs_human.json)" >> out/needs_review.txt; fi
+
+      - name: Tell Telegram pictures are ready
         run: |
           curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${CHAT_ID}" \
-            --data-urlencode "text=🎬 Images ready. Rendering the video..."
+            --data-urlencode "text=🖼️ Pictures ready. Animating (this takes several minutes)..."
 
-      - name: Render video
+      - uses: actions/cache@v4
+        with:
+          path: |
+            models
+            ~/.cache/hyperframes
+          key: roz-engine-v1-${{ hashFiles('engine2.zip') }}
+
+      - name: Install engine
+        continue-on-error: true
+        working-directory: engine
+        run: |
+          pip install -q -r requirements.lock.txt
+          npm ci --no-audit --no-fund
+          python -m pipeline.models
+
+      - name: Animate with the new engine
+        id: engine
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -e
+          mkdir -p out
+          PLAN=out/plan.json python3 engine/to_story_json.py story.txt . out/story.json kokoro
+          cd engine
+          python make.py ../out/story.json --out ../out/final.mp4
+
+      - name: Fallback - old slideshow (only if the engine made no video)
+        if: hashFiles('out/final.mp4') == ''
         env:
           PAYLOAD: ${{ toJSON(github.event.client_payload) }}
-        run: python3 scripts/render.py
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=⚠️ The animation engine failed, making the simple slideshow instead."
+          python3 scripts/voice.py
+          python3 scripts/render.py
+
+      - name: Check the real video (QA)
+        if: always() && hashFiles('out/final.mp4.report.json') != ''
+        working-directory: engine
+        run: |
+          python qa_video.py ../out/final.mp4 ../out/final.mp4.report.json ../out/work --outdir ../out/qa || echo "qa script failed"
+          if grep -q "\*\*FAIL\*\*" ../out/qa/qa_report.md 2>/dev/null; then echo "Video QA: $(head -1 ../out/qa/qa_report.md | tr -d '#')" >> ../out/needs_review.txt; fi
+
+      - name: Publish small QA pictures (branch qa-reports, latest run only)
+        if: always()
+        continue-on-error: true
+        run: |
+          [ -d out/qa ] || exit 0
+          rm -rf /tmp/qa && mkdir /tmp/qa
+          python3 - <<'PY'
+          import glob, os
+          from PIL import Image
+          for p in glob.glob("out/qa/*.jpg"):
+              im = Image.open(p); im.thumbnail((900, 900)); im.save("/tmp/qa/" + os.path.basename(p), quality=60)
+          PY
+          cp out/qa/*.md out/qa/*.json /tmp/qa/ 2>/dev/null || true
+          cp out/plan.json out/plan_check.txt /tmp/qa/ 2>/dev/null || true
+          git config user.name "roz-bot"; git config user.email "roz-bot@users.noreply.github.com"
+          git checkout -q --orphan qa-tmp && git rm -rf -q . && cp /tmp/qa/* . && git add -A
+          git commit -q -m "QA of run ${{ github.run_id }}" && git push -q -f origin qa-tmp:qa-reports && echo "published" || echo "could not publish"
 
       - name: Keep the video for posting (3 days)
         uses: actions/upload-artifact@v4
@@ -66,8 +174,20 @@ jobs:
           path: out/final.mp4
           retention-days: 3
 
+      - name: Keep the engine report
+        if: always() && hashFiles('out/final.mp4.report.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-${{ github.event.client_payload.id }}
+          path: out/final.mp4.report.json
+          retention-days: 3
+
       - name: Send video to Telegram with Post / Reject buttons
         run: |
+          MODE="animated"
+          if [ "${{ steps.engine.outcome }}" != "success" ]; then MODE="slideshow (engine failed)"; echo "engine failed, slideshow used" >> out/needs_review.txt; fi
+          REVIEW=""
+          if [ -s out/needs_review.txt ]; then REVIEW=" ⚠️ NEEDS YOUR CHECK, will NOT auto-post: $(tr '\n' ';' < out/needs_review.txt | cut -c1-400)"; fi
           KEYBOARD="{\"inline_keyboard\":[[{\"text\":\"📤 Post to Facebook\",\"callback_data\":\"post:${STORY_ID}:${GITHUB_RUN_ID}\"},{\"text\":\"❌ Reject\",\"callback_data\":\"reject:${STORY_ID}\"}]]}"
           RESP=$(curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" \
             -F "chat_id=${CHAT_ID}" \
@@ -75,10 +195,11 @@ jobs:
             -F "supports_streaming=true" \
             -F "width=1080" \
             -F "height=1920" \
-            --form-string "caption=🎬 ${TITLE}: preview ready! (#${STORY_ID})" \
+            --form-string "caption=🎬 ${TITLE}: preview ready! [${MODE}] (#${STORY_ID})${REVIEW}" \
             --form-string "reply_markup=${KEYBOARD}")
           MSG_ID=$(echo "$RESP" | jq -r '.result.message_id // empty')
-          # Tell the bot the preview is ready -> auto-posts in 5 min unless you tap a button
+          # Tell the bot the preview is ready -> auto-posts in 5 min unless you tap a button (only when no check failed)
+          if [ -s out/needs_review.txt ]; then echo "flagged for review: no auto-post"; exit 0; fi
           SIG=$(printf '%s' "$BOT_TOKEN" | sha256sum | cut -d' ' -f1)
           curl -s --retry 3 --retry-all-errors -X POST "https://rozekkahani-bot.shah099880.workers.dev/video-ready" \
             -H "X-Studio-Secret: ${SIG}" \
