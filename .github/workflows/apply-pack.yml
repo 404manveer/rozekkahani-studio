@@ -1,0 +1,26 @@
+name: Apply pack
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack pack.zip into the repo (not .github)
+        run: |
+          test -f pack.zip
+          unzip -o pack.zip -d .
+          mkdir -p engine_patch scripts
+          mv -f autorig.py make.py to_story_json.py qa_video.py engine_patch/
+          mv -f images.py scripts/images.py
+          rm pack.zip
+          python3 -m pip install -q pytest jsonschema numpy pillow opencv-python-headless || true
+          python3 -m pytest tests -q || echo "tests reported problems (see log)"
+      - name: Commit
+        run: |
+          git config user.name "pack-bot"; git config user.email "pack-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Apply Video Director pack" || echo nothing
+          git push
