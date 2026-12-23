@@ -54,6 +54,11 @@ jobs:
           cp engine_patch/qa_video.py engine/                   # checks of the real rendered video
           nproc; free -g
 
+      - name: Check the character library
+        run: |
+          pip install -q jsonschema pillow
+          python -m assetlib.cli validate
+
       - name: Director - make the shot plan and check it (Gate 1)
         id: plan
         env:
