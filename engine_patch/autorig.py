@@ -63,10 +63,9 @@ def analyze(img_path, out_dir, use_gemini=True, seed=0):
         area = comp.sum() / 255 / (H * W); b = V.borders(comp); sol = _solidity(comp)
         x, y, w, h = cv2.boundingRect(comp)
         if cand is None:
-            if b <= 1 and 0.008 <= area <= 0.35 and sol >= 0.6 and 0.25 <= w / max(h, 1) <= 4:
-                cand = dict(kind="body", src="shape"); log.append(f"shape at {x},{y} {w}x{h}: body-only motion (no head rig)")
-            else:
-                log.append(f"shape at {x},{y} {w}x{h}: left in background (area {area:.3f}, borders {b}, solidity {sol:.2f})"); continue
+            # No living character was confirmed (Gemini busy, or the shape is an object such as a shoe or a box): leave it in the
+            # picture, still. An object must never be animated as if it were a character (rule: no movement without a reason).
+            log.append(f"shape at {x},{y} {w}x{h}: not confirmed as a character -> left still in the background (area {area:.3f}, borders {b}, solidity {sol:.2f})"); continue
         m = _fill_holes(comp)
         # the cut-out model can give a pale animal a weak (see-through) alpha: keep the solid inside of the mask fully opaque
         core = cv2.erode(m, np.ones((9, 9), np.uint8))

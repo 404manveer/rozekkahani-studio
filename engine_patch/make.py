@@ -154,8 +154,8 @@ def main():
     for ps in plan_shots:
         report["shots"].append(dict(shot=ps["i"], image=shots[ps["i"]]["image"], span=[ps["t0"], ps["t1"]], mode=ps["mode"], transition=ps["trans_out"],
                                     characters=[dict(id=c["id"], kind=c["kind"], points_from=c["src"]) for c in (ps["meta"] or {}).get("chars", [])],
-                                    fails=ps["fails"], log=(ps["meta"] or {}).get("log", [])))
-    json.dump(report, open(out + ".report.json", "w"), indent=1, ensure_ascii=False)
+                                    fails=ps["fails"], log=(ps["meta"] or {}).get("log", []), keys=ps["keys"], outro=bool(shots[ps["i"]].get("outro"))))
+    json.dump(report, open(out + ".report.json", "w"), indent=1, ensure_ascii=False, default=float)
     print(json.dumps({k: report[k] for k in ("mode", "duration", "width", "height", "ok", "timing")}, indent=1))
     sys.exit(0 if report["ok"] else 1)
 if __name__ == "__main__":

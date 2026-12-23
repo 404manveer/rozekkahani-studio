@@ -4,6 +4,7 @@ GEMINI_MODEL picks the model (default below, from Google's image-understanding d
 Returns, per character: label, kind, box, polygon cut-out, eye points, head box, neck point, tail base/tip."""
 import base64, json, os, re, urllib.request, urllib.error, cv2, numpy as np
 API = "https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"
+PATIENCE = 4   # tries per model when it is only busy (503/500); the free Gemini is often busy for minutes
 DEAD = set()   # models whose free quota is used up in this run: not tried again
 MODELS = [m for m in [os.environ.get("GEMINI_MODEL"), "gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-flash", "gemini-flash-lite-latest"] if m]   # tried in order; busy/quota/unknown model -> next
 PROMPT = """You are labelling a cartoon story illustration for a 2D puppet animator.
@@ -28,10 +29,11 @@ def _call(img_bgr, prompt, timeout=90):
     body = {"contents": [{"parts": [{"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(buf.tobytes()).decode()}},
                                     {"text": prompt}]}],
             "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"}}
-    last = None
+    last = None; t_start = time.time()
     for model in MODELS:
         if model in DEAD: continue
-        for attempt in range(2):
+        if time.time() - t_start > 240: break      # one picture may wait at most ~4 minutes for Gemini
+        for attempt in range(PATIENCE):
             req = urllib.request.Request(API.format(m=model), data=json.dumps(body).encode(),
                                          headers={"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
             try:
@@ -42,7 +44,8 @@ def _call(img_bgr, prompt, timeout=90):
                 last = e; detail = e.read()[:120]
                 print(f"[gemini] {model} attempt {attempt + 1}: HTTP {e.code} {detail!r}")
                 if e.code == 429: DEAD.add(model); break                  # quota used up: skip this model for the rest of the run
-                if e.code in (500, 503): time.sleep(2 * (attempt + 1)); continue   # busy: one more try, then next model
+                if time.time() - t_start > 240: break
+                if e.code in (500, 503): time.sleep(min(60, 8 * (attempt + 1) ** 2)); continue   # busy: wait longer each time (8, 32, 60 s ...), then next model
                 DEAD.add(model); break                                    # 400/404: will never work
             except Exception as e:                                         # timeout, bad JSON, empty answer
                 last = e; print(f"[gemini] {model} attempt {attempt + 1}: {type(e).__name__} {str(e)[:100]}"); time.sleep(2)
