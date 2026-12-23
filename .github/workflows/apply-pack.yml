@@ -13,8 +13,8 @@ jobs:
           test -f pack.zip
           unzip -o pack.zip -d .
           mkdir -p engine_patch scripts
-          mv -f autorig.py make.py to_story_json.py qa_video.py engine_patch/
-          mv -f images.py scripts/images.py
+          for f in autorig.py make.py to_story_json.py qa_video.py; do [ -f "$f" ] && mv -f "$f" engine_patch/ || true; done
+          [ -f images.py ] && mv -f images.py scripts/images.py || true
           rm pack.zip
           python3 -m pip install -q pytest jsonschema numpy pillow opencv-python-headless || true
           python3 -m pytest tests -q || echo "tests reported problems (see log)"
