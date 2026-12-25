@@ -40,3 +40,11 @@ def test_busy_gemini_moves_to_the_next_model(monkeypatch):
         if len(calls)<3: raise urllib.error.HTTPError(req.full_url,(503,429)[len(calls)-1],"x",{},None)
         return io.BytesIO(json.dumps({"candidates":[{"content":{"parts":[{"text":'{"a":1}'}]}}]}).encode())
     monkeypatch.setenv("GEMINI_API_KEY","k"); monkeypatch.setattr(W.urllib.request,"urlopen",op); assert W.ask("p")=={"a":1} and len(set(calls))==3; W.DEAD.clear()
+def test_turning_point_message_names_the_field():
+    s=copy.deepcopy(B(2)); s["shots"][s["turning_points"][0]["shot"]-1]["new"]="visual_change"; x=[q for a,q in problems(s) if a=="RETENTION-006"]
+    assert len(x)==1 and "visual_change" in x[0] and "obstacle" in x[0]
+def test_new_serial_does_not_repeat_title_words(monkeypatch):
+    plan=lambda t:dict(id="x",series_title=t,premise="p",secret="s",cast=dict(raghu=dict(type=VS.TYPES[0] if not isinstance(VS.TYPES,dict) else list(VS.TYPES)[0]),meera=dict(type=list(VS.TYPES)[0])),parts=[dict(part=i,title="t",reveal=f"r{i}",cliffhanger="c?",what_happens="w") for i in range(1,5)])
+    q=[plan("हवेली का साया"),plan("जंगल की आवाज़")]; seen=[]
+    monkeypatch.setattr(W,"ask",lambda p,t=.9:(seen.append(p),q.pop(0))[1]); d=W.plan_series(list(E.EMPTY["history"]))
+    assert d["series_title"]=="जंगल की आवाज़" and "हवेली" in seen[1].split("rejected: ")[-1]

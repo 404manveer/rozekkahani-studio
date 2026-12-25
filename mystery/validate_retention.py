@@ -56,7 +56,7 @@ def check(st):
         if any(b - a < 2 for a, b in zip(ks, ks[1:])): f("RETENTION-006", "two turning points are side by side; leave at least one shot between them")
         if not any(.33 * n <= k <= .7 * n for k in ks): f("RETENTION-006", "no turning point near the middle of the story, where viewers leave")
         for k in ks:
-            if 1 < k <= n and sh[k-1].get("new") not in ("information", "decision", "obstacle", "consequence", "reaction"): f("RETENTION-006", f"shot {k} is called a turning point but nothing changes there")
+            if 1 < k <= n and sh[k-1].get("new") not in ("information", "decision", "obstacle", "consequence", "reaction"): f("RETENTION-006", f"shot {k} is called a turning point but nothing changes there: its \"new\" is \"{sh[k-1].get('new')}\"; let something really change in that shot and set \"new\" to information, decision, obstacle, consequence or reaction, or choose another shot")
     return F
 def correction(F): return "The story was rejected. Fix ONLY these points and send the whole story again:\n" + "\n".join(f"- {r}: {m}" for r, m in F)
 if __name__ == "__main__":

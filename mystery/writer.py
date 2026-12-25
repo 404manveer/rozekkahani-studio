@@ -43,7 +43,7 @@ If the story needs something that is not in the list, change the story. Two peop
 RULES="""STORY RULES (a program checks them; a story that breaks one is rejected)
 1. Shot 1 is the hook: the scariest or strangest fact, at most 11 words. No "once upon a time", no introductions.
 2. "beats" names the shot of: hook, first_reveal (in the first 40%), contrast, urgency (a clock, dying light, rising water...), proof_action (the hero DOES something that proves the truth), final_reveal (after the proof), lesson (after the final reveal, one short line).
-3. "turning_points": at least 3, one near the middle, never two side by side. At each one the hero's situation flips: friend becomes enemy, safe becomes trapped, ghost becomes helper.
+3. "turning_points": at least 3, one near the middle, never two side by side. At each one the hero's situation flips: friend becomes enemy, safe becomes trapped, ghost becomes helper. The "new" of a turning-point shot is information, decision, obstacle, consequence or reaction, never visual_change.
 4. No two neighbouring shots have the same "purpose" (or the second one has "escalates": {"kind": emotion|information|urgency, "how"}). Every shot brings something new ("new": information|decision|reaction|obstacle|consequence|visual_change, plus "what_is_new" in Hindi).
 5. "clue": an earlier shot whose spoken line contains the exact words in "evidence"; the final reveal must grow out of it. Viewers should think: I could have known!
 6. 16 to 18 shots, 120 to 155 spoken Hindi words in total, 5 to 13 words per shot. Short, spoken, everyday Hindi in Devanagari, correct grammar and gender. Commas where a storyteller would pause. Give characters a few short lines of their own.
@@ -51,10 +51,14 @@ RULES="""STORY RULES (a program checks them; a story that breaks one is rejected
 8. Every event happens BECAUSE of an earlier one. The lines and the picture of a shot show the same moment.
 9. "narration" is exactly the texts of "voices" joined with one space.
 10. "caption": 2 short Hindi lines, one a question that invites guesses, "Part X/Y", then 3-4 hashtags starting with #RozEkKahani. Never ask to like, share or tag."""
+def used_words(history,n=4):
+    "title words of the last serials, so the next one does not feel like the same story again"
+    return {w for h in history[-n:] for w in re.findall(r"[\u0900-\u097F]+",h.split(":")[0]) if len(w)>3}
 def plan_series(history):
     p=f"""You are the head writer of short Hindi horror-mystery serials for Instagram and Facebook Reels. Plan ONE new, original serial of 4 or 5 parts (about one minute each, one part a day).
 It must be clearly different from everything already told:
 {chr(10).join('- '+h for h in history[-40:]) or '- (nothing yet)'}
+The title must not use these words again: {', '.join(sorted(used_words(history))) or '-'}. The main place must also be a new one (a forest path, a village lane, a dry well, an old rest house...), not the place of the last serial.
 
 What makes people come back: a mystery that can be told in one sentence; every part answers one question and opens a bigger one; each part has its own surprising reveal; suspicion moves from person to person; the last part explains everything and feels fair because the clues were there. A human secret behind the ghost story works better than a monster.
 {TOOLBOX}
@@ -74,6 +78,8 @@ The last part has no "cliffhanger"."""
             if not x.get("cliffhanger"): F.append(f"part {x.get('part')} needs a cliffhanger")
         if any(not x.get("reveal") for x in ps): F.append("every part needs a reveal")
         if any(re.sub(r"\W","",str(d.get("series_title",""))) in re.sub(r"\W","",h) for h in history) or not d.get("series_title"): F.append("the title was already used or is missing")
+        same=used_words(history)&set(re.findall(r"[\u0900-\u097F]+",str(d.get("series_title",""))))
+        if same: F.append("the title repeats a word of a recent serial: "+", ".join(sorted(same))+"; choose a new title and a new main place")
         txt=json.dumps(d,ensure_ascii=False); F+=[f"remove '{w}'" for w in VS.UNSAFE if re.search(r"[\u0900-\u097F]",w) and w in txt]
         if not F:
             for i,x in enumerate(ps,1): x["part"]=i
