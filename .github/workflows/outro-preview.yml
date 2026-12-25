@@ -1,0 +1,53 @@
+name: Outro preview
+# Renders ONLY the magical-night closing card (real Kokoro voice) and sends a small preview to the owner's Telegram. Posts nothing.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  outro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      ROZ_MODELS: ${{ github.workspace }}/models
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install tools and engine
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libegl1 libgles2 libgl1
+          unzip -q engine2.zip -d engine
+          cd engine
+          pip install -q -r requirements.lock.txt
+          npm ci --no-audit --no-fund
+          python -m pipeline.models
+      - name: Render the closing card only
+        run: python3 components/magical-night-outro/render_preview.py --engine engine --out out/outro.mp4
+      - name: Look at the real output (stills + audio check)
+        run: |
+          mkdir -p out/stills
+          D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 out/outro.mp4); echo "duration $D"
+          for t in 0.6 1.6 3.5 6 "$(python3 -c "print(max(0,$D-0.4))")"; do ffmpeg -y -loglevel error -ss "$t" -i out/outro.mp4 -frames:v 1 "out/stills/f_$t.png"; done
+          ffmpeg -hide_banner -i out/outro.mp4 -af volumedetect -f null - 2>&1 | grep -E "mean_volume|max_volume" || true
+          ffmpeg -y -loglevel error -i out/outro.mp4 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 24 -c:a aac -b:a 128k -movflags +faststart out/preview.mp4
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: outro-preview
+          path: out
+          retention-days: 7
+      - name: Send preview to Telegram (no Post button)
+        run: |
+          RESP=$(curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" -F "chat_id=${CHAT_ID}" -F "video=@out/preview.mp4" \
+            -F "supports_streaming=true" -F "width=720" -F "height=1280" \
+            --form-string "caption=🌙 magical-night-outro: closing card preview only. Not posted. Reply approve or tell me what to change.")
+          echo "$RESP" | cut -c1-300
+          [ "$(echo "$RESP" | jq -r '.ok')" = "true" ]
