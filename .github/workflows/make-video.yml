@@ -182,6 +182,12 @@ jobs:
           path: out/final.mp4.report.json
           retention-days: 3
 
+      - name: Make a small preview for Telegram (the full video stays for posting)
+        run: |
+          # Telegram bots cannot upload files over 50 MB; the full video was ~90 MB. The preview is only for your review.
+          ffmpeg -y -loglevel error -i out/final.mp4 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 27 -maxrate 3500k -bufsize 7000k -c:a aac -b:a 96k -movflags +faststart out/preview.mp4
+          ls -l out/final.mp4 out/preview.mp4
+
       - name: Send video to Telegram with Post / Reject buttons
         run: |
           MODE="animated"
@@ -191,12 +197,18 @@ jobs:
           KEYBOARD="{\"inline_keyboard\":[[{\"text\":\"📤 Post to Facebook\",\"callback_data\":\"post:${STORY_ID}:${GITHUB_RUN_ID}\"},{\"text\":\"❌ Reject\",\"callback_data\":\"reject:${STORY_ID}\"}]]}"
           RESP=$(curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" \
             -F "chat_id=${CHAT_ID}" \
-            -F "video=@out/final.mp4" \
+            -F "video=@out/preview.mp4" \
             -F "supports_streaming=true" \
-            -F "width=1080" \
-            -F "height=1920" \
+            -F "width=720" \
+            -F "height=1280" \
             --form-string "caption=🎬 ${TITLE}: preview ready! [${MODE}] (#${STORY_ID})${REVIEW}" \
             --form-string "reply_markup=${KEYBOARD}")
+          echo "$RESP" | cut -c1-300
+          if [ "$(echo "$RESP" | jq -r '.ok')" != "true" ]; then
+            curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" \
+              --data-urlencode "text=❌ The video for #${STORY_ID} was made but Telegram refused it: $(echo "$RESP" | jq -r '.description // "no answer"')"
+            exit 1
+          fi
           MSG_ID=$(echo "$RESP" | jq -r '.result.message_id // empty')
           # Tell the bot the preview is ready -> auto-posts in 5 min unless you tap a button (only when no check failed)
           if [ -s out/needs_review.txt ]; then echo "flagged for review: no auto-post"; exit 0; fi

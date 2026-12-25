@@ -1,0 +1,46 @@
+name: Resend preview
+# Re-sends the preview of an already-made video to the owner's Telegram (small file, with Post / Reject buttons). Does not post anything.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "make-video run id (the long number in the run's web address)"
+        required: true
+        type: string
+      story_id:
+        description: "story id (the code after 'video-' in the artifact name, e.g. my2f49hv)"
+        required: true
+        type: string
+      title:
+        description: "title shown in the caption"
+        default: "Video"
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  resend:
+    runs-on: ubuntu-latest
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.run_id }}
+      STORY_ID: ${{ inputs.story_id }}
+      TITLE: ${{ inputs.title }}
+    steps:
+      - name: Download the full video of that run
+        run: |
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n "video-$STORY_ID" -D dl
+          ls -l dl
+      - name: Make the small preview and send it
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          ffmpeg -y -loglevel error -i dl/final.mp4 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 27 -maxrate 3500k -bufsize 7000k -c:a aac -b:a 96k -movflags +faststart preview.mp4
+          ls -l preview.mp4
+          KEYBOARD="{\"inline_keyboard\":[[{\"text\":\"📤 Post to Facebook\",\"callback_data\":\"post:${STORY_ID}:${RUN_ID}\"},{\"text\":\"❌ Reject\",\"callback_data\":\"reject:${STORY_ID}\"}]]}"
+          RESP=$(curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" -F "chat_id=${CHAT_ID}" -F "video=@preview.mp4" \
+            -F "supports_streaming=true" -F "width=720" -F "height=1280" \
+            --form-string "caption=🎬 ${TITLE}: preview (resent, not auto-posted) (#${STORY_ID})" --form-string "reply_markup=${KEYBOARD}")
+          echo "$RESP" | cut -c1-300
+          [ "$(echo "$RESP" | jq -r '.ok')" = "true" ]
