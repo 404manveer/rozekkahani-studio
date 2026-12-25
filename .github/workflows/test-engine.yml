@@ -146,6 +146,16 @@ jobs:
           echo "code=$?" >> "$GITHUB_OUTPUT"
           exit 0
 
+      - name: Add the permanent closing card (magical-night-outro)
+        if: always() && hashFiles('out/final.mp4') != ''
+        continue-on-error: true
+        run: |
+          set -e
+          python3 components/magical-night-outro/validate.py
+          python3 components/magical-night-outro/render_preview.py --engine engine --out out/outro.mp4 --blend
+          cp out/final.mp4 out/story_only.mp4
+          python3 components/magical-night-outro/append_outro.py out/story_only.mp4 out/outro.mp4 out/final.mp4
+
       - name: Check the real video (QA)
         if: always()
         working-directory: engine

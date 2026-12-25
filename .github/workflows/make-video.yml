@@ -142,6 +142,22 @@ jobs:
           python3 scripts/voice.py
           python3 scripts/render.py
 
+      - name: Add the permanent closing card (magical-night-outro)
+        if: always() && hashFiles('out/final.mp4') != ''
+        continue-on-error: true
+        id: outro
+        run: |
+          set -e
+          python3 components/magical-night-outro/validate.py
+          python3 components/magical-night-outro/render_preview.py --engine engine --out out/outro.mp4 --blend
+          cp out/final.mp4 out/story_only.mp4
+          python3 components/magical-night-outro/append_outro.py out/story_only.mp4 out/outro.mp4 out/final.mp4
+          ls -l out/story_only.mp4 out/final.mp4
+
+      - name: Flag a missing closing card (the video is not auto-posted)
+        if: always() && steps.outro.outcome == 'failure'
+        run: echo "Closing card could not be added to the video" >> out/needs_review.txt
+
       - name: Check the real video (QA)
         if: always() && hashFiles('out/final.mp4.report.json') != ''
         working-directory: engine

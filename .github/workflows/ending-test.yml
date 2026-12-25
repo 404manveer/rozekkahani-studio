@@ -1,0 +1,94 @@
+name: Ending test on a finished video
+# Takes a video that an earlier run already made, removes its old closing card (using that run's report) and puts the permanent
+# magical-night-outro on it, then runs the real-video QA and sends the result to the owner's Telegram. Posts nothing. No new story pictures are made.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "make-video run id (long number in the run's web address)"
+        required: true
+        type: string
+      story_id:
+        description: "story id (the code after 'video-' in the artifact name)"
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  ending:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      GH_TOKEN: ${{ github.token }}
+      ROZ_MODELS: ${{ github.workspace }}/models
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install tools and engine
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libegl1 libgles2 libgl1
+          unzip -q engine2.zip -d engine
+          cp engine_patch/qa_video.py engine/
+          cd engine
+          pip install -q -r requirements.lock.txt opencv-python-headless pillow
+          npm ci --no-audit --no-fund
+          python -m pipeline.models
+      - name: Get the finished video and cut off its old closing card
+        run: |
+          mkdir -p dl rep out
+          gh run download "${{ inputs.run_id }}" -R "$GITHUB_REPOSITORY" -n "video-${{ inputs.story_id }}" -D dl
+          gh run download "${{ inputs.run_id }}" -R "$GITHUB_REPOSITORY" -n "report-${{ inputs.story_id }}" -D rep || true
+          ls -l dl rep
+          python3 - <<'PY'
+          import json, glob, subprocess
+          r = json.load(open(glob.glob("rep/**/final.mp4.report.json", recursive=True)[0]))
+          last = r["shots"][-1]; cut = last["span"][0] if last.get("outro") else None
+          print("old closing card starts at", cut)
+          cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", "dl/final.mp4"] + (["-t", f"{cut:.3f}"] if cut else []) + ["-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-c:a", "aac", "-b:a", "160k", "out/story_only.mp4"]
+          subprocess.run(cmd, check=True)
+          if cut: r["shots"] = r["shots"][:-1]
+          json.dump(r, open("out/final.mp4.report.json", "w"))
+          PY
+      - name: Render the closing card and join it
+        run: |
+          python3 components/magical-night-outro/validate.py
+          python3 components/magical-night-outro/render_preview.py --engine engine --out out/outro.mp4 --blend
+          python3 components/magical-night-outro/append_outro.py out/story_only.mp4 out/outro.mp4 out/final.mp4
+          ls -l out
+      - name: Check the real video (QA)
+        working-directory: engine
+        run: |
+          mkdir -p ../out/work/render && echo "<html></html>" > ../out/work/render/index.html
+          python qa_video.py ../out/final.mp4 ../out/final.mp4.report.json ../out/work --outdir ../out/qa | grep -i -E "closing|smooth|whoosh|voice|Video QA" || true
+      - name: Small preview
+        run: ffmpeg -y -loglevel error -i out/final.mp4 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 26 -maxrate 3500k -bufsize 7000k -c:a aac -b:a 128k -movflags +faststart out/preview.mp4 && ls -l out/preview.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ending-test
+          path: |
+            out/final.mp4
+            out/outro.mp4
+            out/outro.json
+            out/qa
+          retention-days: 7
+      - name: Send to Telegram (no Post button)
+        run: |
+          RESP=$(curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" -F "chat_id=${CHAT_ID}" -F "video=@out/preview.mp4" -F "supports_streaming=true" -F "width=720" -F "height=1280" \
+            --form-string "caption=🌙 Full video with the new magical-night ending (same story pictures, old card replaced). Test only, not posted.")
+          echo "$RESP" | cut -c1-200; [ "$(echo "$RESP" | jq -r '.ok')" = "true" ]
+      - name: Send the closing-card QA lines to Telegram
+        if: always()
+        run: |
+          [ -f out/qa/qa_report.md ] || exit 0
+          TXT=$(grep -i -E "closing|smooth|voice|whoosh|^# Video QA" out/qa/qa_report.md | cut -c1-230 | head -20)
+          curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=Ending QA (measured on the real video):
+          ${TXT}" > /dev/null
