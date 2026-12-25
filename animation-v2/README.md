@@ -49,3 +49,9 @@ One command per picture: `python3 engine/run_auto.py <picture.png> <character_ma
 
 Honest limits: tested on two pictures only; picture 2 was a video frame with blurred bars, not a production picture; depth is a simple plane model (cloths slightly in front of the wall, floor ramp, characters), not a trained depth model; QA limits are provisional (calibrated on 4 videos); wall sun patches are weaker than in the hand-tuned version; windows on the top or bottom edge are not supported; time for one picture is about 2 minutes on 2 CPU cores, so a story of about 15 shots is roughly 30-35 minutes (estimate, not measured).
 
+## Step 3 - A/B test and Step 4 - the switch
+
+- `engine/v2_assemble.py` takes the story the CURRENT engine already made (same pictures, same narration and timing from its report) and rebuilds it shot by shot with V2, crossfaded like the current engine. A shot whose V2 failed QA at every level becomes a plain camera-move clip and is marked, never an unchecked V2 clip.
+- `workflows-draft/v2-test.yml` = manual workflow "V2 test (A/B)": runs the current engine (A) and V2 (B) on one story and sends BOTH previews, a per-shot verdict and a picture of the detected regions to the owner's Telegram only. Read-only permissions; no Worker, Facebook or Instagram. It must sit on `main` to get a Run button, the V2 code is taken from this branch. Use `pictures = examples` for a test that costs no Cloudflare image quota.
+- `workflows-draft/make-video-v2-switch.md` = the OFF-by-default switch for the daily flow (variable `USE_V2`), not applied. V2 results are never auto-posted in the first phase.
+

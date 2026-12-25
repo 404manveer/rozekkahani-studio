@@ -2,4 +2,4 @@
 opencv-contrib-python-headless   # includes the guided filter used for soft alpha masks
 numpy
 bpy                              # Blender 5.x as a Python module (GPL; we only use it as a tool, nothing of Blender ships in the videos)
-rembg                            # character cut-out and box-prompted SAM (Apache-2.0); needs onnxruntime
+rembg[cpu]                       # character cut-out and box-prompted SAM (Apache-2.0); brings onnxruntime
