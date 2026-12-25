@@ -25,3 +25,10 @@ This repo makes a daily Hindi kids' cartoon Reel. The owner approves every post 
 - Read `skills/character-asset-manager/SKILL.md` before choosing, creating or saving any character or reusable asset.
 - `python -m assetlib.cli validate` must PASS (runs in CI). Registry: `library/registry.json`. Never mark an asset approved by hand; use `assetlib.grow.add_asset`.
 - Seed characters Rohan (BOY_BASE_001) and Chhotu (DOG_BASE_001) are `candidate` until their approved reference images are added and verified.
+
+
+## Mistakes log (mandatory, added 2026-12-25)
+- Before making, changing or reviewing any video, read MISTAKES_AND_FIXES.md (repo root) and run its pre-render check.
+- - Whenever a mistake is found (in a render, a post, a workflow, a rule or a process), add one row to MISTAKES_AND_FIXES.md in the same change as the fix: what went wrong, why, the fix, and how to check it next time.
+  - - A mistake is closed only after the fix was checked on a real rendered frame or a real post, never just because the code ran. Where possible also add the general rule + test required above.
+    - 
