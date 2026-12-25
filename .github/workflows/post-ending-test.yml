@@ -1,0 +1,64 @@
+name: Post ending-test video
+# One-time manual post of the video made by "Ending test on a finished video" (story with the new magical-night ending).
+# Same posting scripts and Telegram messages as "Post video". Only runs when the owner starts it.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "run id of the 'Ending test on a finished video' run (long number in its web address)"
+        required: true
+        type: string
+      title:
+        description: "caption / title for the Reel"
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.run_id }}
+      TITLE: ${{ inputs.title }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Download the video
+        run: |
+          mkdir -p dl out
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n ending-test -D dl
+          F=$(find dl -name final.mp4 | head -1); test -n "$F"
+          cp "$F" out/final.mp4; ls -l out/final.mp4
+      - name: Publish Reel to Facebook
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+        run: |
+          export PAYLOAD=$(jq -cn --arg t "$TITLE" '{title:$t, caption:$t}')
+          python3 scripts/post_facebook.py
+      - name: Tell Telegram the result
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$(cat out/post_result.txt)"
+      - name: Publish Reel to Instagram
+        continue-on-error: true
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+        run: |
+          export PAYLOAD=$(jq -cn --arg t "$TITLE" '{title:$t, caption:$t}')
+          python3 scripts/post_instagram.py
+      - name: Tell Telegram the Instagram result
+        run: |
+          [ -f out/ig_result.txt ] || echo "❌ Instagram posting failed. Open GitHub → Actions → Post ending-test video to see why." > out/ig_result.txt
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$(cat out/ig_result.txt)"
+      - name: Tell Telegram if something failed
+        if: failure()
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=❌ Posting the ending-test video failed. Open GitHub → Actions → Post ending-test video to see why."
