@@ -5,7 +5,7 @@ warm rim light on the window side of the character, slow parallax between backgr
 Usage: python3 render_step1.py <picture.png> <mask.png> <out.mp4> [seconds]"""
 import sys, math, subprocess, json
 import cv2, numpy as np
-from regions import CLOTHS, WINDOW
+from regions import CLOTHS, WINDOW, GLASS_BOXES, SHAFT_SRC, SUN_XY, SUN_DIR, CHAR_CUT, DEPTH_PLANES, DEPTH_AUTO_CLOTH_Z
 from matte import refine_matte
 pic, maskp, out = sys.argv[1:4]; SEC = float(sys.argv[4]) if len(sys.argv) > 4 else 8.0
 import os
@@ -16,9 +16,9 @@ rng = np.random.RandomState(7)
 
 # ---- character mask (cleaned): biggest piece, no thin spills, feathered
 m = cv2.imread(maskp, 0); m = (m > 128).astype(np.uint8)
-n, lab, st, _ = cv2.connectedComponentsWithStats(m); k = 1 + np.argmax(st[1:, cv2.CC_STAT_AREA]); m = (lab == k).astype(np.uint8)
+n, lab, st, _ = cv2.connectedComponentsWithStats(m); keep = [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= 0.2 * st[1:, cv2.CC_STAT_AREA].max()]; m = np.isin(lab, keep).astype(np.uint8)       # all characters (girl AND puppy), not only the biggest
 m = cv2.morphologyEx(m, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (21, 21)))
-m[1060:, :128] = 0                                    # floor/stack spill at bottom-left
+if CHAR_CUT: m[CHAR_CUT[0]:, :CHAR_CUT[1]] = 0           # floor/stack spill (picture specific)
 M, CHRGB = refine_matte(im, m)                         # soft alpha that follows the picture's own edge + edge colour cleaned (no wall-coloured fringe)
 
 # ---- cloth layers cut out of the plate; plate gets the wall filled in behind them
@@ -136,11 +136,11 @@ def poly_f(pts, blur=0.0):
 # Hand-built depth proxy for THIS picture (Z = how far toward the camera, 0 = back wall). A trained depth model could not be downloaded here,
 # so these are approximate planes: shelves, counters, floor ramp, foreground stacks, the character.
 Z = np.zeros((H, W), np.float32)
-for pts, z_ in [([(573, 0), (720, 0), (720, 400), (573, 400)], 0.18), ([(0, 0), (140, 0), (140, 460), (0, 460)], 0.22),
-                ([(0, 640), (215, 640), (215, 1000), (0, 1000)], 0.30), ([(530, 520), (720, 500), (720, 940), (530, 940)], 0.30),
-                ([(653, 853), (720, 853), (720, 1280), (653, 1280)], 0.50), ([(0, 980), (98, 1010), (112, 1280), (0, 1280)], 0.55), ([(640, 987), (720, 987), (720, 1280), (640, 1280)], 0.55)]:
+for pts, z_ in DEPTH_PLANES:
     Z = np.maximum(Z, poly_f(pts) * z_)
-Z = np.maximum(Z, np.clip((gy - 1040) / 240, 0, 1) * 0.40)                     # floor comes toward the camera
+if DEPTH_AUTO_CLOTH_Z:
+    for _n, _c in cloth_masks.items(): Z = np.maximum(Z, (_c > 0).astype(np.float32) * DEPTH_AUTO_CLOTH_Z)
+Z = np.maximum(Z, np.clip((gy - 0.8125 * H) / (0.1875 * H), 0, 1) * 0.40)                  # floor comes toward the camera
 Z = np.maximum(Z, M * 0.45)                                                     # character + stool
 Z = cv2.GaussianBlur(Z, (0, 0), 5)
 def gtao(Zm, scale=4, radius=30, dirs=10, steps=8, relief=16.0):
@@ -180,22 +180,23 @@ def flow_distort(img, x1, y1, x2, y2, t, amp, speed=0.10):
 # emissive map: the bright window glass (plate space)
 hsv0 = cv2.cvtColor(im, cv2.COLOR_BGR2HSV)
 glass = ((hsv0[..., 1] < 22) & (hsv0[..., 2] > 178)).astype(np.float32)                          # pale, almost white panes
-glass *= np.clip(poly_f([(698, 95), (720, 95), (720, 240), (698, 240)]) + poly_f([(698, 290), (720, 290), (720, 470), (698, 470)]) + poly_f([(698, 480), (720, 480), (720, 566), (698, 566)]), 0, 1)
+glass *= np.clip(sum(poly_f(b_) for b_ in GLASS_BOXES), 0, 1)
 EMIT = cv2.GaussianBlur(glass, (0, 0), 1.5) * (1 - M)
+EM_SCALE = float(os.environ.get('EM_SCALE', 1.0)); print('glass area px', int(glass.sum()), flush=True)
 def bloom_of(em):
     q = cv2.resize(em, (W // 4, H // 4), interpolation=cv2.INTER_AREA); o = 0
     for sg, wt in ((2, 0.55), (6, 0.35), (16, 0.30)): o = o + wt * cv2.GaussianBlur(q, (0, 0), sg)
     return cv2.GaussianBlur(cv2.resize(o, (W, H), interpolation=cv2.INTER_CUBIC), (0, 0), 1.0)
 
 # volumetric light shafts (half resolution, radial accumulation away from the window, blocked by the character and cloths)
-HW, HH = W // 2, H // 2; SXY = (748 / 2, 440 / 2)
+HW, HH = W // 2, H // 2; SXY = (SUN_XY[0] / 2, SUN_XY[1] / 2)
 Mh = cv2.resize(M, (HW, HH)); clothu = np.zeros((H, W), np.float32)
 for _n, _c in cloth_masks.items(): clothu = np.maximum(clothu, _c.astype(np.float32) / 255)
 Occ = 1 - np.clip(Mh + 0.55 * cv2.resize(clothu, (HW, HH)), 0, 1)
-src0 = cv2.resize(cv2.GaussianBlur(poly_f([(655, 250), (720, 235), (720, 640), (662, 630)]), (0, 0), 10), (HW, HH))
+src0 = cv2.resize(cv2.GaussianBlur(poly_f(SHAFT_SRC), (0, 0), 10), (HW, HH))
 hx, hy = np.meshgrid(np.arange(HW, dtype=np.float32), np.arange(HH, dtype=np.float32))
 ang_h = np.arctan2(hy - SXY[1], hx - SXY[0]); dist_h = np.sqrt((hx - SXY[0]) ** 2 + (hy - SXY[1]) ** 2)
-dirw = 0.15 + 0.85 * np.clip(np.cos(ang_h - math.atan2(0.80, -0.60)), 0, 1) ** 1.4             # sun comes down toward lower-left
+dirw = 0.15 + 0.85 * np.clip(np.cos(ang_h - math.atan2(SUN_DIR[1], SUN_DIR[0])), 0, 1) ** 1.4             # sun comes down toward lower-left
 atten = np.exp(-dist_h / 330.0)
 def shafts(t):
     T = src0 * 0.9 * Occ
@@ -245,6 +246,7 @@ def stamp(buf, x_, y_, r_, val):
 # ---- optional Blender light passes (see ../blender/light_pass.py): real soft shadows, sun patches through the window, fog shafts
 BL_DIR = os.environ.get("BL_DIR"); BL_FPS = float(os.environ.get("BL_FPS", 10)); BLK = float(os.environ.get("BL_K", 0.45)); BLV = float(os.environ.get("BL_V", 0.55))
 BL_N = len([f for f in os.listdir(BL_DIR) if f.startswith("surf_")]) if BL_DIR else 0
+BL_KEYS = json.load(open(os.path.join(BL_DIR, "keys.json"))) if BL_DIR and os.path.exists(os.path.join(BL_DIR, "keys.json")) else None   # few key frames per shot, looped
 _blc = {}
 def bl_pass(kind, i):
     key = (kind, i)
@@ -254,6 +256,9 @@ def bl_pass(kind, i):
         if len(_blc) > 12: _blc.pop(next(iter(_blc)))
     return _blc[key]
 def bl_get(kind, t):
+    if BL_KEYS:                                                                                   # cyclic blend between the key frames (smoothstep)
+        P = BL_KEYS["period"]; K = len(BL_KEYS["times"]); u = (t % P) / P * K; i0 = int(u) % K; a = u - int(u); a = a * a * (3 - 2 * a)
+        return bl_pass(kind, i0) * (1 - a) + bl_pass(kind, (i0 + 1) % K) * a
     f = min(t * BL_FPS, BL_N - 1.001); i0 = int(f); a = f - i0                                  # blend between the two nearest rendered frames
     return bl_pass(kind, i0) * (1 - a) + bl_pass(kind, i0 + 1) * a
 if BL_DIR:
@@ -263,6 +268,12 @@ ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "
                        "-vf", "scale=1080:1920:flags=lanczos", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-preset", "veryfast", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
 cx0, cy0 = W / 2, H * 0.45
 stats = dict(frames=N)
+AUTO_EXPO = os.environ.get("AUTO_EXPO") == "1"; EXPO_G = None                                  # set by the automatic pipeline; OFF for the approved shop look
+if AUTO_EXPO:
+    _wd = cv2.GaussianBlur(cv2.dilate(win_mask, np.ones((61, 61), np.uint8)), (0, 0), 25); EXPO_W = np.clip(1 - _wd * 1.6, 0, 1).astype(np.float32)
+    EXPO_OUT = cv2.resize(EXPO_W, (W // 8, H // 8)) > 0.9
+    EXPO_REF = float(cv2.cvtColor(cv2.resize(im, (W // 8, H // 8), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)[EXPO_OUT].mean())
+
 for i in range(N):
     t = i / FPS; u = i / max(N - 1, 1)
     # camera: background and character drift at different rates (parallax), slow push-in
@@ -360,8 +371,8 @@ for i in range(N):
         # 7) emissive + bloom: window glass and sparkles glow; glow follows the camera
         pulse = 0.92 + 0.08 * math.sin(2 * math.pi * t / 5.0) + 0.04 * math.sin(2 * math.pi * t / 1.7)
         em = cv2.warpAffine(EMIT * pulse, Ap, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT) * 0.9 + emisb * 1.0
-        frame = frame + (255 - frame) * (np.clip(em, 0, 1)[..., None] * 0.55) * (warm / 255)                                # the emissive things themselves
-        bl = bloom_of(em); frame = frame + (255 - frame) * (np.clip(bl * 0.9, 0, 0.55)[..., None]) * (np.array([170, 225, 255], np.float32) / 255)
+        frame = frame + (255 - frame) * (np.clip(em, 0, 1)[..., None] * 0.55 * EM_SCALE) * (warm / 255)                                # the emissive things themselves
+        bl = bloom_of(em); frame = frame + (255 - frame) * (np.clip(bl * 0.9 * EM_SCALE, 0, 0.55)[..., None]) * (np.array([170, 225, 255], np.float32) / 255)
         if os.environ.get('DEBUG') and i == int(2.0 * FPS):
             cv2.imwrite('dbg_shafts.png', (np.clip(bm, 0, 1) * 255).astype(np.uint8)); cv2.imwrite('dbg_bloom.png', (np.clip(bl, 0, 1) * 255).astype(np.uint8))
             cv2.imwrite('dbg_emit.png', (np.clip(em, 0, 1) * 255).astype(np.uint8)); cv2.imwrite('dbg_particles.png', (np.clip(dustb + emisb, 0, 1) * 255).astype(np.uint8))
@@ -370,6 +381,10 @@ for i in range(N):
             hsvf[..., 0] = ((np.arctan2(FL_Y, FL_X) + np.pi) / (2 * np.pi) * 179).astype(np.uint8); hsvf[..., 1] = 255; hsvf[..., 2] = np.clip(np.sqrt(FL_X ** 2 + FL_Y ** 2) * 120, 0, 255).astype(np.uint8)
             cv2.imwrite('dbg_flow.png', cv2.cvtColor(hsvf, cv2.COLOR_HSV2BGR)); cv2.imwrite('dbg_refl.png', np.clip(frame[1180:H], 0, 255).astype(np.uint8))
 
+    if AUTO_EXPO and not NOFX:                                                                   # light moves brightness around, it must not ADD it: keep the average outside the window like the plain picture
+        cur = float(cv2.cvtColor(np.clip(cv2.resize(frame, (W // 8, H // 8), interpolation=cv2.INTER_AREA), 0, 255).astype(np.uint8), cv2.COLOR_BGR2GRAY)[EXPO_OUT].mean())
+        g_t = float(np.clip(EXPO_REF / max(cur, 1.0), 0.72, 1.0)); EXPO_G = g_t if EXPO_G is None else 0.9 * EXPO_G + 0.1 * g_t
+        frame = frame * (1 - (1 - EXPO_G) * EXPO_W[..., None])
     ff.stdin.write(np.clip(frame, 0, 255).astype(np.uint8).tobytes())
 ff.stdin.close(); ff.wait()
 print("done", out)
