@@ -3,6 +3,8 @@
 Goal: make the Reels feel alive and cinematic, for ₹0, without breaking the working daily flow.
 **Nothing in this folder is used by production.** The daily pipeline (`make-video.yml`, `make.py`, engine2) is untouched.
 
+**Always read `MISTAKES_AND_FIXES.md` before making a new video, and add a row there whenever something goes wrong.**
+
 ## What is here
 | folder | what it does |
 |---|---|
