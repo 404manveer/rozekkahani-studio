@@ -38,10 +38,15 @@ jobs:
           echo "--- ORIGINAL ---"
           ffprobe -v error -show_entries format=duration,size,bit_rate:stream=codec_name,profile,width,height,r_frame_rate,pix_fmt,sample_rate,channels -of compact out/final.mp4
           mv out/final.mp4 out/original.mp4
-          ffmpeg -y -v error -i out/original.mp4 -map 0:v:0 -map 0:a:0 \
+          # video only, 720p
+          ffmpeg -y -v error -i out/original.mp4 -an \
             -vf "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,setsar=1" \
-            -c:v libx264 -profile:v main -pix_fmt yuv420p -r 30 -b:v 2500k -maxrate 3000k -bufsize 6M \
-            -c:a aac -b:a 128k -ar 44100 -ac 2 -movflags +faststart out/final.mp4
+            -c:v libx264 -profile:v main -pix_fmt yuv420p -r 30 -b:v 2500k -maxrate 3000k -bufsize 6M -movflags +faststart out/v.mp4
+          VD=$(ffprobe -v error -show_entries stream=duration -select_streams v:0 -of csv=p=0 out/v.mp4); echo "video seconds: $VD"
+          # clean audio: plain WAV, rebuilt timestamps, exactly the video length, then AAC
+          ffmpeg -y -v error -i out/original.mp4 -vn -af "aresample=44100:async=1:first_pts=0,aformat=sample_fmts=s16:channel_layouts=stereo" -t "$VD" out/a.wav
+          ffmpeg -y -v error -i out/a.wav -c:a aac -b:a 128k -ar 44100 -ac 2 out/a.m4a
+          ffmpeg -y -v error -i out/v.mp4 -i out/a.m4a -map 0:v:0 -map 1:a:0 -c copy -shortest -movflags +faststart out/final.mp4
           echo "--- INSTAGRAM COPY ---"
           ffprobe -v error -show_entries format=duration,size,bit_rate:stream=codec_name,profile,width,height,r_frame_rate,pix_fmt,sample_rate,channels -of compact out/final.mp4
           ls -l out/
