@@ -1,5 +1,6 @@
-# all free / open source
-opencv-contrib-python-headless   # includes the guided filter used for soft alpha masks
-numpy
-bpy                              # Blender 5.x as a Python module (GPL; we only use it as a tool, nothing of Blender ships in the videos)
-rembg[cpu]                       # character cut-out and box-prompted SAM (Apache-2.0); brings onnxruntime
+# all free / open source. Versions are locked: tested together on Python 3.13 on 2026-12-25.
+opencv-contrib-python-headless==5.1.0.95   # includes the guided filter used for soft alpha masks
+numpy==2.5.5
+bpy==5.3.1                                 # Blender as a Python module (GPL; only used as a tool, nothing of Blender ships in the videos)
+rembg[cpu]==2.0.98                         # character cut-out and box-prompted SAM (Apache-2.0)
+onnxruntime==1.32.0

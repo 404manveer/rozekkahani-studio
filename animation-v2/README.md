@@ -1,7 +1,7 @@
 # Animation V2 (experiment branch `experiment/animation-v2`)
 
 Goal: make the Reels feel alive and cinematic, for ₹0, without breaking the working daily flow.
-**Nothing in this folder is used by production.** The daily pipeline (`make-video.yml`, `make.py`, engine2) is untouched.
+**Production uses this folder only when the repo variable `USE_V2` is `true`, and only the exact commit written as `V2_COMMIT` in `make-video.yml`.** New work here never reaches live videos by itself.
 
 **Always read `MISTAKES_AND_FIXES.md` before making a new video, and add a row there whenever something goes wrong.**
 
@@ -53,5 +53,5 @@ Honest limits: tested on two pictures only; picture 2 was a video frame with blu
 
 - `engine/v2_assemble.py` takes the story the CURRENT engine already made (same pictures, same narration and timing from its report) and rebuilds it shot by shot with V2, crossfaded like the current engine. A shot whose V2 failed QA at every level becomes a plain camera-move clip and is marked, never an unchecked V2 clip.
 - `workflows-draft/v2-test.yml` = manual workflow "V2 test (A/B)": runs the current engine (A) and V2 (B) on one story and sends BOTH previews, a per-shot verdict and a picture of the detected regions to the owner's Telegram only. Read-only permissions; no Worker, Facebook or Instagram. It must sit on `main` to get a Run button, the V2 code is taken from this branch. Use `pictures = examples` for a test that costs no Cloudflare image quota.
-- `workflows-draft/make-video-v2-switch.md` = the OFF-by-default switch for the daily flow (variable `USE_V2`), not applied. V2 results are never auto-posted in the first phase.
+- `workflows-draft/make-video-v2-switch.md` = how the OFF-by-default switch in the daily flow works (variable `USE_V2`). V2 results are never auto-posted in the first phase.
 
