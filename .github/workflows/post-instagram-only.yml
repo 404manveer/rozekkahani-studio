@@ -32,15 +32,15 @@ jobs:
           gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n ending-test -D dl
           F=$(find dl -name final.mp4 | head -1); test -n "$F"
           cp "$F" out/final.mp4; ls -l out/final.mp4
-      - name: Make an Instagram-safe copy (H.264 yuv420p, 30 fps, AAC stereo, under 6 Mbps)
+      - name: Make an Instagram-safe copy (720p H.264, 30 fps, AAC stereo, about 2.5 Mbps)
         run: |
           sudo apt-get install -y -qq ffmpeg >/dev/null
           echo "--- ORIGINAL ---"
           ffprobe -v error -show_entries format=duration,size,bit_rate:stream=codec_name,profile,width,height,r_frame_rate,pix_fmt,sample_rate,channels -of compact out/final.mp4
           mv out/final.mp4 out/original.mp4
           ffmpeg -y -v error -i out/original.mp4 -map 0:v:0 -map 0:a:0 \
-            -c:v libx264 -profile:v high -level 4.1 -pix_fmt yuv420p -r 30 -vf "scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1" \
-            -b:v 5M -maxrate 6M -bufsize 12M -g 60 \
+            -vf "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,setsar=1" \
+            -c:v libx264 -profile:v main -pix_fmt yuv420p -r 30 -b:v 2500k -maxrate 3000k -bufsize 6M \
             -c:a aac -b:a 128k -ar 44100 -ac 2 -movflags +faststart out/final.mp4
           echo "--- INSTAGRAM COPY ---"
           ffprobe -v error -show_entries format=duration,size,bit_rate:stream=codec_name,profile,width,height,r_frame_rate,pix_fmt,sample_rate,channels -of compact out/final.mp4
