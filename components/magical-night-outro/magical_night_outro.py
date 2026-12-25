@@ -24,10 +24,11 @@ CSS = """
  #pic img { width:100%; height:100%; display:block; object-fit:cover; }
  #name { position:absolute; opacity:0; filter:drop-shadow(0 0 22px rgba(255,200,100,.55)); }
 """
-def build_html(duration, out_html, cfg=None, audio=None, gsap_src="assets/gsap.min.js", profile_src="assets/profile.png", name_src="assets/name.png"):
+def build_html(duration, out_html, cfg=None, audio=None, blend=False, gsap_src="assets/gsap.min.js", profile_src="assets/profile.png", name_src="assets/name.png"):
     """Standalone composition for HyperFrames. audio: optional dict(src, start, dur) of the closing narration."""
     c = cfg or load_config(); W, H = c["canvas"]["w"], c["canvas"]["h"]; col = c["colors"]
-    P, N, G, T = c["profile"], c["page_name"], c["glow"], c["timing"]
+    P, N, G, T = c["profile"], c["page_name"], c["glow"], dict(c["timing"])
+    if blend: T["fade_in"] = c["integration"]["blend_fade_in"]      # the sky is solid from frame 0 so the story scene can cross-fade into it
     r = random.Random(c["stars"]["seed"]); stars = []
     for i in range(c["stars"]["count"]):
         s = r.choice([2, 2, 3, 3, 4, 5]); stars.append(dict(x=r.uniform(10, W - 10), y=r.uniform(10, H - 10), s=s, o=r.uniform(.35, .95), d=r.uniform(2.2, 4.8), ph=r.uniform(0, 3)))

@@ -1,14 +1,66 @@
 {
   "name": "magical-night-outro",
   "version": 1,
-  "canvas": {"w": 1080, "h": 1920, "fps": 30},
-  "colors": {"sky_top": "#040918", "sky_mid": "#0b1842", "sky_low": "#101f55", "gold": "#f6cf74", "star": "#ffe9b0"},
-  "profile": {"file": "profile.png", "diameter": 640, "center_y": 800, "appear_at": 0.35, "appear_for": 1.2, "start_scale": 0.9},
-  "page_name": {"file": "name.png", "width": 760, "top": 1190, "appear_at": 1.3, "appear_for": 1.0},
-  "glow": {"size": 960, "breathe_seconds": 3.2, "breathe_amount": 0.06},
-  "stars": {"count": 64, "seed": 7},
-  "particles": {"count": 22, "seed": 21, "rise_px": 260},
-  "timing": {"fade_in": 1.0, "voice_lead": 1.7, "tail": 1.5, "fade_out": 1.1},
-  "audio": {"voice": "hf_alpha", "speed": 0.95, "voice_gain": 1.0, "music": false, "whoosh": false},
-  "text_on_screen": ["Roz Ek Kahani"]
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30
+  },
+  "colors": {
+    "sky_top": "#040918",
+    "sky_mid": "#0b1842",
+    "sky_low": "#101f55",
+    "gold": "#f6cf74",
+    "star": "#ffe9b0"
+  },
+  "profile": {
+    "file": "profile.png",
+    "diameter": 640,
+    "center_y": 800,
+    "appear_at": 0.35,
+    "appear_for": 1.2,
+    "start_scale": 0.9
+  },
+  "page_name": {
+    "file": "name.png",
+    "width": 760,
+    "top": 1190,
+    "appear_at": 1.3,
+    "appear_for": 1.0
+  },
+  "glow": {
+    "size": 960,
+    "breathe_seconds": 3.2,
+    "breathe_amount": 0.06
+  },
+  "stars": {
+    "count": 64,
+    "seed": 7
+  },
+  "particles": {
+    "count": 22,
+    "seed": 21,
+    "rise_px": 260
+  },
+  "timing": {
+    "fade_in": 1.0,
+    "voice_lead": 1.7,
+    "tail": 1.5,
+    "fade_out": 1.1
+  },
+  "audio": {
+    "voice": "hf_alpha",
+    "speed": 0.95,
+    "voice_gain": 1.0,
+    "music": false,
+    "whoosh": false
+  },
+  "text_on_screen": [
+    "Roz Ek Kahani"
+  ],
+  "integration": {
+    "overlap_seconds": 0.9,
+    "blend_fade_in": 0.01,
+    "appended_after": "final story video, as a cross-fade (no whoosh)"
+  }
 }

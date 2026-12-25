@@ -17,7 +17,7 @@ This repo makes a daily Hindi kids' cartoon Reel. The owner approves every post 
 ## Hard rules
 - Never publish when a mandatory check FAILs. Critical UNVERIFIED = ask the human.
 - Never claim a feature works unless it was run and the output was inspected.
-- No sound effects on scene changes. Closing card is fixed (assets/outro).
+- No sound effects on scene changes. The ending is the permanent `magical-night-outro` (components/magical-night-outro, see skills/video-director/rules/branding.md): rendered separately and cross-faded after the story. Only the page name is on screen; the closing line is audio only; no whoosh; never drawn by Gemini; do not change it without the owner's approval. `qa_video.py` checks it on the real video.
 - Secrets (BOT_TOKEN, GEMINI_API_KEY, CF_API_TOKEN, GITHUB_TOKEN) never go in logs, files or reports.
 - Daily production flow (`.github/workflows/make-video.yml`) changes only after the owner approves a corrected sample. Keep the rollback (previous workflow file) in git history.
 

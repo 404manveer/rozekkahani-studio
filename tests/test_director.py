@@ -30,10 +30,12 @@ def test_no_repeated_transition_and_bloom_limit():
     p["shots"][1]["transition"] = p["shots"][0]["transition"]; assert any("twice in a row" in x for x in msgs(p))
 def test_transition_without_engine_support_rejected():
     p = plan_of("good_story.txt"); p["shots"][0]["transition"] = "fireworks"; assert msgs(p)
-def test_closing_card_required_and_complete():                      # missing closing text
-    p = plan_of("good_story.txt"); assert p["closing_card"]["lines"] == ["लाइक और फॉलो करें", "कल मिलते हैं", "रोज़ एक कहानी"]
-    p["closing_card"]["lines"] = ["x"]; assert any("closing card" in x for x in msgs(p))
+def test_closing_card_required_and_complete():                      # the permanent magical-night-outro
+    p = plan_of("good_story.txt"); c = p["closing_card"]; assert c["component"] == "magical-night-outro" and c["on_screen_text"] == ["Roz Ek Kahani"] and c["subtitles"] is False
+    q = plan_of("good_story.txt"); q["closing_card"]["on_screen_text"] = ["Roz Ek Kahani", "Like and Follow"]; assert any("closing card" in x for x in msgs(q))
+    q = plan_of("good_story.txt"); q["closing_card"]["subtitles"] = True; assert any("closing card" in x for x in msgs(q))
     q = plan_of("good_story.txt"); q["closing_card"]["narration"] = "फॉलो करें"; assert any("closing card" in x for x in msgs(q))
+    q = plan_of("good_story.txt"); q["closing_card"]["component"] = "old-card"; assert any("closing card" in x for x in msgs(q))
 def test_character_identity_copied_word_for_word():                 # footwear/clothing/appearance drift
     p = plan_of("good_story.txt"); s = next(s for s in p["shots"] if s["characters"]); s["gemini_prompt"] = s["gemini_prompt"].replace("10-year-old Indian boy", "a boy"); assert any("identity" in x for x in msgs(p))
 def test_object_count_extraction():

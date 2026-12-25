@@ -24,6 +24,63 @@ def probe(mp4):
                                   capture_output=True, text=True).stdout)
     v = [s for s in j["streams"] if s["codec_type"] == "video"][0]; a = [s for s in j["streams"] if s["codec_type"] == "audio"]
     num, den = v["avg_frame_rate"].split("/"); return float(j["format"]["duration"]), v["width"], v["height"], float(num) / max(float(den), 1), bool(a)
+def outro_dir():
+    for p in (os.environ.get("OUTRO_DIR", ""), os.path.join(os.getcwd(), "components", "magical-night-outro"), os.path.join(os.path.dirname(HERE), "components", "magical-night-outro"), os.path.join(HERE, "components", "magical-night-outro")):
+        if p and os.path.exists(os.path.join(p, "profile.png")): return p
+    return None
+def audio_mono(mp4, t0, t1, sr=16000):
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{max(t0, 0):.3f}", "-t", f"{max(t1 - t0, 0.05):.3f}", "-i", mp4, "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"], capture_output=True).stdout
+    return np.frombuffer(raw, np.float32), sr
+def rms(x): return float(np.sqrt(np.mean(x.astype(np.float64) ** 2))) if len(x) else 0.0
+def gold_mask(img): b, g, r = [img[..., i].astype(np.int16) for i in range(3)]; return (r > 205) & (g > 165) & (b < 175) & (r - b > 70)
+def closing_card_checks(mp4, dur, outdir, nshots):
+    """The permanent closing card. PASS needs direct evidence from the rendered frames / audio; the spoken words themselves stay UNVERIFIED (no speech-to-text here)."""
+    side = os.path.splitext(mp4)[0] + ".outro.json"; od = outro_dir()
+    if not os.path.exists(side): add("closing card present", FAIL, "no closing-card record (final.outro.json) next to the video: the card was not appended"); return
+    if od is None: add("closing card reference files found", UNV, "components/magical-night-outro not found next to the engine"); return
+    m = json.load(open(side)); T0 = m["outro_starts_at"]; vs = m["voice_start"]; ns = m["narration_s"]; card = m["card_s"]; end = T0 + card
+    late = frame(mp4, min(T0 + vs + ns * 0.5, dur - 0.1)); early = frame(mp4, T0 + 0.7)
+    if late is None or early is None: add("closing card frames readable", UNV, "could not read frames of the closing card", nshots, T0); return
+    cv2.imwrite(os.path.join(outdir, "closing_card.jpg"), cv2.resize(late, (540, 960)), [cv2.IMWRITE_JPEG_QUALITY, 85])
+    cfg = json.load(open(os.path.join(od, "config.json"), encoding="utf-8")); P, N = cfg["profile"], cfg["page_name"]; d = P["diameter"]; px, py = (1080 - d) // 2, P["center_y"] - d // 2
+    # 1. the real profile picture, not stretched
+    ref = cv2.resize(cv2.imread(os.path.join(od, "profile.png")), (d, d), interpolation=cv2.INTER_AREA); yy, xx = np.mgrid[0:d, 0:d]; inside = (xx - d / 2) ** 2 + (yy - d / 2) ** 2 < (d * 0.44) ** 2
+    crop = late[py:py + d, px:px + d]; dp = float(np.abs(crop.astype(np.int16) - ref.astype(np.int16)).mean(-1)[inside].mean())
+    sq = cv2.resize(cv2.imread(os.path.join(od, "profile.png")), (d, int(d * 0.9)), interpolation=cv2.INTER_AREA); sq = cv2.resize(sq, (d, d))     # a 10% squashed copy: what distortion would look like
+    dd = float(np.abs(crop.astype(np.int16) - sq.astype(np.int16)).mean(-1)[inside].mean())
+    add("closing card shows the correct profile picture (undistorted)", PASS if dp < 6 else FAIL, f"mean difference from the real picture {dp:.1f} (needs < 6; a 10%-squashed copy would give {dd:.1f})", nshots, T0 + vs)
+    # 2. the page name below it
+    nw = N["width"]; nm = cv2.imread(os.path.join(od, "name.png"), cv2.IMREAD_UNCHANGED); nh = int(nm.shape[0] * nw / nm.shape[1]); nm = cv2.resize(nm, (nw, nh), interpolation=cv2.INTER_AREA)
+    x0, y0 = (1080 - nw) // 2, N["top"]; txt = nm[..., 3] > 140; gl = gold_mask(late[y0:y0 + nh, x0:x0 + nw]); ge = gold_mask(early[y0:y0 + nh, x0:x0 + nw])
+    cov = float((gl & txt).sum() / max(txt.sum(), 1)); cov0 = float((ge & txt).sum() / max(txt.sum(), 1))
+    add("closing card shows the page name below the picture (fades in)", PASS if cov > 0.55 and cov0 < 0.25 else FAIL, f"name pixels present at the end {cov:.0%} (needs > 55%), before it appears {cov0:.0%} (needs < 25%)", nshots, T0 + vs)
+    # 3. nothing else written on the card (no like/follow text, no closing subtitles, no promo)
+    stray = {}
+    for nmz, (ya, yb) in {"above the picture": (0, py - 20), "between picture and name": (py + d + 20, y0 - 15), "below the name": (y0 + nh + 20, 1920)}.items(): stray[nmz] = int(gold_mask(late[ya:yb]).sum())
+    worst = max(stray.values()); add("closing card has no other text (no like/follow line, no subtitles)", PASS if worst < 400 else FAIL, "bright text-coloured pixels outside picture and name: " + ", ".join(f"{k} {v}" for k, v in stray.items()) + " (needs < 400 each)", nshots, T0 + vs)
+    # 4. magical night background
+    cs = [late[a:a + 120, b:b + 120].reshape(-1, 3).mean(0) for a, b in ((20, 20), (20, 940), (1780, 20), (1780, 940))]
+    ok = all(c[0] < 130 and c[2] < 90 and c[0] >= c[2] and c[0] >= c[1] - 2 for c in cs); add("closing card background is the dark midnight blue", PASS if ok else FAIL, "corner colours (B,G,R): " + "; ".join(",".join(f"{v:.0f}" for v in c) for c in cs), nshots, T0 + vs)
+    # 5. smooth change from the story into the card (no jump)
+    prev = None; worst = 0.0
+    for k in range(0, 14):
+        f = frame(mp4, max(T0 - 0.2, 0) + k * 0.1, (108, 192))
+        if f is not None and prev is not None: worst = max(worst, float(np.abs(f.astype(np.int16) - prev.astype(np.int16)).mean()))
+        prev = f if f is not None else prev
+    add("smooth change from the story into the closing card", PASS if worst < 14 else FAIL, f"largest change between frames 0.1 s apart {worst:.1f} (needs < 14)", nshots, T0)
+    # 6. particles/stars move slowly and naturally (some motion, never a flash)
+    g1 = frame(mp4, T0 + vs + 0.5, (270, 480)); g2 = frame(mp4, T0 + vs + 1.0, (270, 480)); mv = float(np.abs(g1.astype(np.int16) - g2.astype(np.int16)).mean()) if g1 is not None and g2 is not None else -1
+    add("closing card moves gently (not frozen, no flashing)", PASS if 0.02 < mv < 6 else FAIL, f"change in half a second {mv:.2f} (needs between 0.02 and 6)", nshots, T0 + vs)
+    # 7. voice: present, on time, complete, nothing else audible
+    a, sr = audio_mono(mp4, T0, end); sec = lambda t0, t1: a[int(max(t0, 0) * sr):int(max(t1, 0) * sr)]
+    lead = rms(sec(0.9, vs - 0.15)); voice = sec(vs, vs + ns); tail = rms(sec(vs + ns + 0.2, card - cfg["timing"]["fade_out"] - 0.1))
+    fr = np.array([rms(voice[i:i + sr // 10]) for i in range(0, max(len(voice) - sr // 10, 1), sr // 10)]) if len(voice) else np.zeros(1)
+    live = float((fr > 0.012).mean()); onset = next((i for i in range(0, max(len(a) - sr // 20, 1), sr // 20) if rms(a[i:i + sr // 20]) > 0.015), None); onset_t = None if onset is None else onset / sr
+    add("closing voice is present", PASS if live > 0.5 else FAIL, f"{live:.0%} of the voice window is audible (needs > 50%)", nshots, T0 + vs)
+    add("closing voice starts on time with the card", PASS if onset_t is not None and abs(onset_t - vs) < 0.3 else FAIL, f"first sound at {onset_t if onset_t is None else round(onset_t, 2)} s of the card, expected about {vs} s", nshots, T0 + vs)
+    add("closing voice is not cut off", PASS if (end - (T0 + vs + ns)) >= 1.0 and tail < 0.012 else FAIL, f"{end - (T0 + vs + ns):.2f} s of picture after the voice ends (needs >= 1.0); sound after the voice {tail:.4f} (needs < 0.012)", nshots, T0 + vs + ns)
+    add("no whoosh or other sound on the closing card", PASS if lead < 0.012 and tail < 0.012 else FAIL, f"sound before the voice {lead:.4f}, after the voice {tail:.4f} (each needs < 0.012)", nshots, T0 + 1)
+    add("closing narration says the required line", UNV, "no speech-to-text available here; needs a human ear or a Hindi ASR model", nshots, T0 + vs)
 def key_at(keys, t):
     if t <= keys[0]["t"]: return keys[0]
     for a, b in zip(keys, keys[1:]):
@@ -99,23 +156,8 @@ def main():
         # objects that must NOT move: nothing is animated except characters (checked from the rig list)
         for c in meta["chars"]:
             if c["kind"] == "body": add("only living characters animated", FAIL, f'{c["id"]}: a plain object was animated as a character', s["shot"] + 1, t0)
-    # ---- 4. closing card
-    last = shots[-1]
-    if last.get("outro") or last["image"].endswith("bg.png"):
-        t0, t1 = last["span"]; layout = {"profile": (180, 150, 720, 720), "line 1": (73, 960, 933, 187), "line 2": (264, 1150, 552, 186), "line 3": (86, 1285, 907, 238)}
-        bg = cv2.imread(os.path.join(HERE, "assets", "outro", "bg.png")) if os.path.exists(os.path.join(HERE, "assets", "outro", "bg.png")) else None
-        if bg is None: bg = cv2.imread(os.path.join(os.path.dirname(HERE), "engine", "assets", "outro", "bg.png"))
-        fe = frame(mp4, min(t0 + 0.5, dur - 0.05)); ff = frame(mp4, min(t1 - 0.4, dur - 0.05))      # before any text / at the end
-        if ff is not None: cv2.imwrite(os.path.join(outdir, "closing_card.jpg"), cv2.resize(ff, (540, 960)), [cv2.IMWRITE_JPEG_QUALITY, 85])
-        if fe is not None and ff is not None and bg is not None:
-            diff = lambda A, B, r: float(np.abs(A[r[1]:r[1] + r[3], r[0]:r[0] + r[2]].astype(np.int16) - B[r[1]:r[1] + r[3], r[0]:r[0] + r[2]].astype(np.int16)).mean())
-            dp = diff(ff, bg, layout["profile"]); add("closing card shows the profile photo", PASS if dp > 15 else FAIL, f"difference from the empty card {dp:.1f} (needs > 15)", len(shots), t1 - 0.4)
-            for nm in ("line 1", "line 2", "line 3"):
-                d = diff(ff, fe, layout[nm]); db = diff(ff, bg, layout[nm]); why = "" if d > 6 else (" - text is MISSING" if db < 6 else " - text is there from the first frame (no fade-in)")
-                add(f"closing card shows {nm} (appears after the start)", PASS if d > 6 else FAIL, f"changed by {d:.1f} between start and end (needs > 6); differs from empty card by {db:.1f}{why}", len(shots), t1 - 0.4)
-        else: add("closing card frames readable", UNV, "could not read frames of the closing card", len(shots), t0)
-        add("closing narration says the required line", UNV, "no speech-to-text available here; needs a human ear or a Hindi ASR model", len(shots), t0)
-    else: add("closing card present", FAIL, "last shot is not the closing card")
+    # ---- 4. closing card (magical-night-outro), measured on the real video
+    closing_card_checks(mp4, dur, outdir, len(shots))
     # ---- 5. sound effects
     idx = os.path.join(work, "render", "index.html")
     if os.path.exists(idx):
