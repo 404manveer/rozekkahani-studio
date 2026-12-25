@@ -9,6 +9,9 @@ from mathutils import Vector
 assets, outd = sys.argv[1], sys.argv[2]; SEC = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0; FPS = int(sys.argv[4]) if len(sys.argv) > 4 else 30
 os.makedirs(outd, exist_ok=True)
 meta = json.load(open(os.path.join(assets, "layers.json"))); W, H = meta["W"], meta["H"]; S = 160.0                 # pixels per metre
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "engine"))
+from regions import GLASS_BOXES, SUN_XY                                                                                # window panes + light side (hand-made default, or REGIONS_JSON)
+SX = 1.0 if SUN_XY[0] > W / 2 else -1.0                                                                            # +1: window on the right, -1: on the left
 def px(x, y): return ((x - W / 2) / S, (H / 2 - y) / S)                                                           # picture pixel -> world X, Z
 
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
@@ -57,25 +60,25 @@ for name, c in meta["cloths"].items():
     cloths[name] = dict(ob=ob, base=[(v.co.x, v.co.y, v.co.z) for v in ob.data.vertices], bbox=(x0, y0, x1, y1), **{k: c[k] for k in ("top", "amp", "phase")})
 
 # sunlight through the window: a SUN lamp (parallel, slightly soft) + an opaque side wall with pane-shaped openings, so the shafts and the patches on the wall are real shadows
-sd = bpy.data.lights.new("sun", 'SUN'); sd.energy = float(os.environ.get("SUN", 6.0)); sd.angle = math.radians(1.2)
-sun = bpy.data.objects.new("sun", sd); sc.collection.objects.link(sun); sun.location = (5, 0, 3)
-SUN_DIR = Vector((-0.80, 0.30, -0.52)).normalized(); sun.rotation_euler = SUN_DIR.to_track_quat('-Z', 'Y').to_euler()
+sd = bpy.data.lights.new("sun", 'SUN'); sd.energy = float(os.environ.get("SUN", 6.0)) if GLASS_BOXES else 0.0; sd.angle = math.radians(1.2)
+sun = bpy.data.objects.new("sun", sd); sc.collection.objects.link(sun); sun.location = (5 * SX, 0, 3)
+SUN_DIR = Vector((-0.80 * SX, 0.30, -0.52)).normalized(); sun.rotation_euler = SUN_DIR.to_track_quat('-Z', 'Y').to_euler()
 GW, GH = 560, 1600; gob_img = np.zeros((GH, GW, 4), np.float32); gob_img[..., 3] = 1.0                                  # alpha 1 = solid wall, 0 = open pane
 def zpix(zm): return int((4.0 - zm) / 8.0 * GH)
 def ypix(ym): return int((ym + 2.5) / 2.8 * GW)
-for z_hi, z_lo in [(3.4, 2.5), (2.2, 1.06), (1.0, 0.46)]:                                                           # the three panes of the picture's window
+for z_hi, z_lo in [((H / 2 - min(q[1] for q in b_)) / S, (H / 2 - max(q[1] for q in b_)) / S) for b_ in GLASS_BOXES]:  # the panes of the picture's window (picture rows -> height)
     for y_a, y_b in [(-1.75, -1.15), (-1.05, -0.45)]:                                                               # two columns, a mullion between
         gob_img[zpix(z_hi):zpix(z_lo), ypix(y_a):ypix(y_b), 3] = 0.0
 gp = os.path.join(outd, "_gobo.png"); cv2.imwrite(gp, np.dstack([np.zeros((GH, GW, 3), np.uint8), (gob_img[..., 3] * 255).astype(np.uint8)]))
 gme = bpy.data.meshes.new("gobo"); gbm = bmesh.new(); guv = gbm.loops.layers.uv.new("uv")
-gv = [gbm.verts.new((2.35, ya, za)) for (ya, za) in [(-2.5, 4.0), (0.3, 4.0), (0.3, -4.0), (-2.5, -4.0)]]
+gv = [gbm.verts.new((2.35 * SX, ya, za)) for (ya, za) in [(-2.5, 4.0), (0.3, 4.0), (0.3, -4.0), (-2.5, -4.0)]]
 gf = gbm.faces.new(gv)
 for lp, uvv in zip(gf.loops, [(0, 1), (1, 1), (1, 0), (0, 0)]): lp[guv].uv = uvv
 gbm.to_mesh(gme); gbm.free(); gobo = bpy.data.objects.new("gobo", gme); sc.collection.objects.link(gobo); gobo.visible_camera = False
 gme.materials.append(mat_white(gp, "gobo"))
 ld = bpy.data.lights.new("fill", 'AREA'); ld.size = 3.0; ld.energy = 60
-win = bpy.data.objects.new("fill", ld); sc.collection.objects.link(win); win.location = (2.0, -4.0, 0.5)
-win.rotation_euler = (Vector((-0.5, 1.0, -0.2)) ).to_track_quat('-Z', 'Y').to_euler()
+win = bpy.data.objects.new("fill", ld); sc.collection.objects.link(win); win.location = (2.0 * SX, -4.0, 0.5)
+win.rotation_euler = (Vector((-0.5 * SX, 1.0, -0.2)) ).to_track_quat('-Z', 'Y').to_euler()
 bpy.data.worlds.new("w"); sc.world = bpy.data.worlds["w"]; sc.world.use_nodes = True
 bg = sc.world.node_tree.nodes["Background"]; bg.inputs[0].default_value = (0.55, 0.52, 0.5, 1); bg.inputs[1].default_value = 0.30                # soft ambient fill
 
@@ -115,9 +118,11 @@ def render(kind, path, rw, rh, samples):
                     if n.type == 'BSDF_DIFFUSE': n.inputs[0].default_value = (0.8, 0.8, 0.8, 1)
     sc.view_settings.exposure = EXPO[kind]; sc.render.filepath = path; bpy.ops.render.render(write_still=True)
 
-N = max(1, int(SEC * FPS)); F0 = int(os.environ.get('FRAME0', 0)); t0 = time.time()
+KEYS = int(os.environ.get("KEYS", 0)); PERIOD = float(os.environ.get("KEY_PERIOD", 4.6))          # KEYS=K: only K key frames over one motion cycle (cheap); the engine loops + blends them
+N = KEYS if KEYS else max(1, int(SEC * FPS)); F0 = int(os.environ.get('FRAME0', 0)); t0 = time.time()
+if KEYS: json.dump(dict(times=[k * PERIOD / KEYS for k in range(KEYS)], period=PERIOD), open(os.path.join(outd, "keys.json"), "w"))
 for i in range(F0, F0 + N):
-    t = i / FPS; set_cloth(t); a = time.time()
+    t = (i * PERIOD / KEYS) if KEYS else i / FPS; set_cloth(t); a = time.time()
     render("surface", os.path.join(outd, f"surf_{i:04d}.png"), W // 2, H // 2, 24)
     b = time.time(); render("volume", os.path.join(outd, f"vol_{i:04d}.png"), W // 4, H // 4, 48)
     print(f"frame {i}: surface {b - a:.1f}s, volume {time.time() - b:.1f}s", flush=True)
