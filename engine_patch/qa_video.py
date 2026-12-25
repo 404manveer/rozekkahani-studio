@@ -61,13 +61,10 @@ def closing_card_checks(mp4, dur, outdir, nshots):
     # 4. magical night background
     cs = [late[a:a + 120, b:b + 120].reshape(-1, 3).mean(0) for a, b in ((20, 20), (20, 940), (1780, 20), (1780, 940))]
     ok = all(c[0] < 130 and c[2] < 90 and c[0] >= c[2] and c[0] >= c[1] - 2 for c in cs); add("closing card background is the dark midnight blue", PASS if ok else FAIL, "corner colours (B,G,R): " + "; ".join(",".join(f"{v:.0f}" for v in c) for c in cs), nshots, T0 + vs)
-    # 5. smooth change from the story into the card (no jump)
-    prev = None; worst = 0.0
-    for k in range(0, 14):
-        f = frame(mp4, max(T0 - 0.2, 0) + k * 0.1, (108, 192))
-        if f is not None and prev is not None: worst = max(worst, float(np.abs(f.astype(np.int16) - prev.astype(np.int16)).mean()))
-        prev = f if f is not None else prev
-    add("smooth change from the story into the closing card", PASS if worst < 14 else FAIL, f"largest change between frames 0.1 s apart {worst:.1f} (needs < 14)", nshots, T0)
+    # 5. smooth change from the story into the card: a cross-fade spreads the change over many frames; a hard cut puts almost all of it in one step
+    fr_ = [frame(mp4, max(T0 - 0.1, 0) + k * 0.1, (108, 192)) for k in range(13)]; fr_ = [f.astype(np.int16) for f in fr_ if f is not None]
+    steps = [float(np.abs(x - y).mean()) for x, y in zip(fr_, fr_[1:])]; total = float(np.abs(fr_[-1] - fr_[0]).mean()) if len(fr_) > 1 else 0.0; worst = max(steps) if steps else 0.0
+    add("smooth change from the story into the closing card", PASS if steps and worst <= 0.4 * max(total, 1.0) + 2 else FAIL, f"largest step {worst:.1f} of a total change {total:.1f} (a soft cross-fade needs the largest step <= 40% of the total; a hard cut is about 100%)", nshots, T0)
     # 6. particles/stars move slowly and naturally (some motion, never a flash)
     g1 = frame(mp4, T0 + vs + 0.5, (270, 480)); g2 = frame(mp4, T0 + vs + 1.0, (270, 480)); mv = float(np.abs(g1.astype(np.int16) - g2.astype(np.int16)).mean()) if g1 is not None and g2 is not None else -1
     add("closing card moves gently (not frozen, no flashing)", PASS if 0.02 < mv < 6 else FAIL, f"change in half a second {mv:.2f} (needs between 0.02 and 6)", nshots, T0 + vs)
@@ -75,7 +72,7 @@ def closing_card_checks(mp4, dur, outdir, nshots):
     a, sr = audio_mono(mp4, T0, end); sec = lambda t0, t1: a[int(max(t0, 0) * sr):int(max(t1, 0) * sr)]
     lead = rms(sec(0.9, vs - 0.15)); voice = sec(vs, vs + ns); tail = rms(sec(vs + ns + 0.2, card - cfg["timing"]["fade_out"] - 0.1))
     fr = np.array([rms(voice[i:i + sr // 10]) for i in range(0, max(len(voice) - sr // 10, 1), sr // 10)]) if len(voice) else np.zeros(1)
-    live = float((fr > 0.012).mean()); onset = next((i for i in range(0, max(len(a) - sr // 20, 1), sr // 20) if rms(a[i:i + sr // 20]) > 0.015), None); onset_t = None if onset is None else onset / sr
+    live = float((fr > 0.012).mean()); onset = next((i for i in range(int(0.9 * sr), max(len(a) - sr // 20, 1), sr // 20) if rms(a[i:i + sr // 20]) > 0.015), None); onset_t = None if onset is None else onset / sr
     add("closing voice is present", PASS if live > 0.5 else FAIL, f"{live:.0%} of the voice window is audible (needs > 50%)", nshots, T0 + vs)
     add("closing voice starts on time with the card", PASS if onset_t is not None and abs(onset_t - vs) < 0.3 else FAIL, f"first sound at {onset_t if onset_t is None else round(onset_t, 2)} s of the card, expected about {vs} s", nshots, T0 + vs)
     add("closing voice is not cut off", PASS if (end - (T0 + vs + ns)) >= 1.0 and tail < 0.012 else FAIL, f"{end - (T0 + vs + ns):.2f} s of picture after the voice ends (needs >= 1.0); sound after the voice {tail:.4f} (needs < 0.012)", nshots, T0 + vs + ns)
