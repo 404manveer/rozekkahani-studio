@@ -1,5 +1,5 @@
 const MODEL = "gemini-3.5-flash-lite";
-const DAILY_CRON = "15 3 * * *";            // 8:45 AM India time: daily story
+const DAILY_CRON = "30 1 * * *";            // 7:00 AM India time: daily story
 const AUTO_WAIT_MS = 5 * 60 * 1000;         // autopilot waits 5 minutes for you
 
 // One genre per weekday (India time), so the Page gets variety automatically
