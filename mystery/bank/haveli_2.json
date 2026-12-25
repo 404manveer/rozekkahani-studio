@@ -1,0 +1,652 @@
+{
+ "title": "बीस साल पुराना दीया",
+ "series_title": "हवेली की भूतनी",
+ "caption": "हवेली ख़ाली थी, फिर भी ऊपर दीया जल रहा था। 🕯️ Part 2/4\nतस्वीर में कौन था? अपना अंदाज़ा बताइए।\n#RozEkKahani #HindiKahani #HorrorStory #Mystery",
+ "cast": {
+  "raghu": {
+   "type": "man",
+   "like": "raghu"
+  },
+  "gudiya": {
+   "type": "girl",
+   "like": "girl"
+  },
+  "kaki": {
+   "type": "old_woman",
+   "like": "kaki"
+  },
+  "mukhiya": {
+   "type": "old_man",
+   "like": "old"
+  },
+  "tara": {
+   "type": "ghost_child"
+  },
+  "tara_photo": {
+   "type": "girl",
+   "color": "yellow"
+  }
+ },
+ "series": {
+  "id": "haveli",
+  "part": 2,
+  "of": 4,
+  "parts": [
+   {
+    "part": 1,
+    "title": "हवेली की भूतनी",
+    "reveal": "भूतनी असल में ज़िंदा कमला काकी है",
+    "cliffhanger": "काकी बाहर थीं, तो अंदर दीया किसने जलाया?"
+   },
+   {
+    "part": 2,
+    "title": "बीस साल पुराना दीया",
+    "reveal": "तस्वीर में काकी की खोई बेटी तारा है, जो गुड़िया जैसी दिखती है",
+    "cliffhanger": "अँधेरे में किसने घर जाने को कहा?"
+   },
+   {
+    "part": 3,
+    "title": "तारा का साया",
+    "reveal": "तारा का साया बच्चों को उस कुएँ से दूर रखता है",
+    "cliffhanger": "गुड़िया को धक्का देने वाला कौन था?"
+   },
+   {
+    "part": 4,
+    "title": "मुखिया का सच",
+    "reveal": "भूतनी की अफ़वाह मुखिया ने अपना जुर्म छिपाने को फैलाई"
+   }
+  ]
+ },
+ "beats": {
+  "hook": {
+   "shot": 1,
+   "what": "ख़ाली हवेली में कोई दीया लेकर घूम रहा है"
+  },
+  "first_reveal": {
+   "shot": 6,
+   "what": "बच्चे के पैरों के निशान"
+  },
+  "contrast": {
+   "shot": 3,
+   "what": "बीस साल वहाँ रही काकी ही सबसे ज़्यादा डरी है"
+  },
+  "urgency": {
+   "shot": 5,
+   "what": "दीया दो मिनट में बुझ जाएगा"
+  },
+  "proof_action": {
+   "shot": 10,
+   "what": "संदूक खोलकर सबूत निकालना"
+  },
+  "final_reveal": {
+   "shot": 12,
+   "what": "तारा, काकी की बेटी, गुड़िया जैसी है"
+  },
+  "lesson": {
+   "shot": 15,
+   "what": "यादें पता नहीं बदलतीं"
+  }
+ },
+ "turning_points": [
+  {
+   "shot": 6,
+   "what": "निशान बताते हैं कि यहाँ कोई बच्चा है"
+  },
+  {
+   "shot": 8,
+   "what": "दरवाज़ा बंद, अब लौटना नामुमकिन"
+  },
+  {
+   "shot": 12,
+   "what": "तारा और गुड़िया की एक ही शक्ल"
+  },
+  {
+   "shot": 16,
+   "what": "आवाज़ आती है"
+  }
+ ],
+ "clue": {
+  "shot": 9,
+  "evidence": "बच्चे का पुराना खिलौना",
+  "why": "A toy beside the lamp: a child once lived here"
+ },
+ "shots": [
+  {
+   "n": 1,
+   "purpose": "hook",
+   "new": "information",
+   "what_is_new": "ख़ाली हवेली में दीया चल रहा है",
+   "narration": "हवेली ख़ाली थी। फिर भी ऊपर, कोई दीया लेकर घूम रहा था!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "हवेली ख़ाली थी। फिर भी ऊपर, कोई दीया लेकर घूम रहा था!"
+    }
+   ],
+   "action": "A lamp moves behind the upstairs window",
+   "scene": {
+    "set": "front",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.18,
+      "do": "walk",
+      "mood": "worried",
+      "to": 0.34,
+      "hold": "lantern"
+     }
+    ],
+    "fx": [
+     "window_lit"
+    ]
+   },
+   "camera": {
+    "view": "wide",
+    "move": "push"
+   }
+  },
+  {
+   "n": 2,
+   "purpose": "stakes",
+   "new": "obstacle",
+   "what_is_new": "काकी इशारे से रोकती हैं",
+   "narration": "कमला काकी ने इशारे से रोका। अंदर मत जाओ!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "कमला काकी ने इशारे से रोका। अंदर मत जाओ!"
+    }
+   ],
+   "action": "Kaki reaches out to stop Raghu",
+   "scene": {
+    "set": "front",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.4,
+      "do": "stand",
+      "mood": "worried",
+      "hold": "lantern",
+      "look_back": 1
+     },
+     {
+      "name": "kaki",
+      "x": 0.18,
+      "do": "reach",
+      "mood": "scared",
+      "face": "right"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "raghu",
+     "kaki"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 3,
+   "purpose": "contrast",
+   "new": "reaction",
+   "what_is_new": "हवेली में रहने वाली ही डर रही है",
+   "narration": "जो बीस साल यहाँ रही, वही आज काँप रही थी।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "जो बीस साल यहाँ रही, वही आज काँप रही थी।"
+    }
+   ],
+   "action": "Kaki hides her face",
+   "scene": {
+    "set": "front",
+    "actors": [
+     {
+      "name": "kaki",
+      "x": 0.3,
+      "do": "cover_face",
+      "mood": "scared",
+      "face": "right"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "close",
+    "on": [
+     "kaki"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 4,
+   "purpose": "decision",
+   "new": "decision",
+   "what_is_new": "रघु अकेला अंदर गया",
+   "narration": "पर रघु को जवाब चाहिए था। वह अंदर घुस गया।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "पर रघु को जवाब चाहिए था। वह अंदर घुस गया।"
+    }
+   ],
+   "action": "Raghu walks down a corridor of closed doors",
+   "scene": {
+    "set": "corridor",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.3,
+      "do": "sneak",
+      "mood": "worried",
+      "to": 0.55,
+      "hold": "lantern"
+     }
+    ],
+    "fx": [
+     "fog"
+    ]
+   },
+   "camera": {
+    "view": "wide",
+    "move": "pull"
+   }
+  },
+  {
+   "n": 5,
+   "purpose": "urgency",
+   "new": "obstacle",
+   "what_is_new": "बारह बजे दीया बुझ जाएगा",
+   "narration": "दीया बारह बजे बुझ जाता था। बस दो मिनट बचे थे!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "दीया बारह बजे बुझ जाता था। बस दो मिनट बचे थे!"
+    }
+   ],
+   "action": "An old clock, almost twelve",
+   "scene": {
+    "set": "room",
+    "actors": [],
+    "fx": [],
+    "insert": {
+     "prop": "clock"
+    }
+   },
+   "camera": {
+    "view": "close"
+   }
+  },
+  {
+   "n": 6,
+   "purpose": "first_reveal",
+   "new": "information",
+   "what_is_new": "धूल में बच्चे के पैर",
+   "narration": "तभी धूल में दिखे, छोटे-छोटे पैरों के निशान!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "तभी धूल में दिखे, छोटे-छोटे पैरों के निशान!"
+    }
+   ],
+   "action": "Small bare footprints in the dust",
+   "scene": {
+    "set": "corridor",
+    "actors": [],
+    "fx": [],
+    "insert": {
+     "prop": "footprints"
+    }
+   },
+   "camera": {
+    "view": "close"
+   }
+  },
+  {
+   "n": 7,
+   "purpose": "reaction",
+   "new": "reaction",
+   "what_is_new": "पीछे कोई हँसा",
+   "narration": "और रघु के ठीक पीछे, कोई हँसा।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "और रघु के ठीक पीछे, कोई हँसा।"
+    }
+   ],
+   "action": "Raghu turns; two eyes glow in the dark",
+   "scene": {
+    "set": "corridor",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.55,
+      "do": "stand",
+      "mood": "scared",
+      "hold": "lantern",
+      "look_back": 1
+     }
+    ],
+    "fx": [
+     "eyes",
+     "dark"
+    ]
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "raghu"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 8,
+   "purpose": "obstacle",
+   "new": "consequence",
+   "what_is_new": "दरवाज़ा अपने आप बंद हो गया",
+   "narration": "धड़ाम! कमरे का दरवाज़ा अपने आप बंद हो गया!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "धड़ाम! कमरे का दरवाज़ा अपने आप बंद हो गया!"
+    }
+   ],
+   "action": "Raghu is locked inside a room",
+   "scene": {
+    "set": "room",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.62,
+      "do": "back_away",
+      "mood": "shocked",
+      "to": 0.5,
+      "hold": "lantern"
+     }
+    ],
+    "fx": [
+     "shake"
+    ]
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "raghu"
+    ],
+    "move": "snap"
+   }
+  },
+  {
+   "n": 9,
+   "purpose": "clue",
+   "new": "information",
+   "what_is_new": "दीये के पास बच्चे का खिलौना",
+   "narration": "दीये के पास रखा था, बच्चे का पुराना खिलौना।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "दीये के पास रखा था, बच्चे का पुराना खिलौना।"
+    }
+   ],
+   "action": "An old doll",
+   "scene": {
+    "set": "room",
+    "actors": [],
+    "fx": [],
+    "insert": {
+     "prop": "doll"
+    }
+   },
+   "camera": {
+    "view": "close"
+   }
+  },
+  {
+   "n": 10,
+   "purpose": "proof",
+   "new": "decision",
+   "what_is_new": "रघु ने संदूक खोला",
+   "narration": "रघु ने काँपते हाथों से, संदूक खोला।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "रघु ने काँपते हाथों से, संदूक खोला।"
+    }
+   ],
+   "action": "Raghu kneels at the chest and opens it",
+   "scene": {
+    "set": "room",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.3,
+      "do": "crouch",
+      "mood": "worried",
+      "hold": "lantern"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "raghu"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 11,
+   "purpose": "evidence",
+   "new": "information",
+   "what_is_new": "तस्वीर में काकी की बेटी तारा",
+   "narration": "उसमें तस्वीर थी। काकी की खोई हुई बेटी, तारा!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "उसमें तस्वीर थी। काकी की खोई हुई बेटी, तारा!"
+    }
+   ],
+   "action": "A framed photo of a little girl",
+   "scene": {
+    "set": "room",
+    "actors": [],
+    "fx": [],
+    "insert": {
+     "prop": "photo",
+     "of": "tara_photo"
+    }
+   },
+   "camera": {
+    "view": "close"
+   }
+  },
+  {
+   "n": 12,
+   "purpose": "final_reveal",
+   "new": "reaction",
+   "what_is_new": "तारा गुड़िया की हमशक्ल है",
+   "narration": "और तारा की शक्ल, बिल्कुल गुड़िया जैसी थी!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "और तारा की शक्ल, बिल्कुल गुड़िया जैसी थी!"
+    }
+   ],
+   "action": "Raghu stares; Gudiya's face appears in his mind",
+   "scene": {
+    "set": "room",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.45,
+      "do": "stand",
+      "mood": "shocked",
+      "hold": "lantern"
+     }
+    ],
+    "fx": [],
+    "thought": "gudiya"
+   },
+   "camera": {
+    "view": "close",
+    "on": [
+     "raghu"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 13,
+   "purpose": "memory",
+   "new": "visual_change",
+   "what_is_new": "बीस साल पहले तारा आँगन में खेलती थी",
+   "narration": "बीस साल पहले तारा, इसी आँगन में खेलती थी।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "बीस साल पहले तारा, इसी आँगन में खेलती थी।"
+    }
+   ],
+   "action": "Memory: Tara runs, Kaki smiles",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "tara_photo",
+      "x": 0.3,
+      "do": "run",
+      "mood": "happy",
+      "to": 0.52
+     },
+     {
+      "name": "kaki",
+      "x": 0.66,
+      "do": "wave",
+      "mood": "happy",
+      "face": "left"
+     }
+    ],
+    "fx": [
+     "memory"
+    ]
+   },
+   "camera": {
+    "view": "wide",
+    "on": [
+     "tara_photo",
+     "kaki"
+    ],
+    "move": "pull"
+   }
+  },
+  {
+   "n": 14,
+   "purpose": "evidence2",
+   "new": "information",
+   "what_is_new": "वही चप्पल जो आज मिली",
+   "narration": "उसके पैरों में वही चप्पल थी, जो आज कुएँ पर मिली!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "उसके पैरों में वही चप्पल थी, जो आज कुएँ पर मिली!"
+    }
+   ],
+   "action": "The same slipper",
+   "scene": {
+    "set": "room",
+    "actors": [],
+    "fx": [],
+    "insert": {
+     "prop": "slipper"
+    }
+   },
+   "camera": {
+    "view": "close"
+   }
+  },
+  {
+   "n": 15,
+   "purpose": "lesson",
+   "new": "information",
+   "what_is_new": "यादें पता नहीं बदलतीं",
+   "narration": "कुछ यादें, मरकर भी पता नहीं बदलतीं।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "कुछ यादें, मरकर भी पता नहीं बदलतीं।"
+    }
+   ],
+   "action": "Raghu lowers his head",
+   "scene": {
+    "set": "room",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.48,
+      "do": "stand",
+      "mood": "sad",
+      "hold": "lantern"
+     }
+    ],
+    "fx": [
+     "lamp_dying"
+    ]
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "raghu"
+    ],
+    "move": "pull"
+   }
+  },
+  {
+   "n": 16,
+   "purpose": "cliffhanger",
+   "new": "information",
+   "what_is_new": "तारा की आवाज़ आई",
+   "narration": "तभी दीया बुझ गया। फिर अँधेरे में किसने कहा? भैया, मुझे घर ले चलो।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "तभी दीया बुझ गया। फिर अँधेरे में किसने कहा?"
+    },
+    {
+     "who": "tara",
+     "text": "भैया, मुझे घर ले चलो।"
+    }
+   ],
+   "action": "Darkness; eyes open behind him, then the face",
+   "scene": {
+    "set": "room",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.45,
+      "do": "stand",
+      "mood": "scared",
+      "look_back": 1
+     }
+    ],
+    "fx": [
+     "eyes",
+     "dark"
+    ],
+    "scare": true
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "raghu"
+    ],
+    "move": "push"
+   }
+  }
+ ]
+}

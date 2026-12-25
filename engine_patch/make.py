@@ -83,7 +83,10 @@ def main():
         if s.get("outro"): m = None
         elif os.path.exists(os.path.join(d, "rigs.json")): m = json.load(open(os.path.join(d, "rigs.json")))
         elif A.force_mode: m = None
-        else: m = autorig.analyze(img, d, use_gemini=not A.no_gemini, seed=i, expect_animals=int(s.get("expect_animals", 0)))
+        else:
+            try: m = autorig.analyze(img, d, use_gemini=not A.no_gemini, seed=i, expect_animals=int(s.get("expect_animals", 0)))
+            except Exception as e:                       # one difficult picture must never kill the whole video: that shot becomes a camera move
+                print(f"[autorig] shot {i + 1} failed ({type(e).__name__}: {e}) -> camera move for this shot only"); m = None
         metas.append((d, m))
     timing["analysis_s"] = round(time.time() - t, 1)
     # ---- 3. camera keys + animated layers (in parallel)

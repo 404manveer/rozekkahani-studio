@@ -1,0 +1,743 @@
+{
+ "title": "तारा का साया",
+ "series_title": "हवेली की भूतनी",
+ "caption": "तारा डराने नहीं आई थी... तो फिर किससे बचा रही थी? 👁️ Part 3/4\nगुड़िया को धक्का किसने दिया? Comment में बताइए।\n#RozEkKahani #HindiKahani #HorrorStory #Mystery",
+ "cast": {
+  "raghu": {
+   "type": "man",
+   "like": "raghu"
+  },
+  "gudiya": {
+   "type": "girl",
+   "like": "girl"
+  },
+  "kaki": {
+   "type": "old_woman",
+   "like": "kaki"
+  },
+  "mukhiya": {
+   "type": "old_man",
+   "like": "old"
+  },
+  "tara": {
+   "type": "ghost_child"
+  },
+  "tara_photo": {
+   "type": "girl",
+   "color": "yellow"
+  }
+ },
+ "series": {
+  "id": "haveli",
+  "part": 3,
+  "of": 4,
+  "parts": [
+   {
+    "part": 1,
+    "title": "हवेली की भूतनी",
+    "reveal": "भूतनी असल में ज़िंदा कमला काकी है",
+    "cliffhanger": "काकी बाहर थीं, तो अंदर दीया किसने जलाया?"
+   },
+   {
+    "part": 2,
+    "title": "बीस साल पुराना दीया",
+    "reveal": "तस्वीर में काकी की खोई बेटी तारा है, जो गुड़िया जैसी दिखती है",
+    "cliffhanger": "अँधेरे में किसने घर जाने को कहा?"
+   },
+   {
+    "part": 3,
+    "title": "तारा का साया",
+    "reveal": "तारा का साया बच्चों को उस कुएँ से दूर रखता है",
+    "cliffhanger": "गुड़िया को धक्का देने वाला कौन था?"
+   },
+   {
+    "part": 4,
+    "title": "मुखिया का सच",
+    "reveal": "भूतनी की अफ़वाह मुखिया ने अपना जुर्म छिपाने को फैलाई"
+   }
+  ]
+ },
+ "beats": {
+  "hook": {
+   "shot": 1,
+   "what": "कंधे पर ठंडा हाथ"
+  },
+  "first_reveal": {
+   "shot": 2,
+   "what": "सामने तारा खड़ी है"
+  },
+  "contrast": {
+   "shot": 3,
+   "what": "रघु डर रहा है, भूत रो रहा है"
+  },
+  "urgency": {
+   "shot": 5,
+   "what": "गुड़िया फिर कुएँ की ओर जा रही है"
+  },
+  "proof_action": {
+   "shot": 9,
+   "what": "अपनी रोशनी बुझाकर तारा के दीये पर भरोसा"
+  },
+  "final_reveal": {
+   "shot": 12,
+   "what": "तारा बच्चों को बचाती है"
+  },
+  "lesson": {
+   "shot": 14,
+   "what": "साया नहीं पहरेदार"
+  }
+ },
+ "turning_points": [
+  {
+   "shot": 2,
+   "what": "भूत असल में खोई हुई बच्ची है"
+  },
+  {
+   "shot": 5,
+   "what": "ख़तरा रघु को नहीं गुड़िया को है"
+  },
+  {
+   "shot": 9,
+   "what": "रघु भूत पर भरोसा करता है"
+  },
+  {
+   "shot": 12,
+   "what": "साया दुश्मन नहीं रक्षक है"
+  },
+  {
+   "shot": 15,
+   "what": "यह हादसा नहीं जुर्म था"
+  }
+ ],
+ "clue": {
+  "shot": 8,
+  "evidence": "रास्ता दिखाया",
+  "why": "Tara leads him with her lamp instead of harming him"
+ },
+ "shots": [
+  {
+   "n": 1,
+   "purpose": "hook",
+   "new": "information",
+   "what_is_new": "कंधे पर ठंडा हाथ",
+   "narration": "अँधेरे में एक ठंडा हाथ, रघु के कंधे पर था!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "अँधेरे में एक ठंडा हाथ, रघु के कंधे पर था!"
+    }
+   ],
+   "action": "A small pale figure stands right behind Raghu",
+   "scene": {
+    "set": "room",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.5,
+      "do": "stand",
+      "mood": "scared"
+     },
+     {
+      "name": "tara",
+      "x": 0.41,
+      "do": "reach",
+      "mood": "sad",
+      "face": "right"
+     }
+    ],
+    "fx": [
+     "dark"
+    ]
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "raghu",
+     "tara"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 2,
+   "purpose": "first_reveal",
+   "new": "information",
+   "what_is_new": "बीस साल पहले खोई तारा सामने है",
+   "narration": "रघु मुड़ा। सामने थी तारा, बीस साल पहले खोई हुई!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "रघु मुड़ा। सामने थी तारा, बीस साल पहले खोई हुई!"
+    }
+   ],
+   "action": "Raghu lifts his lantern at the ghost child",
+   "scene": {
+    "set": "room",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.58,
+      "do": "raise_lamp",
+      "mood": "shocked",
+      "face": "left"
+     },
+     {
+      "name": "tara",
+      "x": 0.4,
+      "do": "stand",
+      "mood": "sad",
+      "face": "right"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "raghu",
+     "tara"
+    ],
+    "move": "snap"
+   }
+  },
+  {
+   "n": 3,
+   "purpose": "contrast",
+   "new": "reaction",
+   "what_is_new": "भूत रो रहा है",
+   "narration": "रघु डर से काँप रहा था। पर तारा, रो रही थी।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "रघु डर से काँप रहा था। पर तारा, रो रही थी।"
+    }
+   ],
+   "action": "Tara covers her face and cries",
+   "scene": {
+    "set": "room",
+    "actors": [
+     {
+      "name": "tara",
+      "x": 0.42,
+      "do": "cover_face",
+      "mood": "sad",
+      "face": "right"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "close",
+    "on": [
+     "tara"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 4,
+   "purpose": "warning",
+   "new": "information",
+   "what_is_new": "तारा गुड़िया को बचाने को कहती है",
+   "narration": "भैया, उसे कुएँ के पास मत जाने देना।",
+   "voices": [
+    {
+     "who": "tara",
+     "text": "भैया, उसे कुएँ के पास मत जाने देना।"
+    }
+   ],
+   "action": "Tara points outside",
+   "scene": {
+    "set": "room",
+    "actors": [
+     {
+      "name": "tara",
+      "x": 0.42,
+      "do": "point",
+      "mood": "worried",
+      "face": "right"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "close",
+    "on": [
+     "tara"
+    ],
+    "move": "still"
+   }
+  },
+  {
+   "n": 5,
+   "purpose": "urgency",
+   "new": "obstacle",
+   "what_is_new": "गुड़िया फिर कुएँ की तरफ़ जा रही है",
+   "narration": "बाहर गुड़िया, नींद में कुएँ की तरफ़ चल रही थी!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "बाहर गुड़िया, नींद में कुएँ की तरफ़ चल रही थी!"
+    }
+   ],
+   "action": "Gudiya sleepwalks towards the well",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "gudiya",
+      "x": 0.42,
+      "do": "sneak",
+      "mood": "calm",
+      "to": 0.24
+     }
+    ],
+    "fx": [
+     "fog"
+    ]
+   },
+   "camera": {
+    "view": "wide",
+    "on": [
+     "gudiya"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 6,
+   "purpose": "race",
+   "new": "consequence",
+   "what_is_new": "रघु भागा पर गलियारा ख़त्म नहीं होता",
+   "narration": "रघु भागा। पर गलियारा, ख़त्म ही नहीं हो रहा था!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "रघु भागा। पर गलियारा, ख़त्म ही नहीं हो रहा था!"
+    }
+   ],
+   "action": "Raghu runs past door after door",
+   "scene": {
+    "set": "corridor",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.1,
+      "do": "run",
+      "mood": "scared",
+      "to": 0.8,
+      "hold": "lantern"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "raghu"
+    ],
+    "move": "still"
+   }
+  },
+  {
+   "n": 7,
+   "purpose": "obstacle",
+   "new": "obstacle",
+   "what_is_new": "सारे दरवाज़े बंद",
+   "narration": "तभी सारे दरवाज़े, एक साथ बंद हो गए!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "तभी सारे दरवाज़े, एक साथ बंद हो गए!"
+    }
+   ],
+   "action": "Doors slam, lightning flashes",
+   "scene": {
+    "set": "corridor",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.55,
+      "do": "back_away",
+      "mood": "shocked",
+      "to": 0.48,
+      "hold": "lantern"
+     }
+    ],
+    "fx": [
+     "shake",
+     "thunder"
+    ]
+   },
+   "camera": {
+    "view": "wide",
+    "on": [
+     "raghu"
+    ],
+    "move": "snap"
+   }
+  },
+  {
+   "n": 8,
+   "purpose": "clue",
+   "new": "visual_change",
+   "what_is_new": "तारा दीया लेकर आगे चली",
+   "narration": "तारा ने दीया उठाया, और रास्ता दिखाया।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "तारा ने दीया उठाया, और रास्ता दिखाया।"
+    }
+   ],
+   "action": "Tara walks ahead with a small lamp",
+   "scene": {
+    "set": "corridor",
+    "actors": [
+     {
+      "name": "tara",
+      "x": 0.5,
+      "do": "walk",
+      "mood": "calm",
+      "to": 0.62,
+      "hold": "diya"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "tara"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 9,
+   "purpose": "proof",
+   "new": "decision",
+   "what_is_new": "रघु ने अपनी लालटेन बुझाकर भरोसा किया",
+   "narration": "रघु ने अपनी लालटेन बुझाई, और उसके पीछे चल पड़ा।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "रघु ने अपनी लालटेन बुझाई, और उसके पीछे चल पड़ा।"
+    }
+   ],
+   "action": "Raghu puts out his own light and follows her",
+   "scene": {
+    "set": "corridor",
+    "actors": [
+     {
+      "name": "tara",
+      "x": 0.58,
+      "do": "walk",
+      "mood": "calm",
+      "to": 0.72,
+      "hold": "diya"
+     },
+     {
+      "name": "raghu",
+      "x": 0.44,
+      "do": "walk",
+      "mood": "worried",
+      "to": 0.58
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "wide",
+    "on": [
+     "raghu",
+     "tara"
+    ],
+    "move": "pull"
+   }
+  },
+  {
+   "n": 10,
+   "purpose": "arrival",
+   "new": "consequence",
+   "what_is_new": "दीया सीधा कुएँ तक ले आया",
+   "narration": "दीया उसे, सीधा कुएँ तक ले आया!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "दीया उसे, सीधा कुएँ तक ले आया!"
+    }
+   ],
+   "action": "Raghu bursts out near the well",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.52,
+      "do": "run",
+      "mood": "scared",
+      "to": 0.3
+     },
+     {
+      "name": "gudiya",
+      "x": 0.16,
+      "do": "stand",
+      "mood": "calm",
+      "face": "left"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "wide",
+    "on": [
+     "raghu",
+     "gudiya"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 11,
+   "purpose": "save",
+   "new": "consequence",
+   "what_is_new": "आख़िरी पल में गुड़िया बची",
+   "narration": "एक क़दम और, और गुड़िया गिर जाती!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "एक क़दम और, और गुड़िया गिर जाती!"
+    }
+   ],
+   "action": "Raghu catches Gudiya at the edge",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.27,
+      "do": "reach",
+      "mood": "shocked",
+      "face": "left"
+     },
+     {
+      "name": "gudiya",
+      "x": 0.18,
+      "do": "stand",
+      "mood": "shocked",
+      "face": "right"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "raghu",
+     "gudiya"
+    ],
+    "move": "snap"
+   }
+  },
+  {
+   "n": 12,
+   "purpose": "final_reveal",
+   "new": "information",
+   "what_is_new": "तारा बच्चों को कुएँ से बचाती है",
+   "narration": "तारा डराती नहीं थी। वह बच्चों को, कुएँ से बचाती थी!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "तारा डराती नहीं थी। वह बच्चों को, कुएँ से बचाती थी!"
+    }
+   ],
+   "action": "Tara stands between the child and the well",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "tara",
+      "x": 0.2,
+      "do": "wave",
+      "mood": "happy",
+      "face": "right"
+     },
+     {
+      "name": "gudiya",
+      "x": 0.32,
+      "do": "stand",
+      "mood": "happy",
+      "face": "left"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "tara",
+     "gudiya"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 13,
+   "purpose": "emotion",
+   "new": "reaction",
+   "what_is_new": "काकी ने बीस साल बाद बेटी को देखा",
+   "narration": "बीस साल बाद, काकी ने अपनी बेटी को देखा।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "बीस साल बाद, काकी ने अपनी बेटी को देखा।"
+    }
+   ],
+   "action": "Kaki opens her arms to Tara",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "kaki",
+      "x": 0.44,
+      "do": "hug",
+      "mood": "sad",
+      "face": "left"
+     },
+     {
+      "name": "tara",
+      "x": 0.34,
+      "do": "hug",
+      "mood": "sad",
+      "face": "right"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "kaki",
+     "tara"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 14,
+   "purpose": "lesson",
+   "new": "information",
+   "what_is_new": "साया असल में पहरेदार था",
+   "narration": "जिसे सब साया समझे, वह पहरेदार थी।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "जिसे सब साया समझे, वह पहरेदार थी।"
+    }
+   ],
+   "action": "Mother and daughter by the well",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "kaki",
+      "x": 0.42,
+      "do": "stand",
+      "mood": "happy",
+      "face": "left"
+     },
+     {
+      "name": "tara",
+      "x": 0.32,
+      "do": "stand",
+      "mood": "happy",
+      "face": "right",
+      "hold": "diya"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "wide",
+    "on": [
+     "kaki",
+     "tara"
+    ],
+    "move": "pull"
+   }
+  },
+  {
+   "n": 15,
+   "purpose": "twist",
+   "new": "information",
+   "what_is_new": "गुड़िया को धक्का दिया गया था",
+   "narration": "भैया, मैं गिरी नहीं थी। मुझे धक्का दिया था!",
+   "voices": [
+    {
+     "who": "gudiya",
+     "text": "भैया, मैं गिरी नहीं थी। मुझे धक्का दिया था!"
+    }
+   ],
+   "action": "Gudiya tugs at Raghu",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "gudiya",
+      "x": 0.32,
+      "do": "talk",
+      "mood": "scared",
+      "face": "right"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "close",
+    "on": [
+     "gudiya"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 16,
+   "purpose": "cliffhanger",
+   "new": "information",
+   "what_is_new": "धक्का देने वाला वहीं खड़ा है",
+   "narration": "तभी पीछे कोई आया। तारा का चेहरा बदल गया! वह कौन था?",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "तभी पीछे कोई आया। तारा का चेहरा बदल गया! वह कौन था?"
+    }
+   ],
+   "action": "Someone with a stick stands in the dark; Tara's face changes",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "tara",
+      "x": 0.32,
+      "do": "stand",
+      "mood": "angry",
+      "face": "right"
+     }
+    ],
+    "fx": [
+     "dark",
+     "thunder",
+     "eyes"
+    ],
+    "scare": true
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "tara"
+    ],
+    "move": "push"
+   }
+  }
+ ]
+}

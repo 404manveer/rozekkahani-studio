@@ -7,8 +7,15 @@ import base64, json, os, re, sys, time, urllib.request, urllib.error
 MODELS = [m for m in [os.environ.get("GEMINI_MODEL"), "gemini-3.8-flash", "gemini-3.5-flash", "gemini-2.5-flash", "gemini-flash-lite-latest"] if m]
 API = "https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"
 BUDGET_S = 150          # per picture: at most this long waiting for Gemini
+TOTAL_S = 480           # whole job: after this much Gemini waiting the remaining pictures are UNVERIFIED (2026-12-25: a busy Gemini held a job for 31 minutes)
+SPENT = [0.0]
 DEAD = set()
 def ask(jpg_path, prompt):
+    if SPENT[0] > TOTAL_S: return None, "Gemini waiting budget for this job is used up"
+    t = time.time()
+    try: return _ask(jpg_path, prompt)
+    finally: SPENT[0] += time.time() - t
+def _ask(jpg_path, prompt):
     img = base64.b64encode(open(jpg_path, "rb").read()).decode()
     body = {"contents": [{"parts": [{"inline_data": {"mime_type": "image/jpeg", "data": img}}, {"text": prompt}]}], "generationConfig": {"temperature": 0.0, "responseMimeType": "application/json"}}
     t0 = time.time(); last = "no key"

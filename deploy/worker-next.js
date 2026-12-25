@@ -1,5 +1,7 @@
 const MODEL = "gemini-3.5-flash-lite";
 const DAILY_CRON = "30 1 * * *";            // 7:00 AM India time: daily story
+const EVENING_CRON = "0 12 * * *";          // 5:30 PM India time: start making the evening mystery reel
+const EVENING_POST_UTC_MIN = 13 * 60 + 30;  // 7:00 PM India time: post it
 const AUTO_WAIT_MS = 5 * 60 * 1000;         // autopilot waits 5 minutes for you
 
 // One genre per weekday (India time), so the Page gets variety automatically
@@ -24,7 +26,9 @@ export default {
       const want = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(env.BOT_TOKEN)))].map(b => b.toString(16).padStart(2, "0")).join(""); if (request.headers.get("X-Studio-Secret") !== want) {
         return new Response("Forbidden", { status: 403 });
       }
-      const { id, run_id, msg_id } = await request.json();
+      const ready = await request.json();
+      if (ready.evening) { await onEveningReady(env, ready); return new Response("ok"); }
+      const { id, run_id, msg_id } = ready;
       ctx.waitUntil(onVideoReady(env, id, run_id, msg_id));
       return new Response("ok");
     }
@@ -61,6 +65,15 @@ export default {
 
   // 3) Daily automatic story (runs on the Cron Trigger set in Cloudflare)
   async scheduled(event, env, ctx) {
+    if (event.cron === EVENING_CRON) {
+      try {
+        if ((await env.STORIES.get("evening")) !== "off") await startEvening(env, false);
+      } catch (err) {
+        console.log("Evening error:", err.message);
+        await sendMessage(env, env.OWNER_CHAT_ID, "❌ The evening reel could not start: " + err.message);
+      }
+      return;
+    }
     // Every-minute checker: auto-approve / auto-post anything waiting more than 5 minutes
     if (event.cron !== DAILY_CRON) {
       await processPending(env);
@@ -90,6 +103,24 @@ async function handleText(env, chatId, text) {
         : "✋ Autopilot OFF\nNothing happens without your tap.");
     }
     return sendMessage(env, chatId, `🤖 Autopilot is ${(await autopilotOn(env)) ? "ON" : "OFF"}.\nSend /autopilot on or /autopilot off`);
+  }
+
+  // Evening mystery serial: /evening on | off | now | skip
+  const ev = text.match(/^\/evening(?:\s+(on|off|now|skip))?\s*$/i);
+  if (ev) {
+    const a = (ev[1] || "").toLowerCase();
+    if (a === "on" || a === "off") {
+      await env.STORIES.put("evening", a);
+      return sendMessage(env, chatId, a === "on"
+        ? "🌙 Evening reels ON: made at 5:30 PM, posted at 7:00 PM."
+        : "🌙 Evening reels OFF. The morning stories continue as before.");
+    }
+    if (a === "now" || a === "skip") {
+      try { await startEvening(env, a === "skip"); }
+      catch (err) { await sendMessage(env, chatId, "❌ The evening reel could not start: " + err.message); }
+      return;
+    }
+    return sendMessage(env, chatId, `🌙 Evening reels are ${(await env.STORIES.get("evening")) === "off" ? "OFF" : "ON"}.\n/evening on | off\n/evening now → make today's part now\n/evening skip → drop this serial and start a new one`);
   }
 
   // Fresh story with no idea needed: /new  or  /new en
@@ -246,6 +277,7 @@ async function handleButton(env, cq) {
   if (action === "reject") {
     story.status = "rejected";
     await saveStory(env, story);
+    if (story.source === "evening") return sendMessage(env, chatId, `🗑️ Rejected: ${titleOf(story.script)}\nNothing will be posted. The same part comes again tomorrow. Send /evening skip for a new serial.`);
     return sendMessage(env, chatId,
       `🗑️ Rejected: ${titleOf(story.script)}\nNothing will be posted. Send /new for a fresh story anytime.`);
   }
@@ -303,10 +335,10 @@ async function postStory(env, chatId, story, runId, auto) {
   }
   story.status = "posting";
   await saveStory(env, story);
-  await sendMessage(env, chatId, (auto ? "⏰ No reply in 5 min, so I'm auto-posting: " : "📤 Posting to Facebook: ") +
+  await sendMessage(env, chatId, (auto ? (story.source === "evening" ? "🌙 7 PM, posting the evening reel: " : "⏰ No reply in 5 min, so I'm auto-posting: ") : "📤 Posting to Facebook: ") +
     `${titleOf(story.script)}\n(usually 1–3 min)`);
   try {
-    await triggerGitHub(env, "post-video", {
+    await triggerGitHub(env, story.source === "evening" ? "post-evening" : "post-video", {
       id: story.id,
       run_id: runId,
       title: titleOf(story.script),
@@ -348,6 +380,31 @@ async function onVideoReady(env, id, runId, msgId) {
   await addPending(env, { id, type: "video", run_id: String(runId), msg: msgId ? Number(msgId) : null, due: Date.now() + AUTO_WAIT_MS });
   await sendMessage(env, env.OWNER_CHAT_ID,
     `⏳ "${titleOf(story.script)}" will be posted automatically in 5 minutes.\nTap ❌ Reject on the video to stop it.`);
+}
+
+/* ---------------- Evening mystery reel (7 PM) ---------------- */
+
+async function startEvening(env, skip) {
+  const id = "ev" + Date.now().toString(36);
+  await saveStory(env, { id, source: "evening", lang: "hi", status: "draft", script: "TITLE: Evening reel\nCAPTION: #RozEkKahani", createdAt: new Date().toISOString() });
+  await triggerGitHub(env, "make-evening", { id, skip: !!skip });
+  await sendMessage(env, env.OWNER_CHAT_ID, skip ? "🌙 Dropping this serial and writing a new one..." : "🌙 Making tonight's mystery reel (about 10–20 min)...");
+}
+
+// 7:00 PM India time today; if that has already passed, 5 minutes from now
+function eveningDue(now) {
+  const d = new Date(now);
+  const at = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + EVENING_POST_UTC_MIN * 60 * 1000;
+  return Math.max(at, now + AUTO_WAIT_MS);
+}
+
+async function onEveningReady(env, r) {
+  const story = await getStory(env, r.id);
+  if (!story || ["posting", "posted", "rejected"].includes(story.status)) return;
+  story.script = `TITLE: ${String(r.title || "Evening reel").replace(/\s+/g, " ")}\nCAPTION: ${r.caption || "#RozEkKahani"}`;
+  await saveStory(env, story);
+  if (r.hold || !(await autopilotOn(env))) return;      // a failed check, or autopilot off: waits for your tap
+  await addPending(env, { id: r.id, type: "video", run_id: String(r.run_id), msg: r.msg_id ? Number(r.msg_id) : null, due: eveningDue(Date.now()) });
 }
 
 async function processPending(env) {
@@ -445,7 +502,8 @@ function sendHelp(env, chatId) {
     "/new en  → same, in English\n" +
     "/hi <idea>  → Hindi story from your idea\n" +
     "/en <idea>  → English story from your idea\n" +
-    "/autopilot on | off  → auto-approve & auto-post after 5 min\n\n" +
+    "/autopilot on | off  → auto-approve & auto-post after 5 min\n" +
+    "/evening on | off | now | skip  → the 7 PM mystery serial\n\n" +
     "A new story also arrives automatically every morning 🌅");
 }
 

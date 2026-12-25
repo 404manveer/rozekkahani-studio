@@ -1,0 +1,23 @@
+"""Hindi voices for every line (Kokoro, free, offline). usage: voices.py story.json outdir   -> clips + timeline.json"""
+import sys, os, json
+E2=os.environ.get("ENGINE_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","engine")); sys.path.insert(0,E2)
+import numpy as np, soundfile as sf
+from scipy.signal import resample
+V=dict(narrator=("hm_omega",1.13,1.0),man=("hm_psi",1.12,1.0),old_man=("hm_omega",1.05,.88),woman=("hf_alpha",1.10,1.0),old_woman=("hf_beta",1.0,.92),girl=("hf_beta",1.08,1.16),boy=("hf_alpha",1.08,1.13),ghost_child=("hf_beta",.92,1.08),white_lady=("hf_alpha",.9,.8))
+def main(story,out):
+    from pipeline import tts
+    os.makedirs(out,exist_ok=True); st=json.load(open(story,encoding="utf-8")); ty={n:c["type"] for n,c in st["cast"].items()}; tl=[]; t=0
+    for i,s in enumerate(st["shots"],1):
+        q=.3 if i==1 else .12; clips=[]
+        for j,v in enumerate(s["voices"]):
+            who=v["who"]; vo,sp,pit=V[ty.get(who,"narrator")]; p=f"v{i:02d}_{j}.wav"; f=os.path.join(out,p); tts.kokoro(v["text"],f,voice=vo,speed=sp*pit**-1 if pit<1 else sp,lang="hi"); a,sr=sf.read(f); k=np.nonzero(np.abs(a)>.012)[0]
+            if not len(k): raise SystemExit(f"shot {i}: the voice is silent")
+            a=a[max(0,k[0]-400):k[-1]+1400]
+            if pit!=1: a=resample(a,int(len(a)/pit))
+            sf.write(f,a,sr); L=len(a)/sr; clips.append(dict(f=p,t=round(t+q,3),d=round(L,3),who=who)); q+=L+.12
+        sc=s["scene"]; d=q+.14; r=dict(n=i)
+        if any(a.get("do") in ("raise_lamp","reveal","point","crouch","pull_rope","fall") for a in sc.get("actors",[])) or "door_open" in sc.get("fx",[]): d=max(d+.25,2.5)
+        if sc.get("scare"): r["scare"]=round(t+q+.62,3); d=q+.62+2.1
+        d=round(max(1.9,d),2); tl.append(dict(r,t0=round(t,3),t1=round(t+d,3),clips=clips)); t+=d
+    json.dump(tl,open(os.path.join(out,"timeline.json"),"w"),indent=1); print("story seconds:",round(t,1)); return t
+if __name__=="__main__": main(*sys.argv[1:3])

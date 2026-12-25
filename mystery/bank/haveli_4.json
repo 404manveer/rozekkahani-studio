@@ -1,0 +1,803 @@
+{
+ "title": "मुखिया का सच",
+ "series_title": "हवेली की भूतनी",
+ "caption": "भूत से नहीं, सच छिपाने वाले इंसान से डरो। ⚖️ Part 4/4 (आख़िरी भाग)\nक्या आपने पहले ही पहचान लिया था?\n#RozEkKahani #HindiKahani #HorrorStory #Mystery",
+ "cast": {
+  "raghu": {
+   "type": "man",
+   "like": "raghu"
+  },
+  "gudiya": {
+   "type": "girl",
+   "like": "girl"
+  },
+  "kaki": {
+   "type": "old_woman",
+   "like": "kaki"
+  },
+  "mukhiya": {
+   "type": "old_man",
+   "like": "old"
+  },
+  "tara": {
+   "type": "ghost_child"
+  },
+  "tara_photo": {
+   "type": "girl",
+   "color": "yellow"
+  }
+ },
+ "series": {
+  "id": "haveli",
+  "part": 4,
+  "of": 4,
+  "parts": [
+   {
+    "part": 1,
+    "title": "हवेली की भूतनी",
+    "reveal": "भूतनी असल में ज़िंदा कमला काकी है",
+    "cliffhanger": "काकी बाहर थीं, तो अंदर दीया किसने जलाया?"
+   },
+   {
+    "part": 2,
+    "title": "बीस साल पुराना दीया",
+    "reveal": "तस्वीर में काकी की खोई बेटी तारा है, जो गुड़िया जैसी दिखती है",
+    "cliffhanger": "अँधेरे में किसने घर जाने को कहा?"
+   },
+   {
+    "part": 3,
+    "title": "तारा का साया",
+    "reveal": "तारा का साया बच्चों को उस कुएँ से दूर रखता है",
+    "cliffhanger": "गुड़िया को धक्का देने वाला कौन था?"
+   },
+   {
+    "part": 4,
+    "title": "मुखिया का सच",
+    "reveal": "भूतनी की अफ़वाह मुखिया ने अपना जुर्म छिपाने को फैलाई"
+   }
+  ]
+ },
+ "beats": {
+  "hook": {
+   "shot": 1,
+   "what": "भूत से नहीं, मुझसे डरो"
+  },
+  "first_reveal": {
+   "shot": 2,
+   "what": "धक्का देने वाला मुखिया है"
+  },
+  "contrast": {
+   "shot": 3,
+   "what": "दिन का रखवाला रात का दुश्मन"
+  },
+  "urgency": {
+   "shot": 5,
+   "what": "बारिश में सबूत डूब रहा है"
+  },
+  "proof_action": {
+   "shot": 8,
+   "what": "कीचड़ में हाथ डालकर अँगूठी निकालना"
+  },
+  "final_reveal": {
+   "shot": 14,
+   "what": "अफ़वाह मुखिया ने फैलाई"
+  },
+  "lesson": {
+   "shot": 17,
+   "what": "सच छिपाने वाले से डरो"
+  }
+ },
+ "turning_points": [
+  {
+   "shot": 2,
+   "what": "दुश्मन गाँव का मुखिया है"
+  },
+  {
+   "shot": 7,
+   "what": "रघु ख़ुद कुएँ में उतरता है"
+  },
+  {
+   "shot": 10,
+   "what": "रस्सी कटी, अब रघु फँस गया"
+  },
+  {
+   "shot": 13,
+   "what": "मुखिया टूट जाता है"
+  }
+ ],
+ "clue": {
+  "shot": 4,
+  "evidence": "अँगूठी का सफ़ेद निशान",
+  "why": "The mark on his finger shows a ring has been missing for years"
+ },
+ "shots": [
+  {
+   "n": 1,
+   "purpose": "hook",
+   "new": "information",
+   "what_is_new": "कोई भूत से ज़्यादा ख़तरनाक है",
+   "narration": "भूत से मत डर रघु। मुझसे डर!",
+   "voices": [
+    {
+     "who": "mukhiya",
+     "text": "भूत से मत डर रघु। मुझसे डर!"
+    }
+   ],
+   "action": "An old man with a stick steps out of the dark",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "mukhiya",
+      "x": 0.6,
+      "do": "stand",
+      "mood": "angry",
+      "face": "left",
+      "hold": "stick"
+     }
+    ],
+    "fx": [
+     "thunder"
+    ]
+   },
+   "camera": {
+    "view": "close",
+    "on": [
+     "mukhiya"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 2,
+   "purpose": "first_reveal",
+   "new": "information",
+   "what_is_new": "मुखिया ही वह आदमी है",
+   "narration": "लाठी लिए खड़ा था, गाँव का अपना मुखिया!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "लाठी लिए खड़ा था, गाँव का अपना मुखिया!"
+    }
+   ],
+   "action": "Raghu shields Gudiya",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "mukhiya",
+      "x": 0.6,
+      "do": "stand",
+      "mood": "angry",
+      "face": "left",
+      "hold": "stick"
+     },
+     {
+      "name": "raghu",
+      "x": 0.38,
+      "do": "stand",
+      "mood": "shocked",
+      "face": "right"
+     },
+     {
+      "name": "gudiya",
+      "x": 0.29,
+      "do": "stand",
+      "mood": "scared",
+      "face": "right"
+     }
+    ],
+    "fx": [
+     "rain"
+    ]
+   },
+   "camera": {
+    "view": "wide",
+    "on": [
+     "raghu",
+     "mukhiya"
+    ],
+    "move": "snap"
+   }
+  },
+  {
+   "n": 3,
+   "purpose": "contrast",
+   "new": "visual_change",
+   "what_is_new": "दिन में रखवाला रात में दुश्मन",
+   "narration": "दिन में जो सबको बचाता था, रात में वही डराता था।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "दिन में जो सबको बचाता था, रात में वही डराता था।"
+    }
+   ],
+   "action": "Memory: he shouts and villagers run",
+   "scene": {
+    "set": "lane",
+    "actors": [
+     {
+      "name": "mukhiya",
+      "x": 0.45,
+      "do": "talk",
+      "mood": "angry",
+      "face": "left"
+     },
+     {
+      "name": "kaki",
+      "x": 0.3,
+      "do": "run",
+      "mood": "scared",
+      "to": 0.02
+     }
+    ],
+    "fx": [
+     "memory"
+    ]
+   },
+   "camera": {
+    "view": "wide",
+    "on": [
+     "mukhiya"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 4,
+   "purpose": "clue",
+   "new": "information",
+   "what_is_new": "उँगली पर अँगूठी का निशान",
+   "narration": "रघु ने देखा, उसकी उँगली पर अँगूठी का सफ़ेद निशान।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "रघु ने देखा, उसकी उँगली पर अँगूठी का सफ़ेद निशान।"
+    }
+   ],
+   "action": "Raghu narrows his eyes at the hand",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.38,
+      "do": "stand",
+      "mood": "thinking",
+      "face": "right"
+     }
+    ],
+    "fx": [
+     "rain"
+    ]
+   },
+   "camera": {
+    "view": "close",
+    "on": [
+     "raghu"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 5,
+   "purpose": "urgency",
+   "new": "obstacle",
+   "what_is_new": "बारिश से कुआँ भर रहा है",
+   "narration": "बारिश से कुआँ भर रहा था। सबूत डूबने वाला था!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "बारिश से कुआँ भर रहा था। सबूत डूबने वाला था!"
+    }
+   ],
+   "action": "Rain pours over the well",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.36,
+      "do": "stand",
+      "mood": "scared",
+      "face": "left"
+     }
+    ],
+    "fx": [
+     "rain",
+     "thunder"
+    ]
+   },
+   "camera": {
+    "view": "wide",
+    "move": "pull"
+   }
+  },
+  {
+   "n": 6,
+   "purpose": "obstacle",
+   "new": "obstacle",
+   "what_is_new": "मुखिया की धमकी",
+   "narration": "तेरी बात पर, कोई यक़ीन नहीं करेगा!",
+   "voices": [
+    {
+     "who": "mukhiya",
+     "text": "तेरी बात पर, कोई यक़ीन नहीं करेगा!"
+    }
+   ],
+   "action": "Mukhiya points his finger",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "mukhiya",
+      "x": 0.6,
+      "do": "point",
+      "mood": "angry",
+      "face": "left"
+     }
+    ],
+    "fx": [
+     "rain"
+    ]
+   },
+   "camera": {
+    "view": "close",
+    "on": [
+     "mukhiya"
+    ],
+    "move": "still"
+   }
+  },
+  {
+   "n": 7,
+   "purpose": "decision",
+   "new": "decision",
+   "what_is_new": "रघु कुएँ में उतर गया",
+   "narration": "रघु ने रस्सी पकड़ी, और कुएँ में उतर गया!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "रघु ने रस्सी पकड़ी, और कुएँ में उतर गया!"
+    }
+   ],
+   "action": "Raghu lands at the bottom of the well",
+   "scene": {
+    "set": "pit",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.45,
+      "do": "stand",
+      "mood": "scared",
+      "hold": "rope"
+     }
+    ],
+    "fx": [
+     "rain"
+    ]
+   },
+   "camera": {
+    "view": "wide",
+    "on": [
+     "raghu"
+    ],
+    "move": "pull"
+   }
+  },
+  {
+   "n": 8,
+   "purpose": "proof",
+   "new": "consequence",
+   "what_is_new": "कीचड़ में कुछ चमका",
+   "narration": "उसने कीचड़ में हाथ डाला। कुछ चमका!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "उसने कीचड़ में हाथ डाला। कुछ चमका!"
+    }
+   ],
+   "action": "Raghu digs in the mud with his hand",
+   "scene": {
+    "set": "pit",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.42,
+      "do": "crouch",
+      "mood": "worried",
+      "hold": "lantern"
+     }
+    ],
+    "fx": [
+     "rain"
+    ]
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "raghu"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 9,
+   "purpose": "evidence",
+   "new": "information",
+   "what_is_new": "मुखिया की अँगूठी बीस साल से कुएँ में",
+   "narration": "मुखिया की अँगूठी! बीस साल से, यहीं दबी थी।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "मुखिया की अँगूठी! बीस साल से, यहीं दबी थी।"
+    }
+   ],
+   "action": "A gold ring with a red stone",
+   "scene": {
+    "set": "pit",
+    "actors": [],
+    "fx": [],
+    "insert": {
+     "prop": "ring"
+    }
+   },
+   "camera": {
+    "view": "close"
+   }
+  },
+  {
+   "n": 10,
+   "purpose": "trap",
+   "new": "obstacle",
+   "what_is_new": "मुखिया ने रस्सी काट दी",
+   "narration": "तभी ऊपर मुखिया ने, रस्सी काट दी!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "तभी ऊपर मुखिया ने, रस्सी काट दी!"
+    }
+   ],
+   "action": "Raghu looks up, trapped",
+   "scene": {
+    "set": "pit",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.5,
+      "do": "back_away",
+      "mood": "shocked",
+      "to": 0.42
+     }
+    ],
+    "fx": [
+     "shake",
+     "rain"
+    ]
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "raghu"
+    ],
+    "move": "snap"
+   }
+  },
+  {
+   "n": 11,
+   "purpose": "build",
+   "new": "visual_change",
+   "what_is_new": "कुएँ से साया उठा",
+   "narration": "फिर कुएँ के अँधेरे से, वही साया उठा।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "फिर कुएँ के अँधेरे से, वही साया उठा।"
+    }
+   ],
+   "action": "Tara rises beside Raghu",
+   "scene": {
+    "set": "pit",
+    "actors": [
+     {
+      "name": "tara",
+      "x": 0.6,
+      "do": "point",
+      "mood": "angry",
+      "face": "left"
+     }
+    ],
+    "fx": [
+     "dark",
+     "fog"
+    ]
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "tara"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 12,
+   "purpose": "scare",
+   "new": "reaction",
+   "what_is_new": "मुखिया ने तारा का असली चेहरा देखा",
+   "narration": "मुखिया ने पीछे देखा...",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "मुखिया ने पीछे देखा..."
+    }
+   ],
+   "action": "Mukhiya turns around and sees the face",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "mukhiya",
+      "x": 0.55,
+      "do": "stand",
+      "mood": "scared",
+      "face": "left",
+      "look_back": 1
+     }
+    ],
+    "fx": [
+     "dark",
+     "eyes"
+    ],
+    "scare": true
+   },
+   "camera": {
+    "view": "close",
+    "on": [
+     "mukhiya"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 13,
+   "purpose": "confession",
+   "new": "information",
+   "what_is_new": "मुखिया ने जुर्म क़बूल किया",
+   "narration": "मैंने धक्का दिया था! मुझे माफ़ कर दो!",
+   "voices": [
+    {
+     "who": "mukhiya",
+     "text": "मैंने धक्का दिया था! मुझे माफ़ कर दो!"
+    }
+   ],
+   "action": "Mukhiya falls to the ground",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "mukhiya",
+      "x": 0.5,
+      "do": "crouch",
+      "mood": "scared",
+      "face": "left"
+     },
+     {
+      "name": "tara",
+      "x": 0.32,
+      "do": "stand",
+      "mood": "sad",
+      "face": "right"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "mukhiya"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 14,
+   "purpose": "final_reveal",
+   "new": "information",
+   "what_is_new": "भूतनी की अफ़वाह उसी ने फैलाई",
+   "narration": "भूतनी की कहानी भी उसी ने फैलाई थी, ताकि कोई कुएँ में न झाँके!",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "भूतनी की कहानी भी उसी ने फैलाई थी, ताकि कोई कुएँ में न झाँके!"
+    }
+   ],
+   "action": "Raghu holds up the truth in front of everyone",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.36,
+      "do": "point",
+      "mood": "angry",
+      "face": "right"
+     },
+     {
+      "name": "mukhiya",
+      "x": 0.54,
+      "do": "crouch",
+      "mood": "scared",
+      "face": "left"
+     },
+     {
+      "name": "gudiya",
+      "x": 0.27,
+      "do": "stand",
+      "mood": "shocked",
+      "face": "right"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "wide",
+    "on": [
+     "raghu",
+     "mukhiya"
+    ],
+    "move": "pull"
+   }
+  },
+  {
+   "n": 15,
+   "purpose": "emotion",
+   "new": "reaction",
+   "what_is_new": "काकी ने तारा को गले लगाया",
+   "narration": "काकी ने तारा को, आख़िरी बार गले लगाया।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "काकी ने तारा को, आख़िरी बार गले लगाया।"
+    }
+   ],
+   "action": "Mother and daughter embrace",
+   "scene": {
+    "set": "court",
+    "actors": [
+     {
+      "name": "kaki",
+      "x": 0.44,
+      "do": "hug",
+      "mood": "happy",
+      "face": "left"
+     },
+     {
+      "name": "tara",
+      "x": 0.35,
+      "do": "hug",
+      "mood": "happy",
+      "face": "right"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "medium",
+    "on": [
+     "kaki",
+     "tara"
+    ],
+    "move": "push"
+   }
+  },
+  {
+   "n": 16,
+   "purpose": "peace",
+   "new": "consequence",
+   "what_is_new": "दीया हमेशा के लिए शांत हुआ",
+   "narration": "दीया एक बार चमका, और हमेशा के लिए शांत हो गया।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "दीया एक बार चमका, और हमेशा के लिए शांत हो गया।"
+    }
+   ],
+   "action": "The small lamp glows for the last time",
+   "scene": {
+    "set": "court",
+    "actors": [],
+    "fx": [],
+    "insert": {
+     "prop": "diya"
+    }
+   },
+   "camera": {
+    "view": "close"
+   }
+  },
+  {
+   "n": 17,
+   "purpose": "lesson",
+   "new": "information",
+   "what_is_new": "सच छिपाने वाले इंसान से डरो",
+   "narration": "भूत से नहीं, सच छिपाने वाले इंसान से डरो।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "भूत से नहीं, सच छिपाने वाले इंसान से डरो।"
+    }
+   ],
+   "action": "Morning; Raghu, Gudiya and Kaki walk home",
+   "scene": {
+    "set": "lane",
+    "actors": [
+     {
+      "name": "kaki",
+      "x": 0.26,
+      "do": "walk",
+      "mood": "happy",
+      "to": 0.38
+     },
+     {
+      "name": "gudiya",
+      "x": 0.34,
+      "do": "walk",
+      "mood": "happy",
+      "to": 0.46
+     },
+     {
+      "name": "raghu",
+      "x": 0.41,
+      "do": "walk",
+      "mood": "happy",
+      "to": 0.53
+     }
+    ],
+    "fx": [
+     "day"
+    ]
+   },
+   "camera": {
+    "view": "wide",
+    "on": [
+     "raghu",
+     "gudiya",
+     "kaki"
+    ],
+    "move": "pull"
+   }
+  },
+  {
+   "n": 18,
+   "purpose": "end",
+   "new": "visual_change",
+   "what_is_new": "गाँव ने कुएँ को तारा का नाम दिया",
+   "narration": "और उस रात के बाद, हवेली में कभी दीया नहीं जला।",
+   "voices": [
+    {
+     "who": "narrator",
+     "text": "और उस रात के बाद, हवेली में कभी दीया नहीं जला।"
+    }
+   ],
+   "action": "The haveli, dark and peaceful",
+   "scene": {
+    "set": "front",
+    "actors": [
+     {
+      "name": "raghu",
+      "x": 0.3,
+      "do": "wave",
+      "mood": "happy",
+      "face": "right"
+     }
+    ],
+    "fx": []
+   },
+   "camera": {
+    "view": "wide",
+    "move": "pull"
+   }
+  }
+ ]
+}

@@ -32,3 +32,11 @@ This repo makes a daily Hindi kids' cartoon Reel. The owner approves every post 
 - - Whenever a mistake is found (in a render, a post, a workflow, a rule or a process), add one row to MISTAKES_AND_FIXES.md in the same change as the fix: what went wrong, why, the fix, and how to check it next time.
   - - A mistake is closed only after the fix was checked on a real rendered frame or a real post, never just because the code ran. Where possible also add the general rule + test required above.
     - 
+
+## Evening mystery serial (owner's rules, 2026-12-25)
+- Code: `mystery/`. Jobs: `.github/workflows/evening-reel.yml` (makes it, 5:30 PM India time) and `post-evening.yml` (posts it, 7:00 PM). Bot code: `deploy/worker-next.js`, commands `/evening on | off | now | skip`.
+- Every story is a serial of 4 or 5 parts. Every part must pass `python mystery/check.py story.json`: RETENTION-001 to 006 (hook, reveals, contrast, urgency, proof, clue, cliffhanger, at least 3 turning points), SCENE, SCARE and SAFE rules. A story that fails goes back to the writer and is never drawn.
+- Scary is wanted; blood, wounds, gore, suicide and abuse are never allowed.
+- The evening ending is `mystery/endcard.py` (red moon, next part, tomorrow 7 PM, follow). The Magical Night card stays for the morning stories only.
+- A part counts as told only after it was really posted (`evening-state` branch). A reel that fails `mystery/qa_evening.py` waits for the owner's tap.
+- Before changing anything here run `python -m pytest mystery/tests -q` and `node tests/test_worker_evening.mjs`.

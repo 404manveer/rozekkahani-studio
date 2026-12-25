@@ -135,7 +135,7 @@ def make_rig(c, others, W, H, cid, rng):
              rotate=[{"pivot": nx(bottom), "region": nx((cx, cy)), "radius": 1, "rigid": True, "degrees": 1.0,
                       "period": float(rng.uniform(3.0, 3.6)), "phase": float(rng.uniform(0, 3))}], blink=[], breathe=[])
     head = None
-    if c["kind"] == "human":
+    if c["kind"] == "human" and c.get("face") is not None:      # a person found by Gemini has no MediaPipe face: handled below
         f = c["face"]; head = dict(c=f["head_c"], r=f["head_r"], neck=f["neck"])
         chest = f["chin"] - f["up"] * f["face_h"] * 1.1
         if m[int(min(max(chest[1], 0), H - 1)), int(min(max(chest[0], 0), W - 1))] == 0: chest = np.array([cx, cy])

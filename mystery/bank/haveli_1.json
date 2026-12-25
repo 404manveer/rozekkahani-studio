@@ -1,0 +1,360 @@
+{
+ "custom": "haveli_1",
+ "caption": "आधी रात, और हवेली से बहन की चीख... 👻 Part 1/4\nदीया किसने जलाया? अपना अंदाज़ा Comment में लिखिए।\n#RozEkKahani #HindiKahani #HorrorStory #Mystery",
+ "turning_points": [
+  {
+   "shot": 6,
+   "what": "भूतनी सच में सामने आ गई"
+  },
+  {
+   "shot": 10,
+   "what": "परछाईं बताती है कि वह ज़िंदा है"
+  },
+  {
+   "shot": 14,
+   "what": "गुड़िया ज़िंदा मिली"
+  },
+  {
+   "shot": 16,
+   "what": "भूतनी असल में कमला काकी है"
+  }
+ ],
+ "title": "हवेली की भूतनी",
+ "beats": {
+  "hook": {
+   "shot": 1,
+   "what": "बहन की चीख भूतनी की हवेली से"
+  },
+  "first_reveal": {
+   "shot": 6,
+   "what": "भूतनी सच में सामने है"
+  },
+  "contrast": {
+   "shot": 3,
+   "what": "पूरा गाँव भागता है, रघु अकेला आगे बढ़ता है"
+  },
+  "urgency": {
+   "shot": 4,
+   "what": "लालटेन में पाँच मिनट का तेल"
+  },
+  "proof_action": {
+   "shot": 10,
+   "what": "लालटेन उठाकर परछाईं देखना"
+  },
+  "final_reveal": {
+   "shot": 16,
+   "what": "भूतनी ही कमला काकी है, जो मदद माँग रही थी"
+  },
+  "lesson": {
+   "shot": 18,
+   "what": "डर सच को छिपा देता है"
+  }
+ },
+ "series": {
+  "id": "haveli",
+  "part": 1,
+  "of": 4,
+  "parts": [
+   {
+    "part": 1,
+    "title": "हवेली की भूतनी",
+    "reveal": "भूतनी असल में ज़िंदा कमला काकी है",
+    "cliffhanger": "काकी बाहर थीं, तो अंदर दीया किसने जलाया?"
+   },
+   {
+    "part": 2,
+    "title": "बीस साल पुराना दीया",
+    "reveal": "तस्वीर में काकी की खोई बेटी तारा है, जो गुड़िया जैसी दिखती है",
+    "cliffhanger": "अँधेरे में किसने घर जाने को कहा?"
+   },
+   {
+    "part": 3,
+    "title": "तारा का साया",
+    "reveal": "तारा का साया बच्चों को उस कुएँ से दूर रखता है",
+    "cliffhanger": "गुड़िया को धक्का देने वाला कौन था?"
+   },
+   {
+    "part": 4,
+    "title": "मुखिया का सच",
+    "reveal": "भूतनी की अफ़वाह मुखिया ने फैलाई थी, ताकि कोई कुएँ में छिपा उसका राज़ न देखे"
+   }
+  ]
+ },
+ "clue": {
+  "shot": 8,
+  "evidence": "कुछ नहीं बोली",
+  "why": "She never speaks and only points, because she cannot speak"
+ },
+ "shots": [
+  {
+   "n": 1,
+   "purpose": "hook",
+   "new": "information",
+   "what_is_new": "बहन की चीख भूतनी की हवेली से आई",
+   "narration": "आधी रात, भूतनी की हवेली से, रघु की बहन की चीख!",
+   "voices": [
+    [
+     "hm_omega",
+     "आधी रात, भूतनी की हवेली से, रघु की बहन की चीख!"
+    ]
+   ],
+   "action": "Haveli at night, one lamp burning in a window; Raghu stops in front of it"
+  },
+  {
+   "n": 2,
+   "purpose": "stakes",
+   "new": "information",
+   "what_is_new": "गुड़िया की चप्पल हवेली के बाहर मिली",
+   "narration": "शाम से ग़ायब गुड़िया की चप्पल, यहीं पड़ी थी।",
+   "voices": [
+    [
+     "hm_omega",
+     "शाम से ग़ायब गुड़िया की चप्पल, यहीं पड़ी थी।"
+    ]
+   ],
+   "action": "Raghu bends down and finds one small slipper"
+  },
+  {
+   "n": 3,
+   "purpose": "contrast",
+   "new": "visual_change",
+   "what_is_new": "गाँव उल्टी दिशा में भाग रहा है",
+   "narration": "भाग रघु! भूतनी! सब भागे। सिर्फ़ रघु आगे बढ़ा।",
+   "voices": [
+    [
+     "hm_psi",
+     "भाग रघु! भूतनी!"
+    ],
+    [
+     "hm_omega",
+     "सब भागे। सिर्फ़ रघु आगे बढ़ा।"
+    ]
+   ],
+   "action": "Villagers run left in panic, Raghu walks right, towards the haveli"
+  },
+  {
+   "n": 4,
+   "purpose": "urgency",
+   "new": "obstacle",
+   "what_is_new": "तेल सिर्फ़ पाँच मिनट का",
+   "narration": "पर लालटेन में, बस पाँच मिनट का तेल था।",
+   "voices": [
+    [
+     "hm_omega",
+     "पर लालटेन में, बस पाँच मिनट का तेल था।"
+    ]
+   ],
+   "action": "Close on the lantern, flame shrinking"
+  },
+  {
+   "n": 5,
+   "purpose": "build",
+   "new": "visual_change",
+   "what_is_new": "दरवाज़ा बिना छुए खुला",
+   "narration": "तभी दरवाज़ा अपने आप खुला।",
+   "voices": [
+    [
+     "hm_omega",
+     "तभी दरवाज़ा अपने आप खुला।"
+    ]
+   ],
+   "action": "The haveli door creaks open by itself"
+  },
+  {
+   "n": 6,
+   "purpose": "first_reveal",
+   "new": "information",
+   "what_is_new": "सफ़ेद साड़ी वाली भूतनी सामने",
+   "narration": "सामने थी, वही भूतनी!",
+   "voices": [
+    [
+     "hm_omega",
+     "सामने थी, वही भूतनी!"
+    ]
+   ],
+   "action": "A woman in white, hair over her face, stands in the doorway"
+  },
+  {
+   "n": 7,
+   "purpose": "reaction",
+   "new": "reaction",
+   "what_is_new": "रघु काँपता है फिर भी पूछता है",
+   "narration": "कौन हो तुम? मेरी बहन कहाँ है?",
+   "voices": [
+    [
+     "hm_psi",
+     "कौन हो तुम? मेरी बहन कहाँ है?"
+    ]
+   ],
+   "action": "Raghu trembles but does not run"
+  },
+  {
+   "n": 8,
+   "purpose": "clue",
+   "new": "information",
+   "what_is_new": "वह चुप रही और उँगली उठाई",
+   "narration": "वह कुछ नहीं बोली। बस उँगली उठा दी।",
+   "voices": [
+    [
+     "hm_omega",
+     "वह कुछ नहीं बोली। बस उँगली उठा दी।"
+    ]
+   ],
+   "action": "She stays silent and slowly points"
+  },
+  {
+   "n": 9,
+   "purpose": "idea",
+   "new": "decision",
+   "what_is_new": "दादी की बात: भूत की परछाईं नहीं होती",
+   "narration": "दादी कहती थीं, भूत की परछाईं नहीं होती!",
+   "voices": [
+    [
+     "hm_omega",
+     "दादी कहती थीं, भूत की परछाईं नहीं होती!"
+    ]
+   ],
+   "action": "Raghu's eyes narrow; he looks at his lantern"
+  },
+  {
+   "n": 10,
+   "purpose": "proof",
+   "new": "consequence",
+   "what_is_new": "लालटेन उठी तो दीवार पर परछाईं दिखी",
+   "narration": "उसने लालटेन उठाई। और परछाईं दिख गई!",
+   "voices": [
+    [
+     "hm_omega",
+     "उसने लालटेन उठाई। और परछाईं दिख गई!"
+    ]
+   ],
+   "action": "Raghu lifts the lantern high; her shadow grows on the wall"
+  },
+  {
+   "n": 11,
+   "purpose": "turn",
+   "new": "information",
+   "what_is_new": "वह ज़िंदा इंसान निकली",
+   "narration": "यह तो ज़िंदा इंसान थी!",
+   "voices": [
+    [
+     "hm_omega",
+     "यह तो ज़िंदा इंसान थी!"
+    ]
+   ],
+   "action": "Raghu lowers the lantern, shocked"
+  },
+  {
+   "n": 12,
+   "purpose": "second_reveal",
+   "new": "visual_change",
+   "what_is_new": "इशारा पीछे के कुएँ की तरफ़",
+   "narration": "और उँगली रघु पर नहीं, पीछे सूखे कुएँ पर थी!",
+   "voices": [
+    [
+     "hm_omega",
+     "और उँगली रघु पर नहीं, पीछे सूखे कुएँ पर थी!"
+    ]
+   ],
+   "action": "Camera follows her finger, past Raghu, to a dark well"
+  },
+  {
+   "n": 13,
+   "purpose": "race",
+   "new": "obstacle",
+   "what_is_new": "लौ बुझ रही है और वह दौड़ा",
+   "narration": "लौ बुझने लगी। रघु दौड़ा!",
+   "voices": [
+    [
+     "hm_omega",
+     "लौ बुझने लगी। रघु दौड़ा!"
+    ]
+   ],
+   "action": "Raghu runs to the well as the light dies"
+  },
+  {
+   "n": 14,
+   "purpose": "found",
+   "new": "consequence",
+   "what_is_new": "गुड़िया कुएँ में ज़िंदा मिली",
+   "narration": "भैया! मैं यहाँ हूँ!",
+   "voices": [
+    [
+     "girl",
+     "भैया! मैं यहाँ हूँ!"
+    ]
+   ],
+   "action": "Gudiya at the bottom of the well, waving both arms"
+  },
+  {
+   "n": 15,
+   "purpose": "rescue",
+   "new": "visual_change",
+   "what_is_new": "रस्सी से गुड़िया बाहर",
+   "narration": "आख़िरी लौ में, गुड़िया बाहर आ गई!",
+   "voices": [
+    [
+     "hm_omega",
+     "आख़िरी लौ में, गुड़िया बाहर आ गई!"
+    ]
+   ],
+   "action": "Raghu pulls the rope hand over hand; Gudiya rises"
+  },
+  {
+   "n": 16,
+   "purpose": "final_reveal",
+   "new": "information",
+   "what_is_new": "भूतनी असल में कमला काकी",
+   "narration": "वह कमला काकी थीं, जिन्हें गाँव मरा मानता था।",
+   "voices": [
+    [
+     "hm_omega",
+     "वह कमला काकी थीं, जिन्हें गाँव मरा मानता था।"
+    ]
+   ],
+   "action": "She parts her hair: a kind old face"
+  },
+  {
+   "n": 17,
+   "purpose": "explain",
+   "new": "information",
+   "what_is_new": "बोल नहीं सकतीं इसलिए इशारा करती थीं",
+   "narration": "वे बोल नहीं सकती थीं। उनके इशारे को, लोग भूत समझ बैठे।",
+   "voices": [
+    [
+     "hm_omega",
+     "वे बोल नहीं सकती थीं। उनके इशारे को, लोग भूत समझ बैठे।"
+    ]
+   ],
+   "action": "Memory: she points, villagers run away"
+  },
+  {
+   "n": 18,
+   "purpose": "lesson",
+   "new": "consequence",
+   "what_is_new": "डर सच को छिपाता है",
+   "narration": "डर ने बीस साल, सच छिपाए रखा।",
+   "voices": [
+    [
+     "hm_omega",
+     "डर ने बीस साल, सच छिपाए रखा।"
+    ]
+   ],
+   "action": "The three walk home together"
+  },
+  {
+   "n": 19,
+   "purpose": "cliffhanger",
+   "new": "information",
+   "what_is_new": "हवेली में असली साया है जिसने दीया जलाया",
+   "narration": "पर काकी तो बाहर थीं। फिर अंदर, दीया किसने जलाया?",
+   "voices": [
+    [
+     "hm_omega",
+     "पर काकी तो बाहर थीं। फिर अंदर, दीया किसने जलाया?"
+    ]
+   ],
+   "action": "The haveli window lights up; a shape passes behind it, then the REAL ghost's face fills the screen"
+  }
+ ]
+}
