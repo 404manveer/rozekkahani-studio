@@ -1,0 +1,69 @@
+name: Instagram diagnose
+# Harmless test: uploads a short clip to Instagram as a container ONLY. It never publishes anything.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "run id of the 'Ending test on a finished video' run"
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.run_id }}
+      FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+      FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Make short test clips
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          mkdir -p dl out
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n ending-test -D dl
+          F=$(find dl -name final.mp4 | head -1); test -n "$F"
+          ffprobe -v error -show_entries format=duration,size,bit_rate:stream=codec_name,profile,width,height,r_frame_rate,pix_fmt,sample_rate,channels -of compact "$F"
+          ffmpeg -y -v error -t 20 -i "$F" -vf scale=720:1280 -c:v libx264 -profile:v main -pix_fmt yuv420p -r 30 -b:v 2M -c:a aac -b:a 128k -ar 44100 -ac 2 -movflags +faststart out/short.mp4
+          ls -l out
+      - name: Test containers (no publishing)
+        run: |
+          python3 - <<'PY'
+          import json, os, time, urllib.parse, urllib.request, urllib.error
+          G="https://graph.facebook.com/v26.0"; T=os.environ["FB_PAGE_TOKEN"].strip(); P=os.environ["FB_PAGE_ID"].strip()
+          def call(m,u,data=None,headers=None,body=None):
+              h=dict(headers or {})
+              if data is not None:
+                  body=urllib.parse.urlencode(data).encode(); h["content-type"]="application/x-www-form-urlencoded"
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(u,data=body,headers=h,method=m),timeout=300) as r: return json.load(r)
+              except urllib.error.HTTPError as e: return {"error":e.read().decode()[:400]}
+          lines=[]
+          info=call("GET",f"{G}/{P}?"+urllib.parse.urlencode({"fields":"instagram_business_account","access_token":T}))
+          ig=(info.get("instagram_business_account") or {}).get("id"); lines.append(f"IG account id found: {bool(ig)}")
+          acc=call("GET",f"{G}/{ig}?"+urllib.parse.urlencode({"fields":"username,media_count,followers_count,account_type","access_token":T})); lines.append("IG account: "+json.dumps(acc)[:250])
+          lim=call("GET",f"{G}/{ig}/content_publishing_limit?"+urllib.parse.urlencode({"fields":"quota_usage,config","access_token":T})); lines.append("Publishing limit: "+json.dumps(lim)[:250])
+          c=call("POST",f"{G}/{ig}/media",data={"media_type":"REELS","upload_type":"resumable","caption":"test","access_token":T})
+          cid=c.get("id"); lines.append("container: "+json.dumps(c)[:200])
+          if cid:
+              d=open("out/short.mp4","rb").read()
+              up=call("POST",f"https://rupload.facebook.com/ig-api-upload/v26.0/{cid}",headers={"Authorization":"OAuth "+T,"offset":"0","file_size":str(len(d))},body=d)
+              lines.append("upload 20s clip: "+json.dumps(up)[:250])
+              for _ in range(12):
+                  time.sleep(10); st=call("GET",f"{G}/{cid}?"+urllib.parse.urlencode({"fields":"status_code,status","access_token":T}))
+                  if st.get("status_code") in ("FINISHED","ERROR","EXPIRED") or "error" in st: break
+              lines.append("20s clip result: "+json.dumps(st)[:250])
+          open("out/diag.txt","w",encoding="utf-8").write("🔎 Instagram test (nothing was published)\n"+"\n".join(lines)); print("\n".join(lines))
+          PY
+      - name: Tell Telegram
+        if: always()
+        run: |
+          [ -f out/diag.txt ] || echo "Instagram test did not finish. Open GitHub Actions to see why." > out/diag.txt
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$(cat out/diag.txt)"
