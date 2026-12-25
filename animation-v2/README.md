@@ -32,3 +32,20 @@ true soft shadows, sunlight through a window frame, and volumetric shafts. Cost 
 ## Rules
 - Free tools only. No paid APIs. Blender is GPL: used as a tool, no Blender code or assets are redistributed.
 - Never publish an output automatically from this experiment; the owner reviews every render.
+
+## Step 2 - automatic version (experiment branch only, nothing is published)
+
+One command per picture: `python3 engine/run_auto.py <picture.png> <character_mask.png> <boxes.json> <seconds> <outdir>`
+
+| Step | What happens | Where it stands |
+|---|---|---|
+| Boxes | `engine/find_boxes.py` asks Gemini (free key already used by the story writer) for rough boxes of characters, hanging cloth and the window. `examples/` has hand-written stand-ins. | **UNVERIFIED**: never run against the real API (no key in the sandbox) |
+| Masks | `engine/auto_regions.py`: SAM cuts each box to real pixels, then window, light direction, glass and depth are derived | Tested on 2 pictures with hand-written boxes |
+| Light | Blender renders only **2 key frames** per shot (about 22 s); the engine loops and blends them | Shop picture: 2 keys looked close to the 80-frame version, with weaker wall sun patches |
+| Baseline | Same picture, camera only (`NOFX=1`), for fair comparison | works |
+| QA | `engine/qa_v2.py` checks the real rendered video: broken frames, character unchanged, halo, washed-out light, steady wall light, cloth motion vs surroundings, window and cloth found, Blender passes | Shop approved v7 = PASS, camera-only = FAIL, black frames = FAIL |
+| Retry | If the QA says FAIL the light is lowered (3 levels) and rendered again | Picture 2 (bright window): level 1 and 2 FAIL, level 3 passed the light check |
+| Result | `RESULT_needs_owner_review.mp4` + `report.json`. If every level fails, nothing is produced and a human decides | never publishes |
+
+Honest limits: tested on two pictures only; picture 2 was a video frame with blurred bars, not a production picture; depth is a simple plane model (cloths slightly in front of the wall, floor ramp, characters), not a trained depth model; QA limits are provisional (calibrated on 4 videos); wall sun patches are weaker than in the hand-tuned version; windows on the top or bottom edge are not supported; time for one picture is about 2 minutes on 2 CPU cores, so a story of about 15 shots is roughly 30-35 minutes (estimate, not measured).
+
