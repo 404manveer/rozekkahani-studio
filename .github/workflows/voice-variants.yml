@@ -1,0 +1,37 @@
+name: Voice variants
+# Makes the closing line with several spellings of "follow" and sends each as a short audio clip to the owner's Telegram. Posts nothing.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  voices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      ROZ_MODELS: ${{ github.workspace }}/models
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install engine
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          unzip -q engine2.zip -d engine
+          cd engine
+          pip install -q -r requirements.lock.txt
+          python -m pipeline.models
+      - name: Make the variants
+        run: python3 components/magical-night-outro/voice_variants.py engine out
+      - name: Send each to Telegram
+        run: |
+          for k in 1 2 3 4 5 6 7; do
+            ffmpeg -y -loglevel error -i out/v$k.wav -c:a libmp3lame -b:a 96k out/v$k.mp3
+            W=$(jq -r ".\"$k\"" out/variants.json)
+            RESP=$(curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendAudio" -F "chat_id=${CHAT_ID}" -F "audio=@out/v$k.mp3" --form-string "title=Option $k" --form-string "caption=Option $k: spelling '$W'")
+            echo "$k $(echo "$RESP" | jq -r '.ok')"
+          done
