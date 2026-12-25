@@ -14,7 +14,7 @@ permissions:
 jobs:
   make-video:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 170     # normal video 40-50 min; the optional V2 step has its own 100 min limit
     env:
       BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
       CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
@@ -183,6 +183,49 @@ jobs:
           git checkout -q --orphan qa-tmp && git rm -rf -q . && cp /tmp/qa/* . && git add -A
           git commit -q -m "QA of run ${{ github.run_id }}" && git push -q -f origin qa-tmp:qa-reports && echo "published" || echo "could not publish"
 
+      - name: V2 animation (runs ONLY when the repo variable USE_V2 is true)
+        id: v2
+        if: vars.USE_V2 == 'true' && steps.engine.outcome == 'success' && steps.outro.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 100
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          V2_COMMIT: 8bfec0a586f88e1fc4c9c950c45e3006cc207771   # exact reviewed version of branch experiment/animation-v2
+        run: |
+          set -e
+          git fetch -q --depth 1 origin "$V2_COMMIT"
+          git worktree add -q --detach v2src "$V2_COMMIT"
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgomp1
+          python3 -m venv v2env
+          v2env/bin/pip install -q -r v2src/animation-v2/requirements.txt
+          mkdir -p out/v2
+          v2env/bin/python v2src/animation-v2/engine/v2_assemble.py out/final.mp4.report.json out out/story_only.mp4 out/v2
+          # any FAIL, or any shot that fell back, keeps the current engine video
+          if [ "$(jq -r .overall out/v2/v2_report.json)" = "FAIL" ]; then echo "V2 failed its own QA"; exit 1; fi
+          if [ "$(jq '[.shots[]|select(.mode!="v2")]|length' out/v2/v2_report.json)" != "0" ]; then echo "a V2 shot fell back"; exit 1; fi
+          python3 components/magical-night-outro/append_outro.py out/v2/v2_story.mp4 out/outro.mp4 out/v2/v2_final.mp4
+          NOBOX=$(jq '[.shots[]|select(.boxes!="gemini")]|length' out/v2/v2_report.json)
+          cp out/final.mp4 out/final_current_engine.mp4
+          mv out/v2/v2_final.mp4 out/final.mp4
+          touch out/v2_used
+          echo "V2 video - watch it, then tap Post yourself (Gemini could not check ${NOBOX} shots)" >> out/needs_review.txt
+
+      - name: Note a V2 failure (the current engine video is used)
+        if: always() && steps.v2.outcome == 'failure'
+        run: |
+          echo "V2 did not pass or crashed, this is the CURRENT engine video" >> out/needs_review.txt
+
+      - name: Keep the V2 report (3 days)
+        if: always() && hashFiles('out/v2/v2_report.json') != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: v2-report-${{ github.event.client_payload.id }}
+          path: |
+            out/v2/v2_report.json
+            out/final_current_engine.mp4
+          retention-days: 3
+
       - name: Keep the video for posting (3 days)
         uses: actions/upload-artifact@v4
         with:
@@ -207,6 +250,7 @@ jobs:
       - name: Send video to Telegram with Post / Reject buttons
         run: |
           MODE="animated"
+          if [ -f out/v2_used ]; then MODE="animated V2"; fi
           if [ "${{ steps.engine.outcome }}" != "success" ]; then MODE="slideshow (engine failed)"; echo "engine failed, slideshow used" >> out/needs_review.txt; fi
           REVIEW=""
           if [ -s out/needs_review.txt ]; then REVIEW=" ⚠️ NEEDS YOUR CHECK, will NOT auto-post: $(tr '\n' ';' < out/needs_review.txt | cut -c1-400)"; fi
