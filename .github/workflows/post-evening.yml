@@ -1,0 +1,77 @@
+name: Post evening reel
+
+# Posts the approved evening reel to Facebook and Instagram, then marks the part as told. Started only by the Telegram bot.
+on:
+  repository_dispatch:
+    types: [post-evening]
+
+permissions:
+  actions: read        # to download the reel made by "Evening reel"
+  contents: write      # only for the small memory file on the branch evening-state
+
+concurrency:
+  group: post-evening
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download the reel
+        uses: actions/download-artifact@v4
+        with:
+          name: video-${{ github.event.client_payload.id }}
+          run-id: ${{ github.event.client_payload.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: out
+
+      - name: Publish on Facebook
+        env:
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+        run: python3 scripts/post_facebook.py
+
+      - name: Mark this part as told
+        run: |
+          if git fetch -q --depth 1 origin evening-state 2>/dev/null; then git show FETCH_HEAD:state.json > state.json; fi
+          python3 mystery/episode.py advance state.json out/story.json
+          bash mystery/save_state.sh state.json "evening part posted"
+
+      - name: Tell Telegram the Facebook result
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$(cat out/post_result.txt)"
+
+      - name: Make an Instagram-safe copy (720p, clean sound - the version Instagram accepted on 25 Dec)
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null; mv out/final.mp4 out/original.mp4
+          ffmpeg -y -v error -i out/original.mp4 -an -vf "scale=720:1280,setsar=1" -c:v libx264 -profile:v main -pix_fmt yuv420p -r 30 -b:v 2500k -maxrate 3000k -bufsize 6M -movflags +faststart out/v.mp4
+          VD=$(ffprobe -v error -show_entries stream=duration -select_streams v:0 -of csv=p=0 out/v.mp4)
+          ffmpeg -y -v error -i out/original.mp4 -vn -af "aresample=44100:async=1:first_pts=0,aformat=sample_fmts=s16:channel_layouts=stereo" -t "$VD" out/a.wav
+          ffmpeg -y -v error -i out/a.wav -c:a aac -b:a 128k -ar 44100 -ac 2 out/a.m4a
+          ffmpeg -y -v error -i out/v.mp4 -i out/a.m4a -map 0:v:0 -map 1:a:0 -c copy -shortest -movflags +faststart out/final.mp4
+
+      - name: Publish on Instagram
+        continue-on-error: true
+        env:
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+        run: python3 scripts/post_instagram.py
+
+      - name: Tell Telegram the Instagram result
+        run: |
+          [ -f out/ig_result.txt ] || echo "❌ Instagram posting failed (evening reel). Open GitHub → Actions → Post evening reel." > out/ig_result.txt
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$(cat out/ig_result.txt)"
+
+      - name: Tell Telegram if something failed
+        if: failure()
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=❌ Posting the evening reel failed. Open GitHub → Actions → Post evening reel to see why."

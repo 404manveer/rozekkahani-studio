@@ -1,0 +1,138 @@
+name: Evening reel
+
+# Evening horror/mystery serial (owner, 2026-12-25). Started by the Telegram bot at 5:30 PM India time; the bot posts it at 7:00 PM unless Reject is tapped.
+# Free: puppets, places, voices and sounds are made by code; only the story text uses the free Gemini key. The morning flow (make-video.yml) is not touched.
+# "Run workflow" by hand = TEST: the reel goes to the owner's Telegram without buttons and is never posted; the story does not move on.
+on:
+  repository_dispatch:
+    types: [make-evening]
+  workflow_dispatch:
+    inputs:
+      story:
+        description: "test: 'next' = today's part, or a bank story such as haveli_2, or 'write' = let Gemini write a new one"
+        default: "next"
+        type: string
+
+permissions:
+  contents: write      # only for the small memory file on the branch evening-state
+
+concurrency:
+  group: evening-reel
+  cancel-in-progress: false
+
+jobs:
+  evening:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      STORY_ID: ${{ github.event.client_payload.id || 'test' }}
+      SKIP: ${{ github.event.client_payload.skip }}
+      WANT: ${{ inputs.story || 'next' }}
+      ENGINE_DIR: ${{ github.workspace }}/engine
+      ROZ_MODELS: ${{ github.workspace }}/models
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libcairo2 fonts-dejavu-core
+          unzip -q engine2.zip -d engine
+          pip install -q -r mystery/requirements.txt
+          mkdir -p out/work
+
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: roz-voices-v1
+
+      - name: Read the serial's memory
+        run: |
+          if git fetch -q --depth 1 origin evening-state 2>/dev/null; then git show FETCH_HEAD:state.json > out/state.json; else echo "first evening: starting fresh"; fi
+
+      - name: Choose or write today's part
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          cd mystery
+          case "$WANT" in
+            next) python episode.py pick ../out/state.json ../out/story.json $([ "$SKIP" = "true" ] && echo --skip) ;;
+            write) cp ../out/state.json ../out/test_state.json 2>/dev/null || true; python episode.py pick ../out/test_state.json ../out/story.json --skip ;;
+            *) [[ "$WANT" =~ ^[a-z0-9_]+$ ]] && cp "bank/$WANT.json" ../out/story.json ;;
+          esac
+          python check.py ../out/story.json
+
+      - name: Save the choice (so a skipped serial stays skipped)
+        if: github.event_name == 'repository_dispatch'
+        run: bash mystery/save_state.sh out/state.json "evening part chosen"
+
+      - name: Draw the reel
+        run: |
+          bash mystery/run_part.sh out/story.json out/work
+          python mystery/endcard.py out/story.json out/work components/magical-night-outro/profile.png
+          python components/magical-night-outro/append_outro.py out/work/story.mp4 out/work/end.mp4 out/joined.mp4 --overlap 0.4
+          ffmpeg -y -loglevel error -i out/joined.mp4 -c:v copy -af "alimiter=limit=0.89:level=disabled" -ar 48000 -c:a aac -b:a 160k -movflags +faststart out/final.mp4
+
+      - name: Check the finished reel
+        id: qa
+        continue-on-error: true
+        run: python mystery/qa_evening.py out/final.mp4 out/story.json out/qa.txt
+
+      - name: Keep the reel for posting (3 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-${{ env.STORY_ID }}
+          path: |
+            out/final.mp4
+            out/story.json
+          retention-days: 3
+
+      - name: Send it to Telegram
+        env:
+          QA: ${{ steps.qa.outcome }}
+          IS_TEST: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          ffmpeg -y -loglevel error -i out/final.mp4 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 26 -maxrate 3500k -bufsize 7000k -c:a aac -b:a 96k -movflags +faststart out/preview.mp4
+          TITLE=$(jq -r '(.series_title // "हवेली की भूतनी") + ": " + .title' out/story.json); PART=$(jq -r '"Part \(.series.part)/\(.series.of)"' out/story.json)
+          if [ "$IS_TEST" = "true" ]; then
+            curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" -F "chat_id=${CHAT_ID}" -F "video=@out/preview.mp4" -F "supports_streaming=true" -F "width=720" -F "height=1280" \
+              --form-string "caption=🧪 TEST (not posted): ${TITLE} [${PART}] · check: $(cat out/qa.txt)" | cut -c1-200
+            exit 0
+          fi
+          NOTE="Posts by itself at 7:00 PM. Tap Reject to stop it."; HOLD=false
+          if [ "$QA" != "success" ]; then NOTE="⚠️ NEEDS YOUR CHECK, will NOT post by itself: $(cat out/qa.txt | cut -c1-300)"; HOLD=true; fi
+          KEYBOARD=$(jq -cn --arg p "post:${STORY_ID}:${GITHUB_RUN_ID}" --arg r "reject:${STORY_ID}" '{inline_keyboard:[[{text:"📤 Post now",callback_data:$p},{text:"❌ Reject",callback_data:$r}]]}')
+          RESP=$(curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" -F "chat_id=${CHAT_ID}" -F "video=@out/preview.mp4" -F "supports_streaming=true" -F "width=720" -F "height=1280" \
+            --form-string "caption=🌙 ${TITLE} [${PART}]"$'\n'"${NOTE}" --form-string "reply_markup=${KEYBOARD}")
+          [ "$(echo "$RESP" | jq -r .ok)" = "true" ] || { echo "$RESP" | cut -c1-300; exit 1; }
+          SIG=$(printf '%s' "$BOT_TOKEN" | sha256sum | cut -d' ' -f1)
+          jq -n --arg id "$STORY_ID" --arg run "$GITHUB_RUN_ID" --argjson msg "$(echo "$RESP" | jq .result.message_id)" --arg title "$TITLE [$PART]" --arg caption "$(jq -r .caption out/story.json)" --argjson hold "$HOLD" \
+            '{id:$id,run_id:$run,msg_id:$msg,title:$title,caption:$caption,hold:$hold,evening:true}' > out/ready.json
+          curl -sS --fail-with-body --retry 3 --retry-all-errors -X POST "https://rozekkahani-bot.shah099880.workers.dev/video-ready" -H "X-Studio-Secret: ${SIG}" -H "content-type: application/json" --data-binary @out/ready.json
+
+      - name: Write the next part one day early
+        if: github.event_name == 'repository_dispatch'
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          cd mystery && python episode.py prewrite ../out/state.json ../out/story.json ../out/next.txt
+          if [ -s ../out/next.txt ]; then curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=✍️ Prepared for a coming evening (read it if you like):"$'\n\n'"$(head -c 6000 ../out/next.txt)" | cut -c1-120; fi
+
+      - name: Save the serial's memory
+        if: always() && github.event_name == 'repository_dispatch' && hashFiles('out/state.json') != ''
+        run: |
+          if git fetch -q --depth 1 origin evening-state 2>/dev/null; then git show FETCH_HEAD:state.json > out/latest.json; python mystery/episode.py merge out/state.json out/latest.json; else cp out/state.json out/latest.json; fi
+          bash mystery/save_state.sh out/latest.json "next part prepared"
+
+      - name: Tell Telegram if something failed
+        if: failure()
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=❌ The evening reel could not be made (${WANT}). Nothing will be posted at 7 PM. Send /evening now to try again, or open GitHub → Actions → Evening reel."
