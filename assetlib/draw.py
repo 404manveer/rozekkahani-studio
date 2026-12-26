@@ -37,6 +37,7 @@ def small(src, dst, side=448):
 def check(pic, desc, base=None):
     """-> the three mandatory checks of the registry. No answer from Gemini = UNVERIFIED (then the picture is used today but not kept)."""
     from director import validate_images as V
+    V.TOTAL_S = 300                            # one job never waits longer than this for a busy Gemini
     from PIL import Image
     shown = pic
     if base:                                   # both pictures side by side, so one question can compare them
@@ -46,7 +47,7 @@ def check(pic, desc, base=None):
 Wanted character: "{desc}"
 Answer true, false or null (cannot tell):
 - "identity": the picture shows this character: right kind of person or animal, right age group, right hair, clothes and special marks{', and the RIGHT person has the same face as the LEFT one' if base else ''}
-- "complete": exactly ONE character, whole body from head to feet inside the picture, normal hands and legs, plain empty background, no text
+- "complete": exactly ONE character, whole body from head to feet inside the picture, no broken or extra arms, legs or fingers, a plain background (one light colour; a soft shadow under the feet is fine), no written text
 - "style": soft hand-drawn 2D storybook illustration, not a photo and not 3D
 Return ONLY JSON: {{"identity": ..., "complete": ..., "style": ..., "note": "short reason if something is wrong"}}""")
     g = lambda k: "UNVERIFIED" if not isinstance(ans, dict) or ans.get(k) is None else ("PASS" if ans[k] is True else "FAIL")

@@ -25,12 +25,13 @@ def compress_to_webp(src, dst, max_side=1024, quality=84):
     return dst
 
 
-def add_asset(reg, meta, images, checks, root=R.ROOT, today=None):
+def add_asset(reg, meta, images, checks, root=R.ROOT, today=None, candidate=False):
     """meta: kind, category, role, parent_id, description, style, attributes, poses, compatible_presets, rig_config, license.
     images: {view: path}. checks: [{name,result,evidence}]. Returns (status, id_or_reason)."""
     res = {c["name"]: c["result"] for c in checks}
     bad = [m for m in R.MANDATORY_CHECKS if res.get(m) != "PASS"]
-    if bad:
+    waiting = bool(bad) and candidate and not any(c["result"] == "FAIL" for c in checks)      # nobody could check it yet: kept, but never used until it passes
+    if bad and not waiting:
         return "rejected", "not saved: mandatory checks not PASS: " + ", ".join("%s=%s" % (m, res.get(m, "missing")) for m in bad)
     refs, tmp = [], []
     for view, p in images.items():
@@ -53,7 +54,7 @@ def add_asset(reg, meta, images, checks, root=R.ROOT, today=None):
     a = dict(id=aid, kind=meta.get("kind", "character"), category=meta["category"], role=meta["role"], parent_id=meta.get("parent_id"),
              version=ver, created=today or datetime.date.today().isoformat(), description=meta["description"], style=meta["style"],
              attributes=meta.get("attributes", {}), references=refs, poses=meta.get("poses", []), layers=meta.get("layers", []),
-             compatible_presets=meta.get("compatible_presets", []), rig_config=meta.get("rig_config"), status="approved",
+             compatible_presets=meta.get("compatible_presets", []), rig_config=meta.get("rig_config"), status="candidate" if waiting else "approved",
              quality=dict(checks=checks), license=meta["license"], usage=[])
     reg["assets"].append(a)
     f = R.validate(reg, root=root)
@@ -61,7 +62,15 @@ def add_asset(reg, meta, images, checks, root=R.ROOT, today=None):
         reg["assets"].remove(a)
         shutil.rmtree(os.path.join(root, "library/assets", aid), ignore_errors=True)
         return "rejected", "; ".join(m for l, _, m in f if l == "FAIL")[:300]
-    return "added", aid
+    return "waiting" if waiting else "added", aid
+
+
+def settle(reg, aid, checks, root=R.ROOT):
+    """A waiting picture was checked: PASS -> approved, FAIL -> deleted, no answer -> keeps waiting."""
+    a = next(x for x in reg["assets"] if x["id"] == aid); r = [c["result"] for c in checks]
+    if all(x == "PASS" for x in r): a["status"] = "approved"; a["quality"] = dict(checks=checks); return "approved"
+    if "FAIL" in r: reg["assets"].remove(a); shutil.rmtree(os.path.join(root, "library/assets", aid), ignore_errors=True); return "deleted"
+    return "waiting"
 
 
 def record_usage(reg, asset_ids, story, video, today=None):

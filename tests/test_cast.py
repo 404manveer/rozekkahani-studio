@@ -33,7 +33,12 @@ def test_reuse_change_and_new_in_one_story(world, tmp_path):
     v = next(a for a in reg["assets"] if a["id"] == cast[1]["asset"]); assert v["role"] == "variant" and v["parent_id"] == "MAN_BASE_001"
 def test_second_story_draws_nobody_new(world, tmp_path):
     play(world, tmp_path); n = world[1]["n"]; cast, _, _ = play(world, tmp_path); assert [c["action"] for c in cast] == ["reused"] * 3 and world[1]["n"] == n
-def test_busy_gemini_uses_the_picture_but_keeps_nothing(world, tmp_path):
-    world[1]["verdict"] = "UNVERIFIED"; cast, _, reg = play(world, tmp_path); assert cast[2]["action"] == "new" and cast[2]["asset"] is None and len(reg["assets"]) == 8 and (tmp_path / "out" / "ref_2.jpg").exists()
+def test_busy_gemini_keeps_the_picture_waiting_and_checks_it_later(world, tmp_path):
+    world[1]["verdict"] = "UNVERIFIED"; cast, _, reg = play(world, tmp_path); assert cast[2]["action"] == "new" and cast[2]["asset"] is None and (tmp_path / "out" / "ref_2.jpg").exists()
+    w = [a for a in reg["assets"] if a["status"] == "candidate"]; assert len(w) == 2 and C.choose(reg, N("A clever green parrot with a red beak."), STYLE) == (None, None)      # waiting pictures are never used
+    n = world[1]["n"]; world[1]["verdict"] = "PASS"; C.recheck(reg, world[0]); assert all(a["status"] == "approved" for a in reg["assets"]) and world[1]["n"] == n and C.choose(reg, N("A clever green parrot with a red beak."), STYLE)[0]
+def test_waiting_picture_that_fails_is_deleted(world, tmp_path):
+    world[1]["verdict"] = "UNVERIFIED"; _, _, reg = play(world, tmp_path); world[1]["verdict"] = "FAIL"; C.recheck(reg, world[0]); assert len(reg["assets"]) == 8 and not os.path.exists(os.path.join(world[0], "library/assets/PARROT_BASE_001"))
+def test_failed_picture_is_not_kept(world, tmp_path): world[1]["verdict"] = "FAIL"; cast, _, reg = play(world, tmp_path); assert len(reg["assets"]) == 8 and cast[2]["asset"] is None
 def test_plan_still_passes_with_the_chosen_cast(world, tmp_path):
     from director import plan, validate_plan; _, story, _ = play(world, tmp_path); p = plan.build(story); assert [len(s["characters"]) for s in p["shots"]] == [1, 2, 1, 0, 1, 1, 1, 1]

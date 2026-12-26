@@ -92,7 +92,7 @@ def characters(story):
     return out[:4]
 
 
-def prompt_for(desc, style): return f"Character reference picture. {desc} Full body from head to feet, standing, facing the viewer, friendly face, arms a little away from the body, plain light cream background, only this one character. {style}. No text, no letters, no watermark."
+def prompt_for(desc, style): return f"Full body character design of ONE single character, small in the frame, with empty space above the head and below the shoes. {desc} Standing straight, both feet visible, facing the viewer, friendly face, empty hands, arms relaxed a little away from the body. Plain light cream background, nothing else in the picture. {style}. No text, no letters, no second figure, no extra poses."
 def change_prompt(desc, ch, style): return (f"Image 0 shows a character. Draw the SAME person again: same face, same eyes, same hair, same skin tone, same drawing style. Change only: " + "; ".join(f"{'now wearing' if k == 'clothes' else 'age is now'} {v}" for k, v in ch.items()) +
                                               f". The character is: {desc} Full body from head to feet, standing, facing the viewer, plain light cream background, only this one character. {style}. No text.")
 
@@ -105,12 +105,23 @@ def make(reg, desc, style, big, base=None, ch=None, root=R.ROOT, tries=2, why="s
     for n in range(tries):
         if not draw.picture(change_prompt(desc, ch, style) if base else prompt_for(desc, style), big, tmp): break
         ok = True; checks = draw.check(big, desc, tmp); bad = [f"{c['name']} {c['result']}" for c in checks if c["result"] != "PASS"]; note = ", ".join(bad) or "all checks PASS"; print(f"[cast] {desc[:40]}... try {n + 1}: {note}")
-        if not bad:
-            nd = need_of(desc); st, aid = grow.add_asset(reg, dict(category=nd["category"], role="variant" if base else "base", parent_id=(base.get("parent_id") or base["id"]) if base else None, description=desc, style=style, attributes=attributes(nd),
-                poses=["standing"], license=dict(source="own AI-generated character for the Dadi Ki Kahani channel", commercial_use=True, provenance=why)), {"front": big}, checks, root=root)
-            return (aid if st in ("added", "duplicate") else None), True, note if st != "rejected" else aid
-        if not any(c["result"] == "FAIL" for c in checks): break                                         # Gemini is busy: a second picture would not help
+        why_not = checks[0]["evidence"] if bad else ""; note += f" ({why_not})" if "FAIL" in note else ""
+        nd = need_of(desc); st, aid = grow.add_asset(reg, dict(category=nd["category"], role="variant" if base else "base", parent_id=(base.get("parent_id") or base["id"]) if base else None, description=desc, style=style, attributes=attributes(nd),
+            poses=["standing"], license=dict(source="own AI-generated character for the Dadi Ki Kahani channel", commercial_use=True, provenance=why)), {"front": big}, checks, root=root, candidate=True)
+        if st in ("added", "duplicate"): return aid, True, note
+        if st == "waiting": return None, True, "kept, will be checked later (Gemini was busy)"
+        print("[cast]", note)
     return None, ok, note
+
+
+def recheck(reg, root=R.ROOT, most=8):
+    "pictures that nobody could check yet get another chance"
+    for a in [x for x in reg["assets"] if x["status"] == "candidate" and x["references"]][:most]:
+        base = next((x for x in reg["assets"] if x["id"] == a.get("parent_id")), None); pic = os.path.join("out", "recheck.jpg"); os.makedirs("out", exist_ok=True)
+        from PIL import Image
+        Image.open(os.path.join(root, a["references"][0]["path"])).convert("RGB").save(pic, quality=92)
+        r = grow.settle(reg, a["id"], draw.check(pic, a["description"], os.path.join(root, base["references"][0]["path"]) if base else None), root); print("[cast] recheck", a["id"], r)
+        if r == "waiting": break                                                                          # Gemini is still busy
 
 
 def prepare(path, out, reg=None, root=R.ROOT):
@@ -141,10 +152,11 @@ def prepare(path, out, reg=None, root=R.ROOT):
 
 def starter(root=R.ROOT, most=8):
     p = json.load(open(os.path.join(root, "library", "starter.json"), encoding="utf-8")); reg = R.load(os.path.join(root, "library", "registry.json")); os.makedirs("out", exist_ok=True); done = 0
-    have = {a["description"] for a in reg["assets"] if a["status"] == "approved"}
+    recheck(reg, root); R.save(reg, os.path.join(root, "library", "registry.json"))
+    have = {a["description"] for a in reg["assets"] if a["references"]}
     for d in p["characters"]:
         if d in have or done >= most: continue
-        reg["assets"] = [a for a in reg["assets"] if not (a["status"] == "candidate" and a["category"] == need_of(d)["category"])]            # the old entry without a picture
+        reg["assets"] = [a for a in reg["assets"] if not (a["status"] == "candidate" and not a["references"] and a["category"] == need_of(d)["category"])]            # the old entry without a picture
         aid, _, note = make(reg, d, p["style"], "out/starter.jpg", root=root, why="starter cast"); done += 1; print("starter:", aid or "not kept", "|", note)
         R.save(reg, os.path.join(root, "library", "registry.json"))
     print("approved characters:", sum(a["status"] == "approved" for a in reg["assets"]))
