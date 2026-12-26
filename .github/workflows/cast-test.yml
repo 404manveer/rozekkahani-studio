@@ -1,0 +1,258 @@
+name: Morning cast test
+
+# TEST ONLY for the morning stories: the characters come from the character library (reuse / other clothes or age / new).
+# The video goes to the owner's Telegram. It does NOT post to Facebook, Instagram or YouTube, does NOT call the bot, and does not touch make-video.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      story:
+        description: "Story file in the test/ folder"
+        default: "test/lost_letter.txt"
+        type: string
+      video:
+        description: "false = only draw the starter characters and choose the cast"
+        default: true
+        type: boolean
+
+permissions:
+  contents: write      # only for the branches character-library and qa-reports
+
+jobs:
+  cast-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      ROZ_MODELS: ${{ github.workspace }}/models
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Tell Telegram the test started
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=🧪 Morning test with saved characters started (nothing will be posted)."
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libegl1 libgles2 libgl1
+          unzip -q engine2.zip -d engine
+          cp engine_patch/gemini.py engine_patch/autorig.py engine/pipeline/   # fixes: Gemini model chain, solid (not see-through) animals
+          cp engine_patch/compose.py engine/pipeline/          # no whoosh/chime sound on scene changes; outro card support
+          cp engine_patch/make.py engine_patch/to_story_json.py engine/   # fixed closing card instead of the written ending line
+          mkdir -p engine/assets/outro && cp engine_patch/outro/*.png engine/assets/outro/
+          cp engine_patch/qa_video.py engine/                   # checks of the real rendered video
+          nproc; free -g
+
+      - name: Load the character library
+        run: |
+          pip install -q jsonschema pillow
+          bash assetlib/sync.sh pull
+          python -m assetlib.cli validate
+
+      - name: Draw the starter characters that have no picture yet
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python -m assetlib.cast starter
+
+      - name: Choose the cast for this story
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python -m assetlib.cast prepare "${{ inputs.story }}" out
+          grep -A5 CHARACTERS out/story_cast.txt
+          echo "STORY=out/story_cast.txt" >> "$GITHUB_ENV"
+
+      - name: Save the library
+        run: bash assetlib/sync.sh push "characters after the test ${{ github.run_id }}"
+
+      - name: Send the characters to Telegram
+        run: |
+          python3 - <<'PY'
+          import glob, json
+          from PIL import Image, ImageDraw
+          reg = json.load(open("library/registry.json", encoding="utf-8")); A = [a for a in reg["assets"] if a["status"] == "approved"]
+          S = Image.new("RGB", (4 * 270, 390 * -(-len(A) // 4)), "white"); d = ImageDraw.Draw(S)
+          for i, a in enumerate(A):
+              im = Image.open(a["references"][0]["path"]).convert("RGB"); im.thumbnail((260, 350)); S.paste(im, (i % 4 * 270 + 5, i // 4 * 390 + 5)); d.text((i % 4 * 270 + 8, i // 4 * 390 + 362), a["id"], fill="black")
+          S.save("out/library.jpg", quality=88)
+          PY
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto" -F "chat_id=${CHAT_ID}" -F "photo=@out/library.jpg" --form-string "caption=$(cat out/cast.txt)" | cut -c1-60
+
+      - name: Director - make the shot plan and check it (Gate 1)
+        if: inputs.video
+        id: plan
+        env:
+          STORY_FILE: ${{ env.STORY }}
+        run: |
+          pip install -q jsonschema
+          mkdir -p out
+          python -m director.plan "$STORY_FILE" out/plan.json
+          python -m director.validate_plan out/plan.json | tee out/plan_check.txt
+        continue-on-error: true
+
+      - name: Tell Telegram if the plan failed Gate 1
+        if: inputs.video && (steps.plan.outcome == 'failure')
+        run: |
+          MSG="⛔ Gate 1 (shot plan) FAILED, so no pictures were made.%0A$(grep -E '^FAIL' out/plan_check.txt | head -8 | sed 's/$/%0A/' | tr -d '\n')"
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data "chat_id=${CHAT_ID}" --data "text=${MSG}"
+          exit 1
+
+      - name: Make scene pictures
+        if: inputs.video
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          STORY_FILE: ${{ env.STORY }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          s = open(os.environ["STORY_FILE"], encoding="utf-8").read()
+          json.dump({"id": "enginetest", "title": "Engine test", "lang": "hi", "script": s}, open("payload.json", "w"), ensure_ascii=False)
+          PY
+          export PAYLOAD="$(cat payload.json)" CAST=1
+          python3 scripts/images.py
+          ls out | head -40
+
+      - name: Director - check the pictures, redraw only the bad ones (Gate 2)
+        if: inputs.video
+        env:
+          STORY_FILE: ${{ env.STORY }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: CAST=1 python -m director.image_loop out/plan.json out
+        continue-on-error: true
+
+      - name: Tell Telegram pictures are ready
+        if: inputs.video
+        run: |
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=🖼️ Pictures ready. Installing the animation engine and rendering (this takes a while)..."
+
+      - uses: actions/cache@v4
+        if: inputs.video
+        with:
+          path: |
+            models
+            ~/.cache/hyperframes
+          key: roz-engine-v1-${{ hashFiles('engine2.zip') }}
+
+      - name: Install engine
+        if: inputs.video
+        working-directory: engine
+        run: |
+          pip install -q -r requirements.lock.txt
+          pip install -q jsonschema
+          npm ci --no-audit --no-fund
+          python -m pipeline.models
+
+      - name: Build story.json
+        if: inputs.video
+        env:
+          STORY_FILE: ${{ env.STORY }}
+        run: |
+          mkdir -p out
+          if true; then
+            PLAN=out/plan.json python3 engine/to_story_json.py "$STORY_FILE" . out/story.json kokoro
+          else
+            cp -r engine/examples/3b-auto/. out/
+          fi
+
+      - name: Make the video
+        if: inputs.video
+        id: make
+        working-directory: engine
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set +e
+          python make.py ../out/story.json --out ../out/final.mp4
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Add the permanent closing card (magical-night-outro)
+        if: inputs.video && (always() && hashFiles('out/final.mp4') != '')
+        continue-on-error: true
+        run: |
+          set -e
+          python3 components/magical-night-outro/validate.py
+          python3 components/magical-night-outro/render_preview.py --engine engine --out out/outro.mp4 --blend
+          cp out/final.mp4 out/story_only.mp4
+          python3 components/magical-night-outro/append_outro.py out/story_only.mp4 out/outro.mp4 out/final.mp4
+
+      - name: Check the real video (QA)
+        if: inputs.video && (always())
+        working-directory: engine
+        run: |
+          if [ -f ../out/final.mp4 ] && [ -f ../out/final.mp4.report.json ]; then
+            python qa_video.py ../out/final.mp4 ../out/final.mp4.report.json ../out/work --outdir ../out/qa || echo "qa script failed"
+          fi
+
+      - name: Publish QA pictures (branch qa-reports, latest run only)
+        if: inputs.video && (always())
+        run: |
+          [ -d out/qa ] || exit 0
+          rm -rf /tmp/qa && cp -r out/qa /tmp/qa; cp out/plan.json out/image_check.json out/needs_human.json out/plan_check.txt /tmp/qa/ 2>/dev/null || true
+          git config user.name "roz-bot"; git config user.email "roz-bot@users.noreply.github.com"
+          git checkout -q --orphan qa-tmp && git rm -rf -q . && cp /tmp/qa/* . && git add -A
+          git commit -q -m "QA of run ${{ github.run_id }}" && git push -q -f origin qa-tmp:qa-reports && echo "published to branch qa-reports" || echo "could not publish"
+
+      - name: Keep the files for 3 days
+        if: inputs.video && (always())
+        uses: actions/upload-artifact@v4
+        with:
+          name: cast-test
+          path: |
+            out/final.mp4
+            out/final.mp4.report.json
+            out/story.json
+            out/plan.json
+            out/plan_check.txt
+            out/image_check.json
+            out/needs_human.json
+            out/scene_*.jpg
+            out/ref_*.jpg
+            out/cast.json
+            out/library.jpg
+          retention-days: 3
+
+      - name: Send video and report to Telegram (owner only)
+        if: inputs.video && (always())
+        run: |
+          if [ -f out/final.mp4 ]; then
+            ffmpeg -y -loglevel error -i out/final.mp4 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 25 -maxrate 3500k -bufsize 7000k -c:a aac -b:a 96k -movflags +faststart out/preview.mp4
+            SUMMARY=$(jq -r '"mode: \(.mode), \(.duration)s, ok: \(.ok)\nanimated shots: \([.shots[]|select(.mode=="animated")]|length) of \(.shots|length)\ntime: \(.timing.total_s)s (render \(.timing.render_s)s)\nfailed shots: \([.shots[]|select(.fails|length>0)|"#\(.shot+1) "+(.fails|join("; "))]|join(" | "))"' out/final.mp4.report.json)
+            curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" \
+              -F "chat_id=${CHAT_ID}" -F "video=@out/preview.mp4" -F "supports_streaming=true" -F "width=720" -F "height=1280" \
+              --form-string "caption=🧪 TEST with saved characters (not posted)"
+            curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" \
+              -F "chat_id=${CHAT_ID}" -F "document=@out/final.mp4.report.json" --form-string "caption=${SUMMARY:0:900}"
+          else
+            curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${CHAT_ID}" \
+              --data-urlencode "text=❌ Engine test made no video (make.py exit code: ${{ steps.make.outputs.code }}). Open GitHub → Actions → Test engine to see why."
+          fi
+
+      - name: Send QA report to Telegram (owner only)
+        if: inputs.video && (always())
+        run: |
+          if [ -f out/qa/qa_report.md ]; then
+            S=$(head -1 out/qa/qa_report.md | tr -d '#')
+            curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" \
+              -F "chat_id=${CHAT_ID}" -F "document=@out/qa/qa_report.md" --form-string "caption=🔎 Real-video QA:${S}"
+          fi

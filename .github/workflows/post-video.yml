@@ -11,7 +11,7 @@ permissions:
 jobs:
   post:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
       BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
       CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
@@ -39,6 +39,21 @@ jobs:
           curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${CHAT_ID}" \
             --data-urlencode "text=$(cat out/post_result.txt)"
+
+      - name: Publish on YouTube (Shorts, through the owner's free Buffer account)
+        continue-on-error: true   # a YouTube problem never blocks Facebook or Instagram
+        timeout-minutes: 25
+        env:
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          YT_MORNING_FOR_KIDS: ${{ vars.YT_MORNING_FOR_KIDS || 'true' }}
+        run: python3 scripts/post_youtube.py morning
+
+      - name: Tell Telegram the YouTube result
+        if: always()
+        run: |
+          [ -f out/yt_result.txt ] || echo "❌ YouTube posting stopped. Open GitHub → Actions to see why." > out/yt_result.txt
+          grep -q "^ℹ️" out/yt_result.txt || curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$(cat out/yt_result.txt)"
 
       - name: Install ffmpeg (post_instagram.py makes clean copies and retries by itself)
         continue-on-error: true

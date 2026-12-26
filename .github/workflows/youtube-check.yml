@@ -1,0 +1,23 @@
+name: YouTube check
+
+# Harmless: looks whether the Buffer key works and the YouTube channel is connected. Uploads and publishes nothing.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 scripts/post_youtube.py evening --check
+      - name: Tell Telegram
+        if: always()
+        run: curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$(cat out/yt_result.txt || echo 'YouTube check did not run')" | cut -c1-60
