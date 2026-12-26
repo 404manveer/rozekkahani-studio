@@ -207,6 +207,7 @@ jobs:
         if: inputs.video && (always())
         run: |
           [ -d out/qa ] || exit 0
+          cp out/ref_?.jpg out/cast.json out/library.jpg out/qa/ 2>/dev/null || true
           rm -rf /tmp/qa && cp -r out/qa /tmp/qa; cp out/plan.json out/image_check.json out/needs_human.json out/plan_check.txt /tmp/qa/ 2>/dev/null || true
           git config user.name "roz-bot"; git config user.email "roz-bot@users.noreply.github.com"
           git checkout -q --orphan qa-tmp && git rm -rf -q . && cp /tmp/qa/* . && git add -A
