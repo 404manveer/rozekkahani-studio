@@ -86,7 +86,8 @@ TEST = "--test" in sys.argv
 
 # name -> (size, x264 profile, video bitrate, audio rate). The sound always ends a little BEFORE the picture and has clean timestamps.
 COPIES = {"720p": ("720:1280", "main", "2500k", 44100), "1080p": ("1080:1920", "high", "5000k", 48000), "720p-48k": ("720:1280", "high", "2500k", 48000)}
-PLAN = [("720p", 0), ("1080p", 45), ("720p-48k", 120), ("720p", 240)]      # (copy, seconds to wait before this try)
+# Test of 27 Dec 2026: Instagram accepted a file and refused the very same file six minutes later, so a refusal says little about the file: try again.
+PLAN = [("720p", 0), ("720p-48k", 30), ("720p", 60), ("720p-48k", 120), ("1080p", 120), ("720p", 240)]      # (copy, seconds to wait before this try)
 
 
 def make_copy(name):

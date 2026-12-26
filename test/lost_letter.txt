@@ -1,0 +1,45 @@
+IDEA: A boy finds a lost letter and helps the new postman bring it to a lonely grandmother, with help from a clever parrot.
+TITLE: खोई हुई चिट्ठी
+HOOK: सड़क पर पड़ी चिट्ठी, आख़िर किसकी थी?
+
+CHARACTERS:
+Aman: 9-year-old Indian boy with bright brown eyes, neat black hair, wheat skin, wearing a green striped t-shirt and grey shorts.
+Ramu: 40-year-old Indian postman, a man with a friendly face and a black moustache, wearing a khaki postman uniform, a khaki cap and a brown letter bag.
+Mithu: A clever green parrot with a red beak, bright round eyes and a long green tail.
+
+STYLE: warm 2D Indian storybook illustration, soft lighting, vertical 9:16
+
+SHOT 1
+Narration: अमन को सड़क पर एक पुरानी चिट्ठी मिली।
+Image prompt: Wide shot, eye level, quiet village lane in the morning, small houses and trees. 9-year-old Indian boy with bright brown eyes, neat black hair, wheat skin, wearing a green striped t-shirt and grey shorts. Standing, holding one old yellow envelope, surprised. Warm morning light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16. colour palette: warm yellow, sky blue, soft green, brick red, cream. No text, letters, logos or watermarks in the picture.
+
+SHOT 2
+Narration: उसने डाकिए रामू चाचा से पूछा, यह किसकी है?
+Image prompt: Medium shot, eye level, village lane near a big tree, morning. 9-year-old Indian boy with bright brown eyes, neat black hair, wheat skin, wearing a green striped t-shirt and grey shorts. 40-year-old Indian postman, a man with a friendly face and a black moustache, wearing a khaki postman uniform, a khaki cap and a brown letter bag. The boy gives the envelope to the postman, both curious. Warm morning light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16. colour palette: warm yellow, sky blue, soft green, brick red, cream. No text, letters, logos or watermarks in the picture.
+
+SHOT 3
+Narration: रामू बोले, अरे, यह तो मेरे थैले से गिर गई थी!
+Image prompt: Close-up, eye level, village lane, morning. 40-year-old Indian postman, a man with a friendly face and a black moustache, wearing a khaki postman uniform, a khaki cap and a brown letter bag. Head and shoulders, worried, looking at one old yellow envelope in his hand. Warm morning light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16. colour palette: warm yellow, sky blue, soft green, brick red, cream. No text, letters, logos or watermarks in the picture.
+
+SHOT 4
+Narration: पर बारिश से पता मिट चुका था, अब कैसे ढूँढें?
+Image prompt: Object shot, high angle, one old yellow envelope on a wooden bench, water drops and a blurred ink stain on it. Soft morning light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16. colour palette: warm yellow, sky blue, soft green, brick red, cream. No text, letters, logos or watermarks in the picture.
+
+SHOT 5
+Narration: तभी मिट्ठू तोता चिल्लाया, नीला दरवाज़ा, नीला दरवाज़ा!
+Image prompt: Close-up, low angle, a tree branch against the blue sky. A clever green parrot with a red beak, bright round eyes and a long green tail. Sitting on the branch, beak open, excited. Bright daylight. warm 2D Indian storybook illustration, soft lighting, vertical 9:16. colour palette: warm yellow, sky blue, soft green, brick red, cream. No text, letters, logos or watermarks in the picture.
+
+SHOT 6
+Narration: वह रोज़ वहीं एक दादी के हाथ से दाना खाता था।
+Image prompt: Wide shot, eye level, a small old house with a bright blue door and flower pots, a small bowl of grain on the doorstep. A clever green parrot with a red beak, bright round eyes and a long green tail. Sitting beside the bowl, happy. Golden evening light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16. colour palette: warm yellow, sky blue, soft green, brick red, cream. No text, letters, logos or watermarks in the picture.
+
+SHOT 7
+Narration: चिट्ठी दादी के बेटे की थी, जो बरसों से दूर था।
+Image prompt: Medium shot, eye level, in front of a bright blue door, evening. 9-year-old Indian boy with bright brown eyes, neat black hair, wheat skin, wearing a green striped t-shirt and grey shorts. Standing, smiling, holding out one old yellow envelope towards the open blue door. Golden evening light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16. colour palette: warm yellow, sky blue, soft green, brick red, cream. No text, letters, logos or watermarks in the picture.
+
+SHOT 8
+Narration: उस दिन अमन समझा, छोटी मदद भी बड़ी ख़ुशी देती है।
+Image prompt: Close-up, eye level, village lane at sunset. 9-year-old Indian boy with bright brown eyes, neat black hair, wheat skin, wearing a green striped t-shirt and grey shorts. Head and shoulders, happy, soft smile, looking at the sky. Golden evening light. warm 2D Indian storybook illustration, soft lighting, vertical 9:16. colour palette: warm yellow, sky blue, soft green, brick red, cream. No text, letters, logos or watermarks in the picture.
+
+ENDING: छोटी मदद भी बड़ी ख़ुशी देती है।
+CAPTION: खोई हुई चिट्ठी किसकी थी? 💌 #DadiKiKahani #हिंदीकहानी

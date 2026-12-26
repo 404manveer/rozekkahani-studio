@@ -24,7 +24,8 @@ This repo makes a daily Hindi kids' cartoon Reel. The owner approves every post 
 ## Character library (added 2026-12-23)
 - Read `skills/character-asset-manager/SKILL.md` before choosing, creating or saving any character or reusable asset.
 - `python -m assetlib.cli validate` must PASS (runs in CI). Registry: `library/registry.json`. Never mark an asset approved by hand; use `assetlib.grow.add_asset`.
-- Seed characters Rohan (BOY_BASE_001) and Chhotu (DOG_BASE_001) are `candidate` until their approved reference images are added and verified.
+- Casting rule of the owner (27 Dec 2026), code `assetlib/cast.py`: a saved character that fits is REUSED; one that almost fits gets only other clothes or another age; if nobody fits, a NEW character is drawn, checked and kept. The same faces on different days are wanted (this replaces the older "unrelated stories get different looks").
+- The pictures live on the branch `character-library` (`assetlib/sync.sh pull|push`), never on main. Test job: `Morning cast test` (Telegram only). `make-video.yml` uses it only after the owner approved the test video.
 
 
 ## Mistakes log (mandatory, added 2026-12-25)
@@ -41,3 +42,8 @@ This repo makes a daily Hindi kids' cartoon Reel. The owner approves every post 
 - A part counts as told only after it was really posted (`evening-state` branch). A reel that fails `mystery/qa_evening.py` waits for the owner's tap.
 - Stories are written up to 5 evenings ahead (at most 2 parts a day, `episode.py ahead`), so a busy free Gemini cannot stop a reel. By hand: job `Write evening parts ahead`.
 - Before changing anything here run `python -m pytest mystery/tests -q` and `node tests/test_worker_evening.mjs`.
+
+## Posting (27 Dec 2026)
+- The page is "Dadi Ki Kahani" (Facebook DadiKiKahaniPotli, YouTube @dadikiKahaniPotli). Hashtag #DadiKiKahani.
+- Instagram refuses good files at random: `scripts/post_instagram.py` tries again with new containers. Test without publishing: job `Instagram diagnose`.
+- YouTube goes through the owner's free Buffer account (`scripts/post_youtube.py`, secret BUFFER_API_KEY, 2 posts a day): uploads of an own unaudited YouTube API project would be locked as private. Test without publishing: job `YouTube check`. Morning = made for kids, evening horror = not for kids.

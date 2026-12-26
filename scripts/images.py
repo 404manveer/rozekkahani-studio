@@ -129,7 +129,7 @@ print("Characters:", [c[0] for c in chars])
 refs = {}  # name -> path of the small reference picture
 if USE_REFS and chars:
     for idx, (name, desc) in enumerate(chars):
-        if ONLY and os.path.exists(f"out/ref_{idx}.jpg"):      # redo mode: keep the character references already made
+        if (ONLY or os.environ.get("CAST") == "1") and os.path.exists(f"out/ref_{idx}.jpg"):      # redo mode, or the cast was chosen from the character library: keep these pictures
             refs[name] = f"out/ref_{idx}.jpg"; continue
         p = (f"Character reference picture. {desc} Full body, standing, facing the viewer, "
              f"plain light neutral background, only this one character. {style} No text, no letters, no watermark.")

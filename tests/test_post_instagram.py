@@ -22,8 +22,8 @@ def go(tmp_path, monkeypatch, refuse, test=False):
     except SystemExit as e: code = e.code or 0
     return code, log, open("out/ig_result.txt", encoding="utf-8").read()
 def test_first_try(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, 0); assert c == 0 and l["published"] == 1 and l["containers"] == 1 and "reel/x" in r
-def test_refused_twice_then_accepted(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, 2); assert c == 0 and l["published"] == 1 and l["containers"] == 3 and 120 in l["waits"]
+def test_refused_twice_then_accepted(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, 2); assert c == 0 and l["published"] == 1 and l["containers"] == 3 and 60 in l["waits"]
 def test_always_refused(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, 99); assert c == 1 and l["published"] == 0 and r.startswith("\u274c")
-def test_test_mode_never_publishes(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, 1, True); assert c == 0 and l["published"] == 0 and l["containers"] == 4 and "REFUSED" in r and "accepted" in r
+def test_test_mode_never_publishes(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, 1, True); assert c == 0 and l["published"] == 0 and l["containers"] == 6 and "REFUSED" in r and "accepted" in r
 def test_sound_never_longer_than_picture(tmp_path, monkeypatch):
     go(tmp_path, monkeypatch, 0); d = [float(x) for x in subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "stream=duration", "-of", "csv=p=0", "out/ig_720p.mp4"], text=True).split()]; assert d[1] < d[0]
