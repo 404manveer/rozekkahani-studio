@@ -760,6 +760,1383 @@
      }
     }
    ]
+  },
+  "jangal-ki-laalten:2": {
+   "title": "मुखिया का डर",
+   "series_title": "काली पगडंडी का राज",
+   "caption": "जड़ी देखते ही मुखिया क्यों सहम गया? 🌿 Part 2/4\nक्या मुखिया भूत से डर रहा है या कोई राज़ छिपा रहा है? बताइए!\n#DadiKiKahani #HindiKahani #HorrorStory #Mystery",
+   "cast": {
+    "rohit": {
+     "type": "man",
+     "color": "blue"
+    },
+    "raghu": {
+     "type": "old_man",
+     "color": "brown",
+     "turban": "red",
+     "moustache": true
+    },
+    "kamla": {
+     "type": "white_lady",
+     "color": "white"
+    },
+    "mohan": {
+     "type": "boy",
+     "color": "yellow"
+    }
+   },
+   "series": {
+    "id": "jangal-ki-laalten",
+    "part": 2,
+    "of": 4,
+    "parts": [
+     {
+      "part": 1,
+      "title": "आधी रात की लालटेन",
+      "reveal": "जंगल का साया किसी पर हमला करने नहीं, बल्कि कोई निशानी ढूंढने आता है।",
+      "cliffhanger": "क्या वह साया रोहित को कोई चेतावनी देना चाहता था?"
+     },
+     {
+      "part": 2,
+      "title": "मुखिया का डर",
+      "reveal": "गाँव का मुखिया साए से डरता नहीं, बल्कि उससे कुछ छिपा रहा है।",
+      "cliffhanger": "मुखिया आधी रात को अकेले जंगल की तरफ क्यों भागा?"
+     },
+     {
+      "part": 3,
+      "title": "पत्थरों के पीछे का सच",
+      "reveal": "सफेद साया कोई भूत नहीं, बल्कि सालों पहले बेदखल की गई वैद्य है।",
+      "cliffhanger": "क्या मुखिया अपना पुराना गुनाह छिपाने के लिए हमला कर देगा?"
+     },
+     {
+      "part": 4,
+      "title": "लालच का अंत",
+      "reveal": "भूत का खौफ असल में मुखिया की जमीन हड़पने की साजिश थी।"
+     }
+    ]
+   },
+   "beats": {
+    "hook": {
+     "shot": 1,
+     "what": "जादुई जड़ी देखकर मुखिया डर गया"
+    },
+    "first_reveal": {
+     "shot": 6,
+     "what": "मुखिया ने जंगल जाने से मना किया"
+    },
+    "contrast": {
+     "shot": 3,
+     "what": "मुखिया डरने के बजाय ग़ुस्सा हुआ"
+    },
+    "urgency": {
+     "shot": 5,
+     "what": "रात होने में बस कुछ पल बचे थे"
+    },
+    "proof_action": {
+     "shot": 11,
+     "what": "मुखिया लाठी लेकर निकला"
+    },
+    "final_reveal": {
+     "shot": 14,
+     "what": "मुखिया साए से डरता नहीं, राज छिपा रहा है"
+    },
+    "lesson": {
+     "shot": 15,
+     "what": "डर फैलाने वाला खुद डरपोक होता है"
+    }
+   },
+   "turning_points": [
+    {
+     "shot": 6,
+     "what": "मुखिया ने रोहित को जंगल जाने से साफ़ मना कर दिया"
+    },
+    {
+     "shot": 10,
+     "what": "मुखिया आधी रात को हवेली से चुपके से निकला"
+    },
+    {
+     "shot": 14,
+     "what": "मुखिया साए से डरता नहीं बल्कि उसका सामना करने निकला है"
+    }
+   ],
+   "clue": {
+    "shot": 8,
+    "evidence": "भारी लाठी",
+    "why": "Raghu keeps a heavy stick to attack the lantern figure in the woods"
+   },
+   "shots": [
+    {
+     "n": 1,
+     "purpose": "hook",
+     "new": "information",
+     "what_is_new": "जादुई जड़ी देखकर मुखिया डर गया",
+     "narration": "जादुई जड़ी देखकर, मुखिया के चेहरे की हवाइयाँ उड़ गईं!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "जादुई जड़ी देखकर, मुखिया के चेहरे की हवाइयाँ उड़ गईं!"
+      }
+     ],
+     "action": "Rohit holds out the herb and Raghu staggers back in shock",
+     "scene": {
+      "set": "lane",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.3,
+        "do": "stand",
+        "mood": "worried",
+        "face": "right"
+       },
+       {
+        "name": "raghu",
+        "x": 0.65,
+        "do": "stand",
+        "mood": "shocked",
+        "face": "left"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohit",
+       "raghu"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 2,
+     "purpose": "stakes",
+     "new": "obstacle",
+     "what_is_new": "मोहन की जान दाँव पर है",
+     "narration": "छोटे भाई की जान बचाने, रोहित यह जड़ी लाया था।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "छोटे भाई की जान बचाने, रोहित यह जड़ी लाया था।"
+      }
+     ],
+     "action": "Rohit remembers unconscious Mohan",
+     "scene": {
+      "set": "lane",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.4,
+        "do": "stand",
+        "mood": "worried"
+       }
+      ],
+      "fx": [],
+      "thought": "mohan"
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "rohit"
+      ],
+      "move": "still"
+     }
+    },
+    {
+     "n": 3,
+     "purpose": "contrast",
+     "new": "reaction",
+     "what_is_new": "मुखिया डरने के बजाय ग़ुस्सा हुआ",
+     "narration": "जहाँ पूरा गाँव डरता था, वहाँ मुखिया को ग़ुस्सा आया।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "जहाँ पूरा गाँव डरता था, वहाँ मुखिया को ग़ुस्सा आया।"
+      }
+     ],
+     "action": "Raghu scowls fiercely",
+     "scene": {
+      "set": "lane",
+      "actors": [
+       {
+        "name": "raghu",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "angry"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "raghu"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 4,
+     "purpose": "build",
+     "new": "decision",
+     "what_is_new": "रोहित ने मुखिया से सवाल पूछा",
+     "narration": "मुखिया जी, यह ताज़ा जड़ी किसने उगाई?",
+     "voices": [
+      {
+       "who": "rohit",
+       "text": "मुखिया जी, यह ताज़ा जड़ी किसने उगाई?"
+      }
+     ],
+     "action": "Rohit points to the herb in his hand",
+     "scene": {
+      "set": "lane",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.3,
+        "do": "talk",
+        "mood": "thinking",
+        "to": 0.35,
+        "face": "right"
+       },
+       {
+        "name": "raghu",
+        "x": 0.62,
+        "do": "stand",
+        "mood": "angry",
+        "face": "left"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohit",
+       "raghu"
+      ],
+      "move": "still"
+     }
+    },
+    {
+     "n": 5,
+     "purpose": "urgency",
+     "new": "obstacle",
+     "what_is_new": "अंधेरा होने वाला है",
+     "narration": "अंधेरा होने में, बस कुछ ही पल बचे थे!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "अंधेरा होने में, बस कुछ ही पल बचे थे!"
+      }
+     ],
+     "action": "Rohit looks up nervously as dusk falls over the village haveli",
+     "scene": {
+      "set": "front",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.4,
+        "do": "walk",
+        "mood": "worried",
+        "to": 0.6
+       }
+      ],
+      "fx": [
+       "dark"
+      ]
+     },
+     "camera": {
+      "view": "wide",
+      "move": "push"
+     }
+    },
+    {
+     "n": 6,
+     "purpose": "first_reveal",
+     "new": "information",
+     "what_is_new": "मुखिया ने जंगल जाने से मना किया",
+     "narration": "उस डरावने जंगल में दोबारा मत जाना!",
+     "voices": [
+      {
+       "who": "raghu",
+       "text": "उस डरावने जंगल में दोबारा मत जाना!"
+      }
+     ],
+     "action": "Raghu shouts angrily at Rohit as Rohit steps back",
+     "scene": {
+      "set": "lane",
+      "actors": [
+       {
+        "name": "raghu",
+        "x": 0.35,
+        "do": "talk",
+        "mood": "angry",
+        "face": "right"
+       },
+       {
+        "name": "rohit",
+        "x": 0.68,
+        "do": "back_away",
+        "mood": "scared",
+        "to": 0.85,
+        "face": "left"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "raghu",
+       "rohit"
+      ],
+      "move": "snap"
+     }
+    },
+    {
+     "n": 7,
+     "purpose": "reaction",
+     "new": "reaction",
+     "what_is_new": "रोहित को मुखिया पर शक हुआ",
+     "narration": "रोहित समझ गया, मुखिया भूत से नहीं, किसी से डर रहा है।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "रोहित समझ गया, मुखिया भूत से नहीं, किसी से डर रहा है।"
+      }
+     ],
+     "action": "Rohit looks suspiciously after Raghu",
+     "scene": {
+      "set": "lane",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "thinking"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "rohit"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 8,
+     "purpose": "clue",
+     "new": "information",
+     "what_is_new": "कोने में भारी लाठी रखी है",
+     "narration": "रोहित की नज़र कोने में रखी, भारी लाठी पर पड़ी।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "रोहित की नज़र कोने में रखी, भारी लाठी पर पड़ी।"
+      }
+     ],
+     "action": "A heavy wooden stick leaning against the wall",
+     "scene": {
+      "set": "room",
+      "actors": [],
+      "fx": [],
+      "insert": {
+       "prop": "stick"
+      }
+     },
+     "camera": {
+      "view": "close"
+     }
+    },
+    {
+     "n": 9,
+     "purpose": "decision",
+     "new": "decision",
+     "what_is_new": "रोहित रात को मुखिया पर नज़र रखेगा",
+     "narration": "रोहित ने तय किया, वह रात को मुखिया पर नज़र रखेगा।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "रोहित ने तय किया, वह रात को मुखिया पर नज़र रखेगा।"
+      }
+     ],
+     "action": "Rohit hides in the darkness outside",
+     "scene": {
+      "set": "front",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.22,
+        "do": "crouch",
+        "mood": "thinking",
+        "face": "right"
+       }
+      ],
+      "fx": [
+       "dark"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohit"
+      ],
+      "move": "still"
+     }
+    },
+    {
+     "n": 10,
+     "purpose": "turn",
+     "new": "consequence",
+     "what_is_new": "हवेली का दरवाज़ा चुपके से खुला",
+     "narration": "आधी रात को, हवेली का भारी दरवाज़ा चुपके से खुला।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "आधी रात को, हवेली का भारी दरवाज़ा चुपके से खुला।"
+      }
+     ],
+     "action": "Raghu sneaks out of the courtyard holding a stick under sinister shadows",
+     "scene": {
+      "set": "court",
+      "actors": [
+       {
+        "name": "raghu",
+        "x": 0.75,
+        "do": "sneak",
+        "mood": "worried",
+        "to": 0.58,
+        "hold": "stick"
+       }
+      ],
+      "fx": [
+       "door_open",
+       "dark",
+       "shadow"
+      ]
+     },
+     "camera": {
+      "view": "wide",
+      "move": "pull"
+     }
+    },
+    {
+     "n": 11,
+     "purpose": "proof",
+     "new": "decision",
+     "what_is_new": "मुखिया लाठी लेकर निकला",
+     "narration": "रोहित ने देखा, मुखिया वही भारी लाठी उठाकर बाहर निकला!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "रोहित ने देखा, मुखिया वही भारी लाठी उठाकर बाहर निकला!"
+      }
+     ],
+     "action": "Raghu sneaks past into the thick fog",
+     "scene": {
+      "set": "front",
+      "actors": [
+       {
+        "name": "raghu",
+        "x": 0.4,
+        "do": "sneak",
+        "mood": "worried",
+        "to": 0.62,
+        "hold": "stick"
+       }
+      ],
+      "fx": [
+       "dark",
+       "fog"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "raghu"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 12,
+     "purpose": "evidence",
+     "new": "information",
+     "what_is_new": "वही भारी लाठी जिससे हमला होना है",
+     "narration": "यह वही भारी लाठी थी, जो सबूत मिटाने के लिए थी।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "यह वही भारी लाठी थी, जो सबूत मिटाने के लिए थी।"
+      }
+     ],
+     "action": "Close-up of the heavy stick in Raghu's hand",
+     "scene": {
+      "set": "front",
+      "actors": [],
+      "fx": [],
+      "insert": {
+       "prop": "stick"
+      }
+     },
+     "camera": {
+      "view": "close"
+     }
+    },
+    {
+     "n": 13,
+     "purpose": "race",
+     "new": "obstacle",
+     "what_is_new": "मुखिया जंगल में घुसा",
+     "narration": "मुखिया चुपचाप, घने जंगल के अँधेरे रास्ते पर बढ़ा।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "मुखिया चुपचाप, घने जंगल के अँधेरे रास्ते पर बढ़ा।"
+      }
+     ],
+     "action": "Raghu walks cautiously deep into the dark fog as dark shadows loom",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "raghu",
+        "x": 0.3,
+        "do": "walk",
+        "mood": "worried",
+        "to": 0.55,
+        "hold": "stick"
+       }
+      ],
+      "fx": [
+       "fog",
+       "dark",
+       "shadow"
+      ]
+     },
+     "camera": {
+      "view": "wide",
+      "move": "push"
+     }
+    },
+    {
+     "n": 14,
+     "purpose": "final_reveal",
+     "new": "information",
+     "what_is_new": "मुखिया डरता नहीं, राज छिपा रहा है",
+     "narration": "साफ़ हो गया, मुखिया साए से डरता नहीं, कुछ छिपा रहा है!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "साफ़ हो गया, मुखिया साए से डरता नहीं, कुछ छिपा रहा है!"
+      }
+     ],
+     "action": "Raghu sneaks forward raising his stick in anger",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "raghu",
+        "x": 0.5,
+        "do": "sneak",
+        "mood": "angry",
+        "to": 0.72,
+        "hold": "stick"
+       }
+      ],
+      "fx": [
+       "fog",
+       "shadow"
+      ]
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "raghu"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 15,
+     "purpose": "lesson",
+     "new": "information",
+     "what_is_new": "डर फैलाने वाला खुद डरपोक होता है",
+     "narration": "डर फैलाने वाला इंसान, असल में खुद बड़ा डरपोक होता है।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "डर फैलाने वाला इंसान, असल में खुद बड़ा डरपोक होता है।"
+      }
+     ],
+     "action": "Rohit follows quietly behind",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.25,
+        "do": "sneak",
+        "mood": "worried",
+        "to": 0.4,
+        "hold": "lantern"
+       }
+      ],
+      "fx": [
+       "dark",
+       "fog"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohit"
+      ],
+      "move": "pull"
+     }
+    },
+    {
+     "n": 16,
+     "purpose": "cliffhanger",
+     "new": "obstacle",
+     "what_is_new": "झाड़ियों में हलचल हुई",
+     "narration": "अचानक झाड़ियाँ हिलीं! मुखिया आधी रात को अकेले जंगल की तरफ क्यों भागा?",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "अचानक झाड़ियाँ हिलीं!"
+      },
+      {
+       "who": "rohit",
+       "text": "मुखिया आधी रात को अकेले जंगल की तरफ क्यों भागा?"
+      }
+     ],
+     "action": "Raghu sneaks backward in panic as glowing eyes appear in the fog",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "raghu",
+        "x": 0.5,
+        "do": "sneak",
+        "mood": "scared",
+        "to": 0.68,
+        "look_back": true,
+        "hold": "stick"
+       }
+      ],
+      "fx": [
+       "dark",
+       "fog",
+       "eyes"
+      ],
+      "scare": true
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "raghu"
+      ],
+      "move": "snap"
+     }
+    }
+   ]
+  },
+  "jangal-ki-laalten:3": {
+   "title": "पत्थरों के पीछे का सच",
+   "series_title": "काली पगडंडी का राज",
+   "caption": "सफ़ेद साया कोई भूत नहीं, बल्कि सालों पहले बेदखल की गई वैद्य है। 🕯️ Part 3/4\nक्या मुखिया अपना पुराना गुनाह छिपाने के लिए हमला कर देगा?\n#DadiKiKahani #HindiKahani #HorrorStory #Mystery",
+   "cast": {
+    "rohit": {
+     "type": "man",
+     "color": "blue"
+    },
+    "raghu": {
+     "type": "old_man",
+     "color": "brown",
+     "turban": "red",
+     "moustache": true
+    },
+    "kamla": {
+     "type": "white_lady",
+     "color": "white"
+    },
+    "mohan": {
+     "type": "boy",
+     "color": "yellow"
+    }
+   },
+   "series": {
+    "id": "jangal-ki-laalten",
+    "part": 3,
+    "of": 4,
+    "parts": [
+     {
+      "part": 1,
+      "title": "आधी रात की लालटेन",
+      "reveal": "जंगल का साया किसी पर हमला करने नहीं, बल्कि कोई निशानी ढूंढने आता है।",
+      "cliffhanger": "क्या वह साया रोहित को कोई चेतावनी देना चाहता था?"
+     },
+     {
+      "part": 2,
+      "title": "मुखिया का डर",
+      "reveal": "गाँव का मुखिया साए से डरता नहीं, बल्कि उससे कुछ छिपा रहा है।",
+      "cliffhanger": "मुखिया आधी रात को अकेले जंगल की तरफ क्यों भागा?"
+     },
+     {
+      "part": 3,
+      "title": "पत्थरों के पीछे का सच",
+      "reveal": "सफेद साया कोई भूत नहीं, बल्कि सालों पहले बेदखल की गई वैद्य है।",
+      "cliffhanger": "क्या मुखिया अपना पुराना गुनाह छिपाने के लिए हमला कर देगा?"
+     },
+     {
+      "part": 4,
+      "title": "लालच का अंत",
+      "reveal": "भूत का खौफ असल में मुखिया की जमीन हड़पने की साजिश थी।"
+     }
+    ]
+   },
+   "beats": {
+    "hook": {
+     "shot": 1,
+     "what": "रोहित घने जंगल में मुखिया का पीछा करता है"
+    },
+    "first_reveal": {
+     "shot": 6,
+     "what": "लाठी उठते ही रोहित बीच में आ जाता है"
+    },
+    "contrast": {
+     "shot": 3,
+     "what": "लालटेन पत्थरों के पास टिमटिमाती है"
+    },
+    "urgency": {
+     "shot": 7,
+     "what": "रोहित लालटेन आगे करके वार रोकता है"
+    },
+    "clue": {
+     "shot": 9,
+     "what": "लालटेन जलाकर रखने की वजह"
+    },
+    "proof_action": {
+     "shot": 10,
+     "what": "रोहित बेकसूर कमला काकी को पहचानता है"
+    },
+    "final_reveal": {
+     "shot": 12,
+     "what": "सफ़ेद साया कोई भूत नहीं बेदखल कमला है"
+    },
+    "lesson": {
+     "shot": 15,
+     "what": "झूठ का पर्दा हटने पर सच सामने आता है"
+    }
+   },
+   "turning_points": [
+    {
+     "shot": 6,
+     "what": "रघु का वार रोकने रोहित बीच में आ जाता है"
+    },
+    {
+     "shot": 8,
+     "what": "सफ़ेद साया अपना चेहरा दिखा देता है"
+    },
+    {
+     "shot": 12,
+     "what": "सफ़ेद साए का असली सच उजागर होता है"
+    }
+   ],
+   "clue": {
+    "shot": 9,
+    "evidence": "लालटेन जलाकर रखती थी",
+    "why": "The lantern is kept lit to save villagers from falling into the ravine"
+   },
+   "shots": [
+    {
+     "n": 1,
+     "purpose": "hook",
+     "new": "information",
+     "what_is_new": "रोहित मुखिया के पीछे जंगल में उतरा",
+     "narration": "रोहित, भाई मोहन को बचाने, मुखिया के पीछे जंगल में उतरा।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "रोहित, भाई मोहन को बचाने, मुखिया के पीछे जंगल में उतरा।"
+      }
+     ],
+     "action": "Rohit sneaks through the dark forest",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.25,
+        "do": "sneak",
+        "mood": "worried",
+        "to": 0.45,
+        "hold": "lantern"
+       }
+      ],
+      "fx": [
+       "fog"
+      ]
+     },
+     "camera": {
+      "view": "wide",
+      "move": "push"
+     }
+    },
+    {
+     "n": 2,
+     "purpose": "stakes",
+     "new": "obstacle",
+     "what_is_new": "घने कोहरे ने रास्ता छिपा लिया",
+     "narration": "घने कोहरे ने, पुराना रास्ता पूरी तरह छिपा लिया था।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "घने कोहरे ने, पुराना रास्ता पूरी तरह छिपा लिया था।"
+      }
+     ],
+     "action": "Rohit walks carefully through fog",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.3,
+        "do": "walk",
+        "mood": "scared",
+        "to": 0.55,
+        "hold": "lantern"
+       }
+      ],
+      "fx": [
+       "fog",
+       "dark"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohit"
+      ],
+      "move": "pan"
+     }
+    },
+    {
+     "n": 3,
+     "purpose": "contrast",
+     "new": "reaction",
+     "what_is_new": "पत्थरों के पास लालटेन टिमटिमाई",
+     "narration": "तभी आगे पत्थरों के पास, वही लालटेन फिर टिमटिमाई।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "तभी आगे पत्थरों के पास, वही लालटेन फिर टिमटिमाई।"
+      }
+     ],
+     "action": "A lit lantern resting near stones",
+     "scene": {
+      "set": "forest",
+      "actors": [],
+      "fx": [],
+      "insert": {
+       "prop": "lantern"
+      }
+     },
+     "camera": {
+      "view": "close",
+      "move": "still"
+     }
+    },
+    {
+     "n": 4,
+     "purpose": "build",
+     "new": "information",
+     "what_is_new": "मुखिया ने भारी लाठी कस ली",
+     "narration": "मुखिया रघु ने गुस्से में, अपनी भारी लाठी कस ली।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "मुखिया रघु ने गुस्से में, अपनी भारी लाठी कस ली।"
+      }
+     ],
+     "action": "Raghu grips his heavy stick tightly",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "raghu",
+        "x": 0.6,
+        "do": "stand",
+        "mood": "angry",
+        "hold": "stick"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "raghu"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 5,
+     "purpose": "race",
+     "new": "decision",
+     "what_is_new": "मुखिया वार करने चुपके से बढ़ा",
+     "narration": "मुखिया छिपकर, उस सफ़ेद साए पर वार करने आगे बढ़ा।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "मुखिया छिपकर, उस सफ़ेद साए पर वार करने आगे बढ़ा।"
+      }
+     ],
+     "action": "Raghu sneaks up behind Kamla",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "raghu",
+        "x": 0.35,
+        "do": "sneak",
+        "mood": "angry",
+        "to": 0.52,
+        "hold": "stick"
+       },
+       {
+        "name": "kamla",
+        "x": 0.68,
+        "do": "stand",
+        "mood": "calm",
+        "face": "left"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "wide",
+      "move": "pull"
+     }
+    },
+    {
+     "n": 6,
+     "purpose": "first_reveal",
+     "new": "obstacle",
+     "what_is_new": "रोहित झपटकर बीच में आ गया",
+     "narration": "लाठी उठ चुकी थी, तभी रोहित झपटकर बीच में आ गया!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "लाठी उठ चुकी थी, तभी रोहित झपटकर बीच में आ गया!"
+      }
+     ],
+     "action": "Rohit rushes in front of Raghu",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.3,
+        "do": "run",
+        "mood": "shocked",
+        "to": 0.5,
+        "hold": "lantern"
+       },
+       {
+        "name": "raghu",
+        "x": 0.2,
+        "do": "stand",
+        "mood": "angry",
+        "hold": "stick"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohit",
+       "raghu"
+      ],
+      "move": "snap"
+     }
+    },
+    {
+     "n": 7,
+     "purpose": "urgency",
+     "new": "reaction",
+     "what_is_new": "रोहित ने लालटेन उठाकर वार रोका",
+     "narration": "रोहित ने अपनी लालटेन आगे कर, वह वार रोक लिया!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "रोहित ने अपनी लालटेन आगे कर, वह वार रोक लिया!"
+      }
+     ],
+     "action": "Rohit raises his lamp to stop Raghu",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.45,
+        "do": "raise_lamp",
+        "mood": "scared",
+        "hold": "lantern"
+       },
+       {
+        "name": "raghu",
+        "x": 0.62,
+        "do": "stand",
+        "mood": "angry",
+        "hold": "stick",
+        "face": "left"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohit",
+       "raghu"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 8,
+     "purpose": "turn",
+     "new": "information",
+     "what_is_new": "साए ने अपना घूंघट हटा दिया",
+     "narration": "उस औरत ने घबराकर, अपना पर्दा पीछे हटा दिया।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "उस औरत ने घबराकर, अपना पर्दा पीछे हटा दिया।"
+      }
+     ],
+     "action": "The white lady reveals her face",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "kamla",
+        "x": 0.52,
+        "do": "reveal",
+        "mood": "calm",
+        "face": "left"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "kamla"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 9,
+     "purpose": "clue",
+     "new": "information",
+     "what_is_new": "कमला लालटेन जलाकर लोगों को बचाती थी",
+     "narration": "वह औरत लालटेन जलाकर रखती थी, ताकि सब बचे रहें।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "वह औरत लालटेन जलाकर रखती थी, ताकि सब बचे रहें।"
+      }
+     ],
+     "action": "Kamla holds up her lamp calmly",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "kamla",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "calm",
+        "hold": "lantern",
+        "face": "left"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "kamla"
+      ],
+      "move": "still"
+     }
+    },
+    {
+     "n": 10,
+     "purpose": "proof",
+     "new": "information",
+     "what_is_new": "रोहित ने बेकसूर कमला को पहचाना",
+     "narration": "रोहित ने देखा, यह तो सालों पहले निकाली गई कमला थी!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "रोहित ने देखा, यह तो सालों पहले निकाली गई कमला थी!"
+      }
+     ],
+     "action": "Rohit stares in disbelief at Kamla",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.38,
+        "do": "stand",
+        "mood": "shocked",
+        "hold": "lantern"
+       },
+       {
+        "name": "kamla",
+        "x": 0.62,
+        "do": "stand",
+        "mood": "calm",
+        "face": "left"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohit",
+       "kamla"
+      ],
+      "move": "pull"
+     }
+    },
+    {
+     "n": 11,
+     "purpose": "reaction",
+     "new": "reaction",
+     "what_is_new": "मुखिया का चेहरा डर से पीला पड़ा",
+     "narration": "कमला को ज़िंदा देखकर, मुखिया का चेहरा पीला पड़ गया।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "कमला को ज़िंदा देखकर, मुखिया का चेहरा पीला पड़ गया।"
+      }
+     ],
+     "action": "Raghu steps back terrified",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "raghu",
+        "x": 0.5,
+        "do": "back_away",
+        "mood": "scared",
+        "to": 0.35,
+        "hold": "stick"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "raghu"
+      ],
+      "move": "snap"
+     }
+    },
+    {
+     "n": 12,
+     "purpose": "final_reveal",
+     "new": "information",
+     "what_is_new": "भूत का साया बेदखल की गई वैद्य निकली",
+     "narration": "सफ़ेद साया कोई भूत नहीं, बेदखल की गई कमला है!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "सफ़ेद साया कोई भूत नहीं, बेदखल की गई कमला है!"
+      }
+     ],
+     "action": "Kamla stands proudly in her white shawl",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "kamla",
+        "x": 0.5,
+        "do": "point",
+        "mood": "calm",
+        "face": "right"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "kamla"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 13,
+     "purpose": "build",
+     "new": "obstacle",
+     "what_is_new": "आगे टूटी और खतरनाक खाई थी",
+     "narration": "आगे पत्थरों के पास, एक गहरी खौफनाक खाई थी!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "आगे पत्थरों के पास, एक गहरी खौफनाक खाई थी!"
+      }
+     ],
+     "action": "Rohit looks down into the crumbling pit",
+     "scene": {
+      "set": "pit",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "shocked",
+        "hold": "lantern"
+       }
+      ],
+      "fx": [
+       "dark"
+      ]
+     },
+     "camera": {
+      "view": "wide",
+      "move": "push"
+     }
+    },
+    {
+     "n": 14,
+     "purpose": "emotion",
+     "new": "reaction",
+     "what_is_new": "रोहित को समझ आया भूत का डर धोखा था",
+     "narration": "रोहित सब समझ गया, भूत का डर सिर्फ एक धोखा था।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "रोहित सब समझ गया, भूत का डर सिर्फ एक धोखा था।"
+      }
+     ],
+     "action": "Rohit looks respectfully at Kamla",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.45,
+        "do": "stand",
+        "mood": "calm",
+        "hold": "lantern"
+       },
+       {
+        "name": "kamla",
+        "x": 0.6,
+        "do": "stand",
+        "mood": "calm",
+        "face": "left"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohit",
+       "kamla"
+      ],
+      "move": "pull"
+     }
+    },
+    {
+     "n": 15,
+     "purpose": "lesson",
+     "new": "information",
+     "what_is_new": "झूठ का पर्दा हटने पर सच आता है",
+     "narration": "झूठ का पर्दा चाहे जितना हो, सच सामने आ जाता है।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "झूठ का पर्दा चाहे जितना हो, सच सामने आ जाता है।"
+      }
+     ],
+     "action": "Kamla stands calmly in lantern glow",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "kamla",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "calm",
+        "hold": "lantern"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "kamla"
+      ],
+      "move": "still"
+     }
+    },
+    {
+     "n": 16,
+     "purpose": "cliffhanger",
+     "new": "obstacle",
+     "what_is_new": "मुखिया हमला करने के लिए आगे बढ़ता है",
+     "narration": "क्या मुखिया अपना पुराना गुनाह छिपाने के लिए हमला कर देगा?",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "क्या मुखिया अपना पुराना गुनाह छिपाने के लिए हमला कर देगा?"
+      }
+     ],
+     "action": "Raghu reaches violently with his stick in anger",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "raghu",
+        "x": 0.5,
+        "do": "reach",
+        "mood": "angry",
+        "hold": "stick"
+       }
+      ],
+      "fx": [
+       "dark"
+      ],
+      "scare": true
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "raghu"
+      ],
+      "move": "snap"
+     }
+    }
+   ]
   }
  },
  "history": [
