@@ -4,10 +4,764 @@
   "haveli_3",
   "haveli_4"
  ],
- "plan": null,
+ "plan": {
+  "id": "jangal-ki-laalten",
+  "series_title": "काली पगडंडी का राज",
+  "premise": "A young man ventures into a dreaded forest to uncover why a silent woman in white stalks the misty trail every midnight.",
+  "secret": "Five years ago, village elder Raghu forged deeds to steal the fertile forest grove belonging to the kind herbalist Kamla, driving her out under the accusation of witchcraft. Living in hiding among the old ruins, Kamla dressed in white with a lantern to frighten travelers away from a deadly, crumbling ravine edge while secretly foraging herbs to heal sick village children. Raghu perpetuated the ghost rumors to keep everyone away from the land he illegally seized and the evidence of his fraud hidden in the woods. When Kamla saves Rohit's brother with herbal medicine, the truth of Raghu's greed is finally unmasked.",
+  "cast": {
+   "rohit": {
+    "type": "man",
+    "color": "blue"
+   },
+   "raghu": {
+    "type": "old_man",
+    "color": "brown",
+    "turban": "red",
+    "moustache": true
+   },
+   "kamla": {
+    "type": "white_lady",
+    "color": "white"
+   },
+   "mohan": {
+    "type": "boy",
+    "color": "yellow"
+   }
+  },
+  "parts": [
+   {
+    "part": 1,
+    "title": "आधी रात की लालटेन",
+    "reveal": "जंगल का साया किसी पर हमला करने नहीं, बल्कि कोई निशानी ढूंढने आता है।",
+    "cliffhanger": "क्या वह साया रोहित को कोई चेतावनी देना चाहता था?",
+    "what_happens": "Rohit enters the foggy forest path to investigate why his younger brother Mohan fell unconscious after seeing a phantom there. Near the ancient stones, a lantern flickers and a silent figure in white glides swiftly toward Rohit. Instead of harming him, she snatches Mohan's dropped slipper from Rohit's hand and drops a fresh herbal root on the ground. As the figure vanishes into the trees, Rohit realizes the ghost deliberately left behind a cure for Mohan's mysterious sickness."
+   },
+   {
+    "part": 2,
+    "title": "मुखिया का डर",
+    "reveal": "गाँव का मुखिया साए से डरता नहीं, बल्कि उससे कुछ छिपा रहा है।",
+    "cliffhanger": "मुखिया आधी रात को अकेले जंगल की तरफ क्यों भागा?",
+    "what_happens": "Rohit returns to the village lane and shows the medicinal root to elder Raghu, asking who could have grown it in the deep woods. Raghu turns pale upon seeing the rare herb and angrily forbids Rohit from ever returning to the forest. Suspicious of Raghu's panic, Rohit keeps watch outside Raghu's house as darkness falls. Rohit spots Raghu sneaking into the fog with a heavy stick, determined to hunt down whatever is in the woods."
+   },
+   {
+    "part": 3,
+    "title": "पत्थरों के पीछे का सच",
+    "reveal": "सफेद साया कोई भूत नहीं, बल्कि सालों पहले बेदखल की गई वैद्य है।",
+    "cliffhanger": "क्या मुखिया अपना पुराना गुनाह छिपाने के लिए हमला कर देगा?",
+    "what_happens": "Rohit follows Raghu through the dark forest to a crumbling pit where the lantern glow appears once more. Raghu raises his stick to strike the white figure from behind, but Rohit rushes forward with his lamp and stops the blow. The woman in white pushes back her veil, revealing the weathered face of Kamla, the village herbalist banished years ago. Kamla points down the path, showing that she keeps the lantern lit solely to stop villagers from falling into the sudden landslide chasm."
+   },
+   {
+    "part": 4,
+    "title": "लालच का अंत",
+    "reveal": "भूत का खौफ असल में मुखिया की जमीन हड़पने की साजिश थी।",
+    "what_happens": "Kamla reveals a hidden tin box among the stones containing the forged ownership papers Raghu used to steal her land and exile her. Realizing his fraud is exposed, Raghu collapses in guilt as Rohit vows to bring the village to witness the truth. Kamla's herb completely restores Mohan's health, proving her lifelong devotion to protecting the villagers. The forest ghost story ends forever as the village welcomes Kamla back to her rightful home."
+   }
+  ]
+ },
  "part": 1,
  "told": [],
- "ready": {},
+ "ready": {
+  "jangal-ki-laalten:1": {
+   "title": "आधी रात की लालटेन",
+   "series_title": "काली पगडंडी का राज",
+   "caption": "क्या काले जंगल में दिखने वाला साया वाकई भूत था? 🕯️ Part 1/4\nरोहित को जंगल में क्या मिला? अपना अंदाज़ा बताइए!\n#RozEkKahani #HindiKahani #HorrorStory #Mystery",
+   "cast": {
+    "rohit": {
+     "type": "man",
+     "color": "blue"
+    },
+    "raghu": {
+     "type": "old_man",
+     "color": "brown",
+     "turban": "red",
+     "moustache": true
+    },
+    "kamla": {
+     "type": "white_lady",
+     "color": "white"
+    },
+    "mohan": {
+     "type": "boy",
+     "color": "yellow"
+    }
+   },
+   "series": {
+    "id": "jangal-ki-laalten",
+    "part": 1,
+    "of": 4,
+    "parts": [
+     {
+      "part": 1,
+      "title": "आधी रात की लालटेन",
+      "reveal": "जंगल का साया किसी पर हमला करने नहीं, बल्कि कोई निशानी ढूंढने आता है।",
+      "cliffhanger": "क्या वह साया रोहित को कोई चेतावनी देना चाहता था?"
+     },
+     {
+      "part": 2,
+      "title": "मुखिया का डर",
+      "reveal": "गाँव का मुखिया साए से डरता नहीं, बल्कि उससे कुछ छिपा रहा है।",
+      "cliffhanger": "मुखिया आधी रात को अकेले जंगल की तरफ क्यों भागा?"
+     },
+     {
+      "part": 3,
+      "title": "पत्थरों के पीछे का सच",
+      "reveal": "सफेद साया कोई भूत नहीं, बल्कि सालों पहले बेदखल की गई वैद्य है।",
+      "cliffhanger": "क्या मुखिया अपना पुराना गुनाह छिपाने के लिए हमला कर देगा?"
+     },
+     {
+      "part": 4,
+      "title": "लालच का अंत",
+      "reveal": "भूत का खौफ असल में मुखिया की जमीन हड़पने की साजिश थी।"
+     }
+    ]
+   },
+   "beats": {
+    "hook": {
+     "shot": 1,
+     "what": "आधी रात को पगडंडी पर सुलगती लालटेन दिखती है"
+    },
+    "first_reveal": {
+     "shot": 6,
+     "what": "खंडहर के पत्थरों के बीच सफ़ेद साया मंडराता है"
+    },
+    "contrast": {
+     "shot": 5,
+     "what": "पूरे गाँव के खौफ के बावजूद रोहित जंगल बढ़ता है"
+    },
+    "urgency": {
+     "shot": 3,
+     "what": "मोहन की साँसें उखड़ रही हैं"
+    },
+    "proof_action": {
+     "shot": 10,
+     "what": "रोहित काँपते हाथों से मोहन की चप्पल आगे बढ़ाता है"
+    },
+    "final_reveal": {
+     "shot": 12,
+     "what": "साया हमलावर नहीं बल्कि मसीहा निकलता है"
+    },
+    "lesson": {
+     "shot": 15,
+     "what": "हर डरावना साया जान लेने नहीं आता"
+    }
+   },
+   "turning_points": [
+    {
+     "shot": 6,
+     "what": "रोहित को पहली बार सफ़ेद साया दिखाई देता है"
+    },
+    {
+     "shot": 9,
+     "what": "घने कोहरे ने एक पल में पूरा रास्ता निगल लिया"
+    },
+    {
+     "shot": 12,
+     "what": "साया दुश्मन नहीं बल्कि मसीहा निकलता है"
+    }
+   ],
+   "clue": {
+    "shot": 8,
+    "evidence": "ताज़ी जड़ी-बूटी",
+    "why": "The shadow holding a fresh herbal root shows it is a healer gathering medicine rather than an evil spirit"
+   },
+   "shots": [
+    {
+     "n": 1,
+     "purpose": "hook",
+     "new": "information",
+     "what_is_new": "आधी रात को पगडंडी पर लालटेन जलती है",
+     "narration": "आधी रात... काली पगडंडी पर सुलगती लालटेन!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "आधी रात... काली पगडंडी पर सुलगती लालटेन!"
+      }
+     ],
+     "action": "A lone lantern light shines through fog near forest path",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.2,
+        "do": "walk",
+        "mood": "worried",
+        "to": 0.35,
+        "hold": "lantern"
+       }
+      ],
+      "fx": [
+       "fog"
+      ]
+     },
+     "camera": {
+      "view": "wide",
+      "move": "push"
+     }
+    },
+    {
+     "n": 2,
+     "purpose": "stakes",
+     "new": "consequence",
+     "what_is_new": "साया देखते ही मोहन गिर पड़ा",
+     "narration": "उस सफ़ेद साए को देखते ही... मोहन तड़पकर गिर पड़ा!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "उस सफ़ेद साए को देखते ही... मोहन तड़पकर गिर पड़ा!"
+      }
+     ],
+     "action": "Mohan lies weak while Rohit looks worried",
+     "scene": {
+      "set": "lane",
+      "actors": [
+       {
+        "name": "mohan",
+        "x": 0.3,
+        "do": "crouch",
+        "mood": "scared"
+       },
+       {
+        "name": "rohit",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "worried"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "mohan",
+       "rohit"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 3,
+     "purpose": "urgency",
+     "new": "obstacle",
+     "what_is_new": "मोहन की साँसें उखड़ रही हैं",
+     "narration": "मोहन की साँसें उखड़ रही थीं... वक्त खत्म हो रहा था!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "मोहन की साँसें उखड़ रही थीं... वक्त खत्म हो रहा था!"
+      }
+     ],
+     "action": "Rohit bends over Mohan in anxiety",
+     "scene": {
+      "set": "lane",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.4,
+        "do": "crouch",
+        "mood": "scared"
+       },
+       {
+        "name": "mohan",
+        "x": 0.25,
+        "do": "crouch",
+        "mood": "sad"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "rohit"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 4,
+     "purpose": "decision",
+     "new": "decision",
+     "what_is_new": "रोहित खौफनाक जंगल में उतरा",
+     "narration": "भाई की जान बचाने... रोहित अकेले खौफनाक जंगल में उतरा।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "भाई की जान बचाने... रोहित अकेले खौफनाक जंगल में उतरा।"
+      }
+     ],
+     "action": "Rohit holds lantern and decides to walk into dark woods",
+     "scene": {
+      "set": "lane",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.45,
+        "do": "walk",
+        "mood": "worried",
+        "to": 0.65,
+        "hold": "lantern"
+       }
+      ],
+      "fx": [
+       "dark"
+      ]
+     },
+     "camera": {
+      "view": "wide",
+      "move": "pull"
+     }
+    },
+    {
+     "n": 5,
+     "purpose": "contrast",
+     "new": "reaction",
+     "what_is_new": "रोहित गाँव के खौफ की तरफ बढ़ा",
+     "narration": "पूरा गाँव जहाँ जाने से काँपता था... रोहित वहीं बढ़ा।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "पूरा गाँव जहाँ जाने से काँपता था... रोहित वहीं बढ़ा।"
+      }
+     ],
+     "action": "Rohit sneaks carefully among eerie forest stones",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.3,
+        "do": "sneak",
+        "mood": "worried",
+        "to": 0.45,
+        "hold": "lantern"
+       }
+      ],
+      "fx": [
+       "fog"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohit"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 6,
+     "purpose": "first_reveal",
+     "new": "information",
+     "what_is_new": "खंडहर के पास सफ़ेद साया दिखा",
+     "narration": "खंडहर के पत्थरों के बीच... सफ़ेद साया मंडरा रहा था!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "खंडहर के पत्थरों के बीच... सफ़ेद साया मंडरा रहा था!"
+      }
+     ],
+     "action": "Kamla in white glides softly near old stones",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.25,
+        "do": "stand",
+        "mood": "shocked",
+        "hold": "lantern"
+       },
+       {
+        "name": "kamla",
+        "x": 0.65,
+        "do": "glide",
+        "mood": "calm",
+        "to": 0.55
+       }
+      ],
+      "fx": [
+       "fog"
+      ]
+     },
+     "camera": {
+      "view": "wide",
+      "move": "snap"
+     }
+    },
+    {
+     "n": 7,
+     "purpose": "reaction",
+     "new": "reaction",
+     "what_is_new": "साया झपट्टा मारकर बढ़ा",
+     "narration": "साया मुड़ा... और झपट्टा मारते हुए रोहित की तरफ बढ़ा!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "साया मुड़ा... और झपट्टा मारते हुए रोहित की तरफ बढ़ा!"
+      }
+     ],
+     "action": "Kamla lunges forward swiftly while Rohit steps back",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "kamla",
+        "x": 0.48,
+        "do": "lunge",
+        "mood": "calm",
+        "to": 0.42
+       },
+       {
+        "name": "rohit",
+        "x": 0.2,
+        "do": "back_away",
+        "mood": "scared",
+        "to": 0.12,
+        "hold": "lantern"
+       }
+      ],
+      "fx": [
+       "fog"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohit",
+       "kamla"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 8,
+     "purpose": "clue",
+     "new": "information",
+     "what_is_new": "साए के हाथ में ताज़ी जड़ी-बूटी दिखी",
+     "narration": "साए के काँपते हाथों में... एक ताज़ी जड़ी-बूटी थी!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "साए के काँपते हाथों में... एक ताज़ी जड़ी-बूटी थी!"
+      }
+     ],
+     "action": "Kamla stands silently holding an herb root in her hand",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "kamla",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "calm"
+       },
+       {
+        "name": "rohit",
+        "x": 0.2,
+        "do": "stand",
+        "mood": "thinking"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "kamla"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 9,
+     "purpose": "obstacle",
+     "new": "obstacle",
+     "what_is_new": "कोहरे ने रास्ता निगल लिया",
+     "narration": "घने कोहरे ने... एक पल में पूरा रास्ता निगल लिया!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "घने कोहरे ने... एक पल में पूरा रास्ता निगल लिया!"
+      }
+     ],
+     "action": "Rohit shields his face as fog grows dense",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.35,
+        "do": "cover_face",
+        "mood": "scared",
+        "hold": "lantern"
+       }
+      ],
+      "fx": [
+       "fog",
+       "dark"
+      ]
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "rohit"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 10,
+     "purpose": "proof",
+     "new": "decision",
+     "what_is_new": "रोहित ने मोहन की चप्पल बढ़ाई",
+     "narration": "काँपते हाथों से... रोहित ने मोहन की चप्पल आगे बढ़ाई।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "काँपते हाथों से... रोहित ने मोहन की चप्पल आगे बढ़ाई।"
+      }
+     ],
+     "action": "Rohit holds out Mohan's slipper trembling",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.3,
+        "do": "reach",
+        "mood": "scared",
+        "hold": "slipper"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohit"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 11,
+     "purpose": "evidence",
+     "new": "consequence",
+     "what_is_new": "साए ने जड़ी-बूटी छोड़ दी",
+     "narration": "साया हवा में ओझल हुआ... और ज़मीन पर जड़ी छोड़ गया!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "साया हवा में ओझल हुआ... और ज़मीन पर जड़ी छोड़ गया!"
+      }
+     ],
+     "action": "Kamla glides away into the fog, leaving behind a fresh herb root",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "kamla",
+        "x": 0.45,
+        "do": "glide",
+        "mood": "calm",
+        "to": 0.65
+       },
+       {
+        "name": "rohit",
+        "x": 0.25,
+        "do": "stand",
+        "mood": "shocked"
+       }
+      ],
+      "fx": [
+       "fog"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "kamla",
+       "rohit"
+      ],
+      "move": "snap"
+     }
+    },
+    {
+     "n": 12,
+     "purpose": "final_reveal",
+     "new": "information",
+     "what_is_new": "साया हमलावर नहीं मसीहा निकला",
+     "narration": "वह साया हमलावर नहीं... मोहन का मसीहा निकला!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "वह साया हमलावर नहीं... मोहन का मसीहा निकला!"
+      }
+     ],
+     "action": "Rohit kneels down seeing the fresh herbal root left on ground",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.35,
+        "do": "crouch",
+        "mood": "thinking"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "rohit"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 13,
+     "purpose": "evidence2",
+     "new": "information",
+     "what_is_new": "जड़ी में मोहन का इलाज था",
+     "narration": "उस जड़ी में... मोहन की बची हुई साँसों का इलाज था।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "उस जड़ी में... मोहन की बची हुई साँसों का इलाज था।"
+      }
+     ],
+     "action": "Rohit looks at the herb root with relief",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.4,
+        "do": "crouch",
+        "mood": "happy"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "rohit"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 14,
+     "purpose": "turn",
+     "new": "decision",
+     "what_is_new": "रोहित ने जड़ी उठा ली",
+     "narration": "रोहित ने झपटकर... वह जादुई जड़ी उठा ली।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "रोहित ने झपटकर... वह जादुई जड़ी उठा ली।"
+      }
+     ],
+     "action": "Rohit gathers the herb carefully into his hand",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.42,
+        "do": "crouch",
+        "mood": "calm"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohit"
+      ],
+      "move": "pull"
+     }
+    },
+    {
+     "n": 15,
+     "purpose": "lesson",
+     "new": "information",
+     "what_is_new": "हर साया जान लेने नहीं आता",
+     "narration": "हर डरावना साया... जान लेने नहीं आता।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "हर डरावना साया... जान लेने नहीं आता।"
+      }
+     ],
+     "action": "Rohit stands up holding lantern, looking deeply into trees",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.45,
+        "do": "stand",
+        "mood": "thinking",
+        "hold": "lantern"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohit"
+      ],
+      "move": "pull"
+     }
+    },
+    {
+     "n": 16,
+     "purpose": "cliffhanger",
+     "new": "information",
+     "what_is_new": "जंगल में असली ख़तरा अब भी मंडरा रहा था",
+     "narration": "साया तो गायब हो गया... पर झाड़ियों में आँखें किसकी चमक रही थीं?",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "साया तो गायब हो गया... पर झाड़ियों में आँखें किसकी चमक रही थीं?"
+      }
+     ],
+     "action": "Darkness settles over woods as glowing eyes appear behind Rohit",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "scared",
+        "look_back": true
+       }
+      ],
+      "fx": [
+       "dark",
+       "eyes"
+      ],
+      "scare": true
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohit"
+      ],
+      "move": "push"
+     }
+    }
+   ]
+  }
+ },
  "history": [
   "हवेली की भूतनी: a mute old woman mistaken for a ghost, a lost daughter, a guilty village head, an old well"
  ],
