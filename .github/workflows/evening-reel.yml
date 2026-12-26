@@ -23,7 +23,7 @@ concurrency:
 jobs:
   evening:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     env:
       BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
       CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
@@ -116,20 +116,20 @@ jobs:
             '{id:$id,run_id:$run,msg_id:$msg,title:$title,caption:$caption,hold:$hold,evening:true}' > out/ready.json
           curl -sS --fail-with-body --retry 3 --retry-all-errors -X POST "https://rozekkahani-bot.shah099880.workers.dev/video-ready" -H "X-Studio-Secret: ${SIG}" -H "content-type: application/json" --data-binary @out/ready.json
 
-      - name: Write the next part one day early
+      - name: Write the coming parts early (up to 5 evenings ahead, at most 2 parts a day)
         if: github.event_name == 'repository_dispatch'
         continue-on-error: true
+        timeout-minutes: 40
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: |
-          cd mystery && python episode.py prewrite ../out/state.json ../out/story.json ../out/next.txt
-          if [ -s ../out/next.txt ]; then curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=✍️ Prepared for a coming evening (read it if you like):"$'\n\n'"$(head -c 6000 ../out/next.txt)" | cut -c1-120; fi
+          GEMINI_BUDGET_S: "1800"
+        run: bash mystery/ahead.sh out/state.json out/story.json
 
       - name: Save the serial's memory
         if: always() && github.event_name == 'repository_dispatch' && hashFiles('out/state.json') != ''
         run: |
           if git fetch -q --depth 1 origin evening-state 2>/dev/null; then git show FETCH_HEAD:state.json > out/latest.json; python mystery/episode.py merge out/state.json out/latest.json; else cp out/state.json out/latest.json; fi
-          bash mystery/save_state.sh out/latest.json "next part prepared"
+          bash mystery/save_state.sh out/latest.json "next parts prepared"
 
       - name: Tell Telegram if something failed
         if: failure()

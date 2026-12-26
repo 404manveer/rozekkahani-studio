@@ -1,0 +1,42 @@
+name: Write evening parts ahead
+
+# Only writes story text for coming evenings (free Gemini key) and saves it on the branch evening-state. Makes no reel and posts nothing.
+# "Evening reel" does the same by itself every day; run this by hand when the stock is low.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write      # only for the small memory file on the branch evening-state
+
+concurrency:
+  group: evening-reel
+  cancel-in-progress: false
+
+jobs:
+  write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Read the serial's memory
+        run: mkdir -p out && git fetch -q --depth 1 origin evening-state && git show FETCH_HEAD:state.json > out/state.json
+
+      - name: Write the coming parts
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_BUDGET_S: "1800"
+        run: bash mystery/ahead.sh out/state.json -
+
+      - name: Save the serial's memory
+        if: always() && hashFiles('out/state.json') != ''
+        run: |
+          git fetch -q --depth 1 origin evening-state && git show FETCH_HEAD:state.json > out/latest.json
+          python mystery/episode.py merge out/state.json out/latest.json
+          bash mystery/save_state.sh out/latest.json "next parts prepared"

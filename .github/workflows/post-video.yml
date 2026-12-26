@@ -11,7 +11,7 @@ permissions:
 jobs:
   post:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     env:
       BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
       CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
@@ -39,6 +39,10 @@ jobs:
           curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${CHAT_ID}" \
             --data-urlencode "text=$(cat out/post_result.txt)"
+
+      - name: Install ffmpeg (post_instagram.py makes clean copies and retries by itself)
+        continue-on-error: true
+        run: which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
 
       - name: Publish Reel to Instagram
         continue-on-error: true   # an Instagram problem never blocks the Facebook post

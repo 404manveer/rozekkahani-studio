@@ -1,77 +1,41 @@
 name: Instagram diagnose
-# Harmless test: uploads a short clip to Instagram as a container ONLY. It never publishes anything.
+
+# Harmless test: uploads a finished video to Instagram as a container ONLY, in every copy post_instagram.py knows. It never publishes anything.
 on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "run id of the 'Ending test on a finished video' run"
+        description: "run id of the job that made the video (Evening reel or Make video)"
         required: true
         type: string
+
 permissions:
   actions: read
   contents: read
+
 jobs:
   diag:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
       CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
       GH_TOKEN: ${{ github.token }}
       RUN_ID: ${{ inputs.run_id }}
-      FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
-      FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
     steps:
       - uses: actions/checkout@v5
-      - name: Make short test clips
+      - name: Download the video
         run: |
-          sudo apt-get install -y -qq ffmpeg >/dev/null
-          mkdir -p dl out
-          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n ending-test -D dl
-          F=$(find dl -name final.mp4 | head -1); test -n "$F"
-          ffprobe -v error -show_entries format=duration,size,bit_rate:stream=codec_name,profile,width,height,r_frame_rate,pix_fmt,sample_rate,channels -of compact "$F"
-          D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$F"); echo "duration $D"
-          ENC="-vf scale=720:1280 -c:v libx264 -profile:v main -pix_fmt yuv420p -r 30 -b:v 2M -movflags +faststart"
-          AUD="-c:a aac -b:a 128k -ar 44100 -ac 2"
-          ffmpeg -y -v error -t 45 -i "$F" $ENC $AUD out/c_first45.mp4
-          ffmpeg -y -v error -t 70 -i "$F" $ENC $AUD out/c_first70.mp4
-          ffmpeg -y -v error -ss $(python3 -c "print(max(0,float('$D')-25))") -i "$F" $ENC $AUD out/c_last25.mp4
-          ffmpeg -y -v error -i "$F" $ENC -an out/c_full_noaudio.mp4
-          ls -l out
-      - name: Test containers (no publishing)
-        run: |
-          python3 - <<'PY'
-          import json, os, time, urllib.parse, urllib.request, urllib.error
-          G="https://graph.facebook.com/v26.0"; T=os.environ["FB_PAGE_TOKEN"].strip(); P=os.environ["FB_PAGE_ID"].strip()
-          def call(m,u,data=None,headers=None,body=None):
-              h=dict(headers or {})
-              if data is not None:
-                  body=urllib.parse.urlencode(data).encode(); h["content-type"]="application/x-www-form-urlencoded"
-              try:
-                  with urllib.request.urlopen(urllib.request.Request(u,data=body,headers=h,method=m),timeout=300) as r: return json.load(r)
-              except urllib.error.HTTPError as e: return {"error":e.read().decode()[:400]}
-          lines=[]
-          info=call("GET",f"{G}/{P}?"+urllib.parse.urlencode({"fields":"instagram_business_account","access_token":T}))
-          ig=(info.get("instagram_business_account") or {}).get("id"); lines.append(f"IG account id found: {bool(ig)}")
-          acc=call("GET",f"{G}/{ig}?"+urllib.parse.urlencode({"fields":"username,media_count,followers_count","access_token":T})); lines.append("IG account: "+json.dumps(acc)[:250])
-          lim=call("GET",f"{G}/{ig}/content_publishing_limit?"+urllib.parse.urlencode({"fields":"quota_usage,config","access_token":T})); lines.append("Publishing limit: "+json.dumps(lim)[:250])
-          for name in ["c_first45","c_first70","c_last25","c_full_noaudio"]:
-              c=call("POST",f"{G}/{ig}/media",data={"media_type":"REELS","upload_type":"resumable","caption":"test","access_token":T})
-              cid=c.get("id")
-              if not cid:
-                  lines.append(f"{name}: no container {json.dumps(c)[:150]}"); continue
-              d=open(f"out/{name}.mp4","rb").read()
-              up=call("POST",f"https://rupload.facebook.com/ig-api-upload/v26.0/{cid}",headers={"Authorization":"OAuth "+T,"offset":"0","file_size":str(len(d))},body=d)
-              st={}
-              for _ in range(18):
-                  time.sleep(10); st=call("GET",f"{G}/{cid}?"+urllib.parse.urlencode({"fields":"status_code,status","access_token":T}))
-                  if st.get("status_code") in ("FINISHED","ERROR","EXPIRED") or "error" in st: break
-              lines.append(f"{name} ({len(d)/1e6:.1f} MB): {st.get('status_code')} {str(st.get('status'))[:90]}")
-          open("out/diag.txt","w",encoding="utf-8").write("🔎 Instagram test (nothing was published)\n"+"\n".join(lines)); print("\n".join(lines))
-          PY
+          mkdir -p dl out; which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -D dl
+          F=$(find dl -name final.mp4 | head -1); test -n "$F"; cp "$F" out/final.mp4; ls -l out/final.mp4
+      - name: Test every copy (no publishing)
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+        run: PAYLOAD='{"caption":"test"}' python3 scripts/post_instagram.py --test
       - name: Tell Telegram
         if: always()
         run: |
-          [ -f out/diag.txt ] || echo "Instagram test did not finish. Open GitHub Actions to see why." > out/diag.txt
-          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
-            --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$(cat out/diag.txt)"
+          [ -f out/ig_result.txt ] || echo "Instagram test did not finish. Open GitHub Actions to see why." > out/ig_result.txt
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$(cat out/ig_result.txt)" | cut -c1-60

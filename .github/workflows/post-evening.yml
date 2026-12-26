@@ -16,7 +16,7 @@ concurrency:
 jobs:
   post:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     env:
       BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
       CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
@@ -48,15 +48,9 @@ jobs:
         run: |
           curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$(cat out/post_result.txt)"
 
-      - name: Make an Instagram-safe copy (720p, clean sound - the version Instagram accepted on 25 Dec)
+      - name: Install ffmpeg (post_instagram.py makes clean copies and retries by itself)
         continue-on-error: true
-        run: |
-          sudo apt-get install -y -qq ffmpeg >/dev/null; mv out/final.mp4 out/original.mp4
-          ffmpeg -y -v error -i out/original.mp4 -an -vf "scale=720:1280,setsar=1" -c:v libx264 -profile:v main -pix_fmt yuv420p -r 30 -b:v 2500k -maxrate 3000k -bufsize 6M -movflags +faststart out/v.mp4
-          VD=$(ffprobe -v error -show_entries stream=duration -select_streams v:0 -of csv=p=0 out/v.mp4)
-          ffmpeg -y -v error -i out/original.mp4 -vn -af "aresample=44100:async=1:first_pts=0,aformat=sample_fmts=s16:channel_layouts=stereo" -t "$VD" out/a.wav
-          ffmpeg -y -v error -i out/a.wav -c:a aac -b:a 128k -ar 44100 -ac 2 out/a.m4a
-          ffmpeg -y -v error -i out/v.mp4 -i out/a.m4a -map 0:v:0 -map 1:a:0 -c copy -shortest -movflags +faststart out/final.mp4
+        run: which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
 
       - name: Publish on Instagram
         continue-on-error: true
