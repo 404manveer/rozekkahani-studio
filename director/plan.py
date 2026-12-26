@@ -108,7 +108,7 @@ def build(story_txt):
             gemini_prompt=prm, negative=neg, animation=anim, sfx=[], transition=tr,
             timing=dict(words=words(nar), est_seconds=round(max(3.0, 0.6 + words(nar) / 2.8 + 1.15), 1)), acceptance=accept))
     return dict(title=S["title"], language="hi", style=S["style"], shots=shots,
-                continuity=dict(characters=cont_chars, objects={}, timeline=timeline), closing_card=dict(component="magical-night-outro", page_name="Roz Ek Kahani", narration="लाइक और फ़ॉलो कर लीजिए, कल मिलते हैं, रोज़ एक कहानी में।", profile_photo=True, subtitles=False, on_screen_text=["Roz Ek Kahani"]))
+                continuity=dict(characters=cont_chars, objects={}, timeline=timeline), closing_card=dict(component="magical-night-outro", page_name="Dadi Ki Kahani", narration="लाइक और फ़ॉलो कर लीजिए, कल मिलते हैं, दादी की कहानी में।", profile_photo=True, subtitles=False, on_screen_text=["Dadi Ki Kahani"]))
 def choose_transition(i, n, prompt, shots, prev, blooms):
     """Pick by what the story does at this cut (see presets/transitions.json). Looks at the NEXT shot."""
     if i >= n - 1: return "dolly"

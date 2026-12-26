@@ -1,11 +1,11 @@
-# magical-night-outro: permanent closing card of "Roz Ek Kahani" (approved 2026-12-25 by the owner)
+# magical-night-outro: permanent closing card of "Dadi Ki Kahani" (approved 2026-12-25 by the owner)
 
 Every Reel ends with this card. It is the visual signature of the channel. Do not change it without the owner's approval.
 
 ## Look
 - Dark midnight-blue gradient sky, subtle golden stars, a few slow golden particles (seeded, so every render is identical).
 - The REAL Facebook page profile picture (`profile.png`) in the centre, round, never stretched, with a soft warm golden glow that breathes slowly.
-- Page name "Roz Ek Kahani" (English, golden) directly below it. This is the ONLY text on the card.
+- Page name "Dadi Ki Kahani" (English, golden) directly below it. This is the ONLY text on the card.
 - Calm, minimal, cinematic bedtime feel. No flashing, no hard zoom, no heavy particles.
 
 ## Motion
@@ -13,7 +13,7 @@ Every Reel ends with this card. It is the visual signature of the channel. Do no
 - Stars twinkle slowly, particles drift up, glow breathes. Smooth fade-out at the very end.
 
 ## Sound
-- Only the spoken line (Kokoro voice hf_alpha, speed 0.95): "लाइक और फ़ॉलो कर लीजिए, कल मिलते हैं, रोज़ एक कहानी में।" (spelling फ़ॉलो chosen by the owner, because फॉलो is read as "fallow").
+- Only the spoken line (Kokoro voice hf_alpha, speed 0.95): "लाइक और फ़ॉलो कर लीजिए, कल मिलते हैं, दादी की कहानी में।" (spelling फ़ॉलो chosen by the owner, because फॉलो is read as "fallow").
 - No whoosh, no sound effects, no music (the owner said music only if appropriate; none for now).
 - The card lasts: 1.7 s lead + length of the real narration + 1.5 s tail, so the voice is never cut off.
 

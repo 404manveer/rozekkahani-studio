@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Roz Ek Kahani: one command from a story to final.mp4, with no human step.
+"""Dadi Ki Kahani: one command from a story to final.mp4, with no human step.
     python make.py story.json [--out final.mp4] [--work work] [--no-gemini] [--workers 4]
 Steps: narration (measured) -> timing -> per shot: cut-outs, automatic rig, background fill, animated layers ->
 per-shot checks (failed shot = plain camera move) -> HyperFrames render -> hole check (re-render once if needed) ->

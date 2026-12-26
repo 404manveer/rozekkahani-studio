@@ -1,4 +1,4 @@
-"""magical-night-outro: the permanent branded closing card of Roz Ek Kahani.
+"""magical-night-outro: the permanent branded closing card of Dadi Ki Kahani.
 Everything is drawn in code (no Gemini picture): midnight-blue gradient, golden stars, slow golden particles,
 the real Facebook profile picture with a breathing warm glow, and the page name below it.
 The only text on screen is the page name. The spoken closing line is audio only (no subtitles)."""

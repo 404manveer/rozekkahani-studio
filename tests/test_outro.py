@@ -4,9 +4,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OD = os.path
 import validate, magical_night_outro as mno
 def test_component_is_valid(): assert validate.check() == []
 def test_only_page_name_on_screen():
-    assert json.load(open(os.path.join(OD, "config.json"), encoding="utf-8"))["text_on_screen"] == ["Roz Ek Kahani"]
+    assert json.load(open(os.path.join(OD, "config.json"), encoding="utf-8"))["text_on_screen"] == ["Dadi Ki Kahani"]
 def test_closing_line_is_the_approved_one():
-    assert mno.narration_text() == "लाइक और फ़ॉलो कर लीजिए, कल मिलते हैं, रोज़ एक कहानी में।"
+    assert mno.narration_text() == "लाइक और फ़ॉलो कर लीजिए, कल मिलते हैं, दादी की कहानी में।"
 def test_no_whoosh_no_music_in_config():
     a = mno.load_config()["audio"]; assert not a["whoosh"] and not a["music"]
 def test_duration_follows_the_narration_and_keeps_a_tail():

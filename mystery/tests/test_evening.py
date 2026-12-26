@@ -12,16 +12,35 @@ class FakeW:
     def plan_series(self,h): self.h=h; return dict(id=f"s{len(h)}",series_title=f"T{len(h)}",premise="p",secret="s",cast={},parts=[dict(part=i,reveal="r") for i in(1,2,3,4)])
     def write_part(self,pl,p,t): return dict(title=f"{pl['id']}-{p}",told=t,series_title=pl["series_title"],series=dict(id=pl["id"],part=p,of=4),shots=[dict(narration=f"n{p}")])
     def summary(self,s): return s["shots"][0]["narration"]
-def test_twelve_evenings_in_order(tmp_path):
-    p=str(tmp_path/"s.json"); w=FakeW(); got=[]
-    for _ in range(12): s=E.load(p); st=E.pick(s,W=w); E.prewrite(s,st,W=w); assert E.prewrite(s,st,W=w) is None; E.advance(s,st); E.save(p,s); got.append((st["series"]["id"],st["series"]["part"]))
-    assert got==[("haveli",i) for i in(1,2,3,4)]+[(got[4][0],i) for i in(1,2,3,4)]+[(got[8][0],i) for i in(1,2,3,4)] and got[4][0]!=got[8][0]
-def test_post_now_while_next_part_is_written():
-    w=FakeW(); saved=E.load("none"); got=[]
-    for _ in range(12):
-        st=E.pick(saved,W=w); mine=copy.deepcopy(saved); E.prewrite(mine,st,W=w); E.advance(saved,st)            # posted first ...
-        saved=E.merge(saved,mine); got.append((st["series"]["id"],st["series"]["part"]))                          # ... then the writer saves
-    assert [p for _,p in got]==[1,2,3,4]*3 and len({i for i,_ in got})==3
+def evenings(n,s,w,race=False,busy=()):
+    got=[]; stocks=[]
+    for d in range(n):
+        W2=Busy() if d in busy else w; st=E.pick(s,W=W2)
+        if race: mine=copy.deepcopy(s); E.ahead(mine,st,W=W2); E.advance(s,st); s=E.merge(json.loads(json.dumps(s)),json.loads(json.dumps(mine)))   # "Post now" while the writer is working
+        else: E.ahead(s,st,W=W2); stocks.append(E.stock(s)); E.advance(s,st); s=json.loads(json.dumps(s))
+        got.append((st["series"]["id"],st["series"]["part"]))
+    return got,stocks,s
+class Busy:
+    def plan_series(self,h): raise RuntimeError("503")
+    def write_part(self,*a): raise RuntimeError("503")
+    def summary(self,s): return "x"
+def in_order(got): return [p for _,p in got]==([1,2,3,4]*9)[:len(got)] and len({i for i,_ in got})==-(-len(got)//4)
+def test_twenty_evenings_in_order_and_five_ahead():
+    got,st,_=evenings(20,E.load("none"),FakeW()); assert in_order(got) and min(st[1:])>=4 and max(st)<=5
+def test_post_now_while_parts_are_written(): assert in_order(evenings(20,E.load("none"),FakeW(),race=True)[0])
+def test_gemini_busy_for_four_evenings_changes_nothing(): assert in_order(evenings(20,E.load("none"),FakeW(),busy=(8,9,10,11))[0])
+def test_same_part_is_never_written_twice():
+    w=FakeW(); seen=[]; o=w.write_part; w.write_part=lambda pl,p,t:(seen.append((pl["id"],p)),o(pl,p,t))[1]; evenings(16,E.load("none"),w); assert len(seen)==len(set(seen))
+def test_writer_knows_all_earlier_parts():
+    w=FakeW(); s=E.load("none"); st=E.pick(s); 
+    E.ahead(s,st,W=w,want=7,most=9)
+    assert s["ready"][s["plan"]["id"]+":4"]["told"]=="n1 n2 n3"
+def test_repeated_serial_id_gets_a_new_name():
+    class Same(FakeW):
+        def plan_series(self,h): return dict(FakeW.plan_series(self,h),id="series")
+    got,_,_=evenings(16,E.load("none"),Same()); assert in_order(got)
+def test_skip_uses_the_prepared_serial():
+    w=FakeW(); _,_,s=evenings(5,E.load("none"),w); a=s["plan"]["id"]; b=(s.get("next_plan") or {}).get("id"); st=E.pick(s,True,W=w); assert st["series"]["id"]!=a and (not b or st["series"]["id"]==b) and st["series"]["part"]==1
 def test_rejected_part_is_not_lost(tmp_path): s=E.load("none"); a=E.pick(s); b=E.pick(s); assert a["title"]==b["title"] and s["queue"][0]=="haveli_1"
 def test_posting_twice_counts_once(): s=E.load("none"); a=E.pick(s); assert E.advance(s,a) and not E.advance(s,a) and s["queue"][0]=="haveli_2"
 def test_skip_starts_a_new_serial(): s=E.load("none"); st=E.pick(s,True,W=FakeW()); assert st["series"]["id"]!="haveli" and st["series"]["part"]==1

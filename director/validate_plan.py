@@ -63,8 +63,8 @@ def check(plan):
         for c in s.get("characters", []):
             if ident.get(c["name"]) and ident[c["name"]] not in s["gemini_prompt"].lower(): fails.append((s["shot_id"], f'{c["name"]}: identity description is not copied word-for-word in the prompt (drift risk)'))
     cc = plan.get("closing_card", {})
-    if (cc.get("component") != "magical-night-outro" or not cc.get("profile_photo") or cc.get("on_screen_text") != ["Roz Ek Kahani"] or cc.get("subtitles")
-            or "रोज़ एक कहानी" not in cc.get("narration", "") or "फ़ॉलो" not in cc.get("narration", "")): fails.append(("plan", "closing card is wrong: it must be the magical-night-outro (profile picture, only the page name on screen, no subtitles, approved closing narration)"))
+    if (cc.get("component") != "magical-night-outro" or not cc.get("profile_photo") or cc.get("on_screen_text") != ["Dadi Ki Kahani"] or cc.get("subtitles")
+            or "दादी की कहानी" not in cc.get("narration", "") or "फ़ॉलो" not in cc.get("narration", "")): fails.append(("plan", "closing card is wrong: it must be the magical-night-outro (profile picture, only the page name on screen, no subtitles, approved closing narration)"))
     return fails, warns
 def main():
     plan = json.load(open(sys.argv[1])); fails, warns = check(plan)

@@ -1,4 +1,4 @@
-# AGENTS.md — Roz Ek Kahani production rules (read this first)
+# AGENTS.md — Dadi Ki Kahani production rules (read this first)
 
 This repo makes a daily Hindi kids' cartoon Reel. The owner approves every post on Telegram. Free-tier only; never add paid services without approval.
 
@@ -39,4 +39,5 @@ This repo makes a daily Hindi kids' cartoon Reel. The owner approves every post 
 - Scary is wanted; blood, wounds, gore, suicide and abuse are never allowed.
 - The evening ending is `mystery/endcard.py` (red moon, next part, tomorrow 7 PM, follow). The Magical Night card stays for the morning stories only.
 - A part counts as told only after it was really posted (`evening-state` branch). A reel that fails `mystery/qa_evening.py` waits for the owner's tap.
+- Stories are written up to 5 evenings ahead (at most 2 parts a day, `episode.py ahead`), so a busy free Gemini cannot stop a reel. By hand: job `Write evening parts ahead`.
 - Before changing anything here run `python -m pytest mystery/tests -q` and `node tests/test_worker_evening.mjs`.

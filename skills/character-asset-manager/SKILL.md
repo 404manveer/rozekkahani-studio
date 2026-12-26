@@ -3,7 +3,7 @@ name: character-asset-manager
 description: Decides for each story whether to reuse an approved character, make a variant of a base, or create a new base; saves only verified assets; keeps the registry valid. Load before choosing characters, editing library/registry.json or storing any reference image.
 license: MIT
 ---
-# Character Asset Manager (Roz Ek Kahani)
+# Character Asset Manager (Dadi Ki Kahani)
 Code lives in `assetlib/` and is enforced by tests. Registry: `library/registry.json` (schema `library/schemas/asset.schema.json`).
 
 ## Decision (assetlib.selector.select)

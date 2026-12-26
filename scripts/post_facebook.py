@@ -1,5 +1,5 @@
 """
-Publishes out/final.mp4 as a Reel on the Roz Ek Kahani Facebook Page,
+Publishes out/final.mp4 as a Reel on the Dadi Ki Kahani Facebook Page,
 using Meta's Reels Publishing API:
   1) start an upload session  2) upload the file  3) publish  4) wait until it's live
 """

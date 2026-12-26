@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Roz Ek Kahani: check the REAL rendered video (not the settings).  Every result is PASS, FAIL or UNVERIFIED.
+"""Dadi Ki Kahani: check the REAL rendered video (not the settings).  Every result is PASS, FAIL or UNVERIFIED.
     python qa_video.py out/final.mp4 out/final.mp4.report.json out/work --outdir out/qa
 Writes: qa_report.json, qa_report.md, sheet_N.jpg (3 frames per shot: start / middle / end), closing_card.jpg.
 Needs: ffmpeg, opencv, numpy.  Nothing here changes the video."""

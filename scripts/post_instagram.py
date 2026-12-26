@@ -1,13 +1,15 @@
 """
-Publishes out/final.mp4 as a Reel on the Roz Ek Kahani Instagram account
-(rozekkahani.official), using Meta's Instagram Content Publishing API:
+Publishes out/final.mp4 as a Reel on the Instagram account linked to the Page (Dadi Ki Kahani),
+using Meta's Instagram Content Publishing API:
   1) find the Instagram account linked to the Page
-  2) create a Reels container and upload OUR OWN video file directly (resumable upload);
-     if that fails, fall back to the old way (Instagram fetches the Facebook Reel's link)
-  3) wait until processed 4) publish
-Never prints the token. Writes a one-line result to out/ig_result.txt.
+  2) make a clean copy of the video, create a Reels container and upload the file directly
+  3) wait until processed; if Instagram refuses it (often error 2207076), wait and try again with a NEW container
+     and another clean copy (see PLAN); the last try lets Instagram fetch the Facebook Reel's link
+  4) publish
+"--test" = upload and processing only, for every copy: NOTHING is published.
+Never prints the token. Writes a short result to out/ig_result.txt.
 """
-import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+import json, os, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 VERSION = "v26.0"
 GRAPH = f"https://graph.facebook.com/{VERSION}"
@@ -80,30 +82,73 @@ if not ig_id:
     result("\u26a0\ufe0f No Instagram account is linked to the Page, so Instagram was skipped.")
     sys.exit(0)
 
-creation_id, ai_label_missing, ok, st = None, False, False, {}
+TEST = "--test" in sys.argv
 
-# 2a) Preferred: resumable upload of our own file
-try:
-    c, ai_label_missing = make_container({"upload_type": "resumable"})
+# name -> (size, x264 profile, video bitrate, audio rate). The sound always ends a little BEFORE the picture and has clean timestamps.
+COPIES = {"720p": ("720:1280", "main", "2500k", 44100), "1080p": ("1080:1920", "high", "5000k", 48000), "720p-48k": ("720:1280", "high", "2500k", 48000)}
+PLAN = [("720p", 0), ("1080p", 45), ("720p-48k", 120), ("720p", 240)]      # (copy, seconds to wait before this try)
+
+
+def make_copy(name):
+    """A plain MP4 that Instagram can read; the original file if ffmpeg is missing or fails."""
+    out = f"out/ig_{name}.mp4"
+    if os.path.exists(out):
+        return out
+    if not shutil.which("ffmpeg"):
+        print("ffmpeg is missing: sending the original file"); return video_path
+    size, prof, rate, hz = COPIES[name]
+    run = lambda *a: subprocess.run(["ffmpeg", "-y", "-v", "error", *a], check=True)
+    try:
+        run("-i", video_path, "-an", "-vf", f"scale={size},setsar=1,fps=30", "-c:v", "libx264", "-preset", "veryfast", "-profile:v", prof, "-pix_fmt", "yuv420p",
+            "-b:v", rate, "-maxrate", rate, "-bufsize", "8M", "-g", "60", "-keyint_min", "60", "-sc_threshold", "0", "-bf", "0", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "out/ig_v.mp4")
+        vd = float(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "csv=p=0", "out/ig_v.mp4"], text=True).strip().strip(","))
+        run("-i", video_path, "-vn", "-af", f"aresample={hz}:async=1:first_pts=0,aformat=sample_fmts=s16:channel_layouts=stereo", "-t", f"{vd - 0.15:.3f}", "out/ig_a.wav")
+        run("-i", "out/ig_v.mp4", "-i", "out/ig_a.wav", "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-ar", str(hz), "-ac", "2", "-map_metadata", "-1", "-movflags", "+faststart", out)
+        return out
+    except Exception as e:
+        print("clean copy failed, sending the original file:", type(e).__name__); return video_path
+
+
+def upload(path):
+    """New container + direct upload. Returns (container id or None, finished?, what Instagram said, ai label missing)."""
+    c, no_label = make_container({"upload_type": "resumable"})
     cid = c.get("id")
     if not cid:
-        raise RuntimeError("no container: " + json.dumps(c)[:300])
-    with open(video_path, "rb") as f:
+        return None, False, c, no_label
+    with open(path, "rb") as f:
         data = f.read()
     up = call("POST", f"https://rupload.facebook.com/ig-api-upload/{VERSION}/{cid}",
-              headers={"Authorization": f"OAuth {token}", "offset": "0",
-                       "file_size": str(len(data))}, body=data, soft=True)
+              headers={"Authorization": f"OAuth {token}", "offset": "0", "file_size": str(len(data))}, body=data, soft=True)
     print(f"Uploaded {len(data)/1e6:.1f} MB directly:", json.dumps(up)[:200])
     if not up.get("success"):
-        raise RuntimeError("upload: " + json.dumps(up)[:300])
-    ok, st = wait_finished(cid)
-    creation_id = cid
-    if not ok:
-        print("Direct upload was not accepted:", json.dumps(st)[:300])
-except Exception as e:
-    print("Direct upload route failed:", str(e)[:300])
+        return cid, False, up, no_label
+    fine, last = wait_finished(cid)
+    return cid, fine, last, no_label
 
-# 2b) Fallback: let Instagram fetch the Facebook Reel's link
+
+if TEST:
+    lines = []
+    for name, pause in PLAN:
+        time.sleep(min(pause, 60))
+        _, fine, said, _ = upload(make_copy(name))
+        lines.append(f"{name}: {'accepted' if fine else 'REFUSED ' + json.dumps(said)[:160]}"); print(lines[-1])
+    result("\U0001F50E Instagram test (nothing was published)\n" + "\n".join(lines))
+    sys.exit(0)
+
+creation_id, ai_label_missing, ok, st, used = None, False, False, {}, ""
+for n, (name, pause) in enumerate(PLAN, 1):
+    if pause:
+        print(f"Waiting {pause}s before try {n}"); time.sleep(pause)
+    try:
+        creation_id, ok, st, ai_label_missing = upload(make_copy(name))
+    except Exception as e:
+        ok, st = False, {"error": f"{type(e).__name__}: {e}"[:200]}
+    print(f"Try {n} ({name}):", "accepted" if ok else json.dumps(st)[:300])
+    if ok:
+        used = f"{name}, try {n}"
+        break
+
+# last try: let Instagram fetch the Facebook Reel's link
 if not ok:
     source = None
     for _ in range(12):
@@ -114,18 +159,16 @@ if not ok:
             source = items[0]["source"]
             break
         time.sleep(10)
-    if not source:
-        result("\u274c Instagram: direct upload failed and no Facebook video link was available: " + json.dumps(st)[:250])
-        sys.exit(1)
-    c, ai_label_missing = make_container({"video_url": source})
-    creation_id = c.get("id")
-    if not creation_id:
-        result("\u274c Could not create Instagram container: " + json.dumps(c)[:300])
-        sys.exit(1)
-    ok, st = wait_finished(creation_id)
+    if source:
+        c, ai_label_missing = make_container({"video_url": source})
+        creation_id = c.get("id")
+        if creation_id:
+            ok, st = wait_finished(creation_id)
     if not ok:
-        result("\u274c Instagram could not process the video (both routes tried): " + json.dumps(st)[:300])
+        result(f"\u274c Instagram refused the video ({len(PLAN)} tries and the Facebook link). Facebook is not affected. Instagram said: " + json.dumps(st)[:300])
         sys.exit(1)
+    used = "Facebook link"
+print("Accepted:", used)
 
 # 3) Publish
 pub = call("POST", f"{GRAPH}/{ig_id}/media_publish",
@@ -134,7 +177,7 @@ media_id = pub.get("id")
 if not media_id:
     result("\u274c Instagram publish failed: " + json.dumps(pub)[:300])
     sys.exit(1)
-link = "https://www.instagram.com/rozekkahani.official/"
+link = "https://www.instagram.com/"
 m = call("GET", f"{GRAPH}/{media_id}?" + urllib.parse.urlencode(
     {"fields": "permalink", "access_token": token}), soft=True)
 if m.get("permalink"):

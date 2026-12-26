@@ -28,7 +28,7 @@ def main(story,wd,prof):
     for q in((430,480,60),(650,700,82),(690,460,34),(420,740,40)): c.arc(*q,0,2*pi); rgb(c,(.64,.14,.12),.7); c.fill()
     tree(c,40,1980,1560,(.03,.01,.03),51); tree(c,1050,1980,1500,(.03,.01,.03),53); bg=np.frombuffer(grain(s,.10).get_data(),np.uint8).reshape(H,W,4)[...,:3].copy()
     P=Image.open(prof).convert("RGBA").resize((420,420)); mk=Image.new("L",(420,420),0); ImageDraw.Draw(mk).ellipse((3,3,417,417),fill=255); ring=Image.new("RGBA",(460,460),(0,0,0,0)); ImageDraw.Draw(ring).ellipse((4,4,456,456),fill=(240,196,84,255)); P.putalpha(mk); ring.paste(P,(20,20),P); ring=np.array(ring)
-    t1=text([("NEW STORY" if last else f"PART {p+1}",118,(255,238,214,255)),("KAL SHAAM 7 BAJE",66,(240,196,84,255))],330); t2=text([("Roz Ek Kahani",62,(255,244,226,255))],120)
+    t1=text([("NEW STORY" if last else f"PART {p+1}",118,(255,238,214,255)),("KAL SHAAM 7 BAJE",66,(240,196,84,255))],330); t2=text([("Dadi Ki Kahani",62,(255,244,226,255))],120)
     pill=Image.new("RGBA",(W,170),(0,0,0,0)); d=ImageDraw.Draw(pill); d.rounded_rectangle((300,10,780,150),70,fill=(214,34,40,255),outline=(255,220,180,255),width=5); d.text((540,80),"FOLLOW",font=F(72),fill=(255,255,255,255),anchor="mm"); pill=np.array(pill)
     ff=subprocess.Popen(["ffmpeg","-y","-loglevel","error","-f","rawvideo","-pix_fmt","bgr24","-s",f"{W}x{H}","-r","30","-i","-","-i",os.path.join(wd,"endmix.wav"),"-c:v","libx264","-crf","18","-preset","veryfast","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-shortest",os.path.join(wd,"end.mp4")],stdin=subprocess.PIPE)
     for k in range(int(D*30)):

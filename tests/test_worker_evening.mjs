@@ -10,10 +10,10 @@ const ready=async(x,s=sig)=>{const r=await W.fetch(new Request("https://x/video-
 const say=async t=>{await W.fetch(new Request("https://x/",{method:"POST",headers:{"X-Telegram-Bot-Api-Secret-Token":"w"},body:JSON.stringify({message:{text:t,chat:{id:1}}})}),env,ctx);await settle()};
 const tap=async d=>{await W.fetch(new Request("https://x/",{method:"POST",headers:{"X-Telegram-Bot-Api-Secret-Token":"w"},body:JSON.stringify({callback_query:{id:"c",from:{id:1},data:d,message:{chat:{id:1},message_id:7}}})}),env,ctx);await settle()};
 const start=async()=>{reset();now=T("2026-12-26T12:00:00Z");await cron("0 12 * * *");assert.equal(gh[0].event_type,"make-evening");return gh[0].client_payload.id};
-const R=(id,x={})=>({id,run_id:"55",msg_id:7,title:"हवेली: Part 1",caption:"कैप्शन\nदूसरी लाइन #RozEkKahani",hold:false,evening:true,...x});
+const R=(id,x={})=>({id,run_id:"55",msg_id:7,title:"हवेली: Part 1",caption:"कैप्शन\nदूसरी लाइन #DadiKiKahani",hold:false,evening:true,...x});
 let id=await start(); now=T("2026-12-26T12:15:00Z"); assert.equal(await ready(R(id)),200);
 now=T("2026-12-26T13:29:30Z"); await cron("* * * * *"); assert.equal(gh.length,1,"must not post before 7 PM");
-now=T("2026-12-26T13:30:20Z"); await cron("* * * * *"); assert.equal(gh[1].event_type,"post-evening"); assert.equal(gh[1].client_payload.run_id,"55"); assert.equal(gh[1].client_payload.caption,"कैप्शन\nदूसरी लाइन #RozEkKahani"); assert.equal(gh[1].client_payload.title,"हवेली: Part 1");
+now=T("2026-12-26T13:30:20Z"); await cron("* * * * *"); assert.equal(gh[1].event_type,"post-evening"); assert.equal(gh[1].client_payload.run_id,"55"); assert.equal(gh[1].client_payload.caption,"कैप्शन\nदूसरी लाइन #DadiKiKahani"); assert.equal(gh[1].client_payload.title,"हवेली: Part 1");
 now+=60000; await cron("* * * * *"); assert.equal(gh.length,2,"must post only once");
 id=await start(); await ready(R(id)); await tap(`reject:${id}`); now=T("2026-12-26T14:00:00Z"); await cron("* * * * *"); assert.equal(gh.length,1,"rejected must not post");
 id=await start(); await ready(R(id,{hold:true})); now=T("2026-12-26T14:00:00Z"); await cron("* * * * *"); assert.equal(gh.length,1,"failed check must wait"); await tap(`post:${id}:55`); assert.equal(gh[1].event_type,"post-evening");

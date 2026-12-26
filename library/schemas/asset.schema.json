@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Roz Ek Kahani asset registry",
+  "title": "Dadi Ki Kahani asset registry",
   "type": "object",
   "required": ["schema_version", "assets"],
   "properties": {

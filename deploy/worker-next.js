@@ -18,7 +18,7 @@ const GENRES = [
 export default {
   async fetch(request, env, ctx) {
     if (request.method !== "POST") {
-      return new Response("Roz Ek Kahani bot is running ✅");
+      return new Response("Dadi Ki Kahani bot is running ✅");
     }
 
     // GitHub tells us a video preview was sent (used for auto-posting)
@@ -386,7 +386,7 @@ async function onVideoReady(env, id, runId, msgId) {
 
 async function startEvening(env, skip) {
   const id = "ev" + Date.now().toString(36);
-  await saveStory(env, { id, source: "evening", lang: "hi", status: "draft", script: "TITLE: Evening reel\nCAPTION: #RozEkKahani", createdAt: new Date().toISOString() });
+  await saveStory(env, { id, source: "evening", lang: "hi", status: "draft", script: "TITLE: Evening reel\nCAPTION: #DadiKiKahani", createdAt: new Date().toISOString() });
   await triggerGitHub(env, "make-evening", { id, skip: !!skip });
   await sendMessage(env, env.OWNER_CHAT_ID, skip ? "🌙 Dropping this serial and writing a new one..." : "🌙 Making tonight's mystery reel (about 10–20 min)...");
 }
@@ -401,7 +401,7 @@ function eveningDue(now) {
 async function onEveningReady(env, r) {
   const story = await getStory(env, r.id);
   if (!story || ["posting", "posted", "rejected"].includes(story.status)) return;
-  story.script = `TITLE: ${String(r.title || "Evening reel").replace(/\s+/g, " ")}\nCAPTION: ${r.caption || "#RozEkKahani"}`;
+  story.script = `TITLE: ${String(r.title || "Evening reel").replace(/\s+/g, " ")}\nCAPTION: ${r.caption || "#DadiKiKahani"}`;
   await saveStory(env, story);
   if (r.hold || !(await autopilotOn(env))) return;      // a failed check, or autopilot off: waits for your tap
   await addPending(env, { id: r.id, type: "video", run_id: String(r.run_id), msg: r.msg_id ? Number(r.msg_id) : null, due: eveningDue(Date.now()) });
@@ -492,12 +492,12 @@ function ideaOf(script) {
 
 function captionOf(script) {
   const m = script.match(/CAPTION:\s*([\s\S]+)$/);
-  return m ? m[1].replace(/\*\*/g, "").trim() : "#RozEkKahani";
+  return m ? m[1].replace(/\*\*/g, "").trim() : "#DadiKiKahani";
 }
 
 function sendHelp(env, chatId) {
   return sendMessage(env, chatId,
-    "📖 Roz Ek Kahani Studio\n\n" +
+    "📖 Dadi Ki Kahani Studio\n\n" +
     "/new  → I find a fresh idea and write the story (Hindi)\n" +
     "/new en  → same, in English\n" +
     "/hi <idea>  → Hindi story from your idea\n" +
@@ -548,7 +548,7 @@ Shot variety (very important):
 - Every Image prompt must show exactly what its Narration sentence says is happening right then (the same action, emotion and place).
 
 ENDING: <the one-line lesson, then ONE short closing line of at most 12 words that only invites viewers to follow the Page and come back tomorrow; NEVER ask to like, share, subscribe or comment; word it differently every day>
-CAPTION: <Facebook caption, 1–2 lines + 3 to 5 hashtags including #RozEkKahani; no giveaways, no tagging people, no "like/comment/share to win or to see" style bait>
+CAPTION: <Facebook caption, 1–2 lines + 3 to 5 hashtags including #DadiKiKahani; no giveaways, no tagging people, no "like/comment/share to win or to see" style bait>
 
 Rules:
 - Family-friendly, emotional and engaging; total narration (HOOK + all Narration + ENDING) 175–195 words. Spoken Hindi runs about 2.8 words per second, so 195 words is about 70 seconds; the Reel must stay under 90 seconds, so NEVER go above 205 words (count them). Real story with feelings and detail, not a short summary.
@@ -567,7 +567,7 @@ Rules:
 }
 
 async function writeScript(env, lang, idea) {
-  const prompt = `You are the scriptwriter for "Roz Ek Kahani", a Facebook page posting one short story every day.
+  const prompt = `You are the scriptwriter for "Dadi Ki Kahani", a Facebook page posting one short story every day.
 Write an ORIGINAL 60–80 second story for a vertical Facebook Reel, based on this idea from the creator:
 "${idea}"
 
@@ -578,7 +578,7 @@ ${formatAndRules(lang)}`;
 
 async function writeAutoScript(env, lang, genre, history) {
   const used = history.slice(-60).map(h => `- ${h.t} — ${h.i}`).join("\n") || "(none yet)";
-  const prompt = `You are the head writer for "Roz Ek Kahani", a Facebook page posting one short story every day.
+  const prompt = `You are the head writer for "Dadi Ki Kahani", a Facebook page posting one short story every day.
 Invent ONE brand-new, ORIGINAL story idea and write it as a 60–80 second vertical Facebook Reel.
 
 Today's genre: ${genre.brief}.
@@ -678,7 +678,7 @@ async function ruleGuard(env, script) {
   for (let i = 0; i < 2 && bestN > 0; i++) {
     const r = checkScript(best);
     console.log(`Rule check: ${r.hard.length} hard failure(s), round ${i + 1}: ${r.hard.join(" | ")}`);
-    const prompt = `This Reel script for "Roz Ek Kahani" breaks these rules:
+    const prompt = `This Reel script for "Dadi Ki Kahani" breaks these rules:
 ${r.hard.map(h => "- " + h).join("\n")}
 
 Fix ONLY these problems and change nothing else. Keep the story, the cause and effect, CHARACTERS and the format. Every SHOT must keep its Narration and its Image prompt that matches it.
@@ -721,7 +721,7 @@ async function reviewScript(env, script) {
 }
 
 async function reviewOnce(env, script) {
-  const prompt = `You are a strict story editor for "Roz Ek Kahani", a Facebook page of short story Reels.
+  const prompt = `You are a strict story editor for "Dadi Ki Kahani", a Facebook page of short story Reels.
 Check this Reel script and FIX every problem you find. Do not make it shorter or more summary-like.
 1. HOOK: opens in the first 2 seconds with a question, surprise or danger (never "Ek baar ki baat hai") and does not reveal the ending. The ENDING has a one-line lesson plus ONE short follow-and-come-back-tomorrow line of at most 12 words; it never asks viewers to like, share, subscribe or comment.
 2. STORY FLOW: clear beginning, character introduction, problem, development, climax, resolution and satisfying ending. Every event has a cause; characters' decisions are explained and lead to the next event; no sudden jumps, unexplained events or unrealistic endings; the moral grows out of the story.
@@ -745,7 +745,7 @@ async function editScript(env, script, instruction) {
 }
 
 async function editOnce(env, script, instruction) {
-  const prompt = `You are the scriptwriter for "Roz Ek Kahani". Below is the current Reel script.
+  const prompt = `You are the scriptwriter for "Dadi Ki Kahani". Below is the current Reel script.
 Apply the creator's requested change and return the FULL updated script in exactly the same format
 (IDEA, TITLE, HOOK, CHARACTERS, STYLE, SHOTs, ENDING, CAPTION).
 Change only what the request needs; keep everything else the same.

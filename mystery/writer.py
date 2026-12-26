@@ -50,7 +50,7 @@ RULES="""STORY RULES (a program checks them; a story that breaks one is rejected
 7. Scary, but no blood, wounds, weapons used on people, suicide, abuse, gore, religion, caste or real people. Fear comes from sound, dark, faces and what is NOT shown. Children also watch.
 8. Every event happens BECAUSE of an earlier one. The lines and the picture of a shot show the same moment.
 9. "narration" is exactly the texts of "voices" joined with one space.
-10. "caption": 2 short Hindi lines, one a question that invites guesses, "Part X/Y", then 3-4 hashtags starting with #RozEkKahani. Never ask to like, share or tag."""
+10. "caption": 2 short Hindi lines, one a question that invites guesses, "Part X/Y", then 3-4 hashtags starting with #DadiKiKahani. Never ask to like, share or tag."""
 def used_words(history,n=4):
     "title words of the last serials, so the next one does not feel like the same story again"
     return {w for h in history[-n:] for w in re.findall(r"[\u0900-\u097F]+",h.split(":")[0]) if len(w)>3}

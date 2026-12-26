@@ -16,7 +16,7 @@ def build(p,title,caption,beats,clue,S,turns):
     for i,(pur,new,what,voices,act,(scene,cam)) in enumerate(S,1): shots.append(dict(n=i,purpose=pur,new=new,what_is_new=what,narration=" ".join(t for _,t in voices),voices=[dict(who=w,text=t) for w,t in voices],action=act,scene=scene,camera=cam))
     st=dict(title=title,series_title="हवेली की भूतनी",caption=caption,cast=CAST,series=dict(id="haveli",part=p,of=4,parts=PARTS),beats={k:dict(shot=a,what=b) for k,(a,b) in beats.items()},turning_points=[dict(shot=a,what=w) for a,w in turns],clue=dict(shot=clue[0],evidence=clue[1],why=clue[2]),shots=shots)
     json.dump(st,open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"bank",f"haveli_{p}.json"),"w",encoding="utf-8"),ensure_ascii=False,indent=1)
-build(2,"बीस साल पुराना दीया","हवेली ख़ाली थी, फिर भी ऊपर दीया जल रहा था। 🕯️ Part 2/4\nतस्वीर में कौन था? अपना अंदाज़ा बताइए।\n#RozEkKahani #HindiKahani #HorrorStory #Mystery",
+build(2,"बीस साल पुराना दीया","हवेली ख़ाली थी, फिर भी ऊपर दीया जल रहा था। 🕯️ Part 2/4\nतस्वीर में कौन था? अपना अंदाज़ा बताइए।\n#DadiKiKahani #HindiKahani #HorrorStory #Mystery",
  dict(hook=(1,"ख़ाली हवेली में कोई दीया लेकर घूम रहा है"),first_reveal=(6,"बच्चे के पैरों के निशान"),contrast=(3,"बीस साल वहाँ रही काकी ही सबसे ज़्यादा डरी है"),urgency=(5,"दीया दो मिनट में बुझ जाएगा"),proof_action=(10,"संदूक खोलकर सबूत निकालना"),final_reveal=(12,"तारा, काकी की बेटी, गुड़िया जैसी है"),lesson=(15,"यादें पता नहीं बदलतीं")),
  (9,"बच्चे का पुराना खिलौना","A toy beside the lamp: a child once lived here"),[
  ("hook","information","ख़ाली हवेली में दीया चल रहा है",[(N,"हवेली ख़ाली थी। फिर भी ऊपर, कोई दीया लेकर घूम रहा था!")],"A lamp moves behind the upstairs window",sc("front","wide push",[A("raghu",.18,"walk","worried",to=.34,hold="lantern")],["window_lit"])),
@@ -36,7 +36,7 @@ build(2,"बीस साल पुराना दीया","हवेली �
  ("lesson","information","यादें पता नहीं बदलतीं",[(N,"कुछ यादें, मरकर भी पता नहीं बदलतीं।")],"Raghu lowers his head",sc("room","medium raghu pull",[A("raghu",.48,"stand","sad",hold="lantern")],["lamp_dying"])),
  ("cliffhanger","information","तारा की आवाज़ आई",[(N,"तभी दीया बुझ गया। फिर अँधेरे में किसने कहा?"),("tara","भैया, मुझे घर ले चलो।")],"Darkness; eyes open behind him, then the face",sc("room","medium raghu push",[A("raghu",.45,"stand","scared",look_back=1)],["eyes","dark"],scare=True))],[(6,"निशान बताते हैं कि यहाँ कोई बच्चा है"),(8,"दरवाज़ा बंद, अब लौटना नामुमकिन"),(12,"तारा और गुड़िया की एक ही शक्ल"),(16,"आवाज़ आती है")])
 
-build(3,"तारा का साया","तारा डराने नहीं आई थी... तो फिर किससे बचा रही थी? 👁️ Part 3/4\nगुड़िया को धक्का किसने दिया? Comment में बताइए।\n#RozEkKahani #HindiKahani #HorrorStory #Mystery",
+build(3,"तारा का साया","तारा डराने नहीं आई थी... तो फिर किससे बचा रही थी? 👁️ Part 3/4\nगुड़िया को धक्का किसने दिया? Comment में बताइए।\n#DadiKiKahani #HindiKahani #HorrorStory #Mystery",
  dict(hook=(1,"कंधे पर ठंडा हाथ"),first_reveal=(2,"सामने तारा खड़ी है"),contrast=(3,"रघु डर रहा है, भूत रो रहा है"),urgency=(5,"गुड़िया फिर कुएँ की ओर जा रही है"),proof_action=(9,"अपनी रोशनी बुझाकर तारा के दीये पर भरोसा"),final_reveal=(12,"तारा बच्चों को बचाती है"),lesson=(14,"साया नहीं पहरेदार")),
  (8,"रास्ता दिखाया","Tara leads him with her lamp instead of harming him"),[
  ("hook","information","कंधे पर ठंडा हाथ",[(N,"अँधेरे में एक ठंडा हाथ, रघु के कंधे पर था!")],"A small pale figure stands right behind Raghu",sc("room","medium raghu+tara push",[A("raghu",.50,"stand","scared"),A("tara",.41,"reach","sad",face="right")],["dark"])),
@@ -56,7 +56,7 @@ build(3,"तारा का साया","तारा डराने नह�
  ("twist","information","गुड़िया को धक्का दिया गया था",[("gudiya","भैया, मैं गिरी नहीं थी। मुझे धक्का दिया था!")],"Gudiya tugs at Raghu",sc("court","close gudiya push",[A("gudiya",.32,"talk","scared",face="right")])),
  ("cliffhanger","information","धक्का देने वाला वहीं खड़ा है",[(N,"तभी पीछे कोई आया। तारा का चेहरा बदल गया! वह कौन था?")],"Someone with a stick stands in the dark; Tara's face changes",sc("court","medium tara push",[A("tara",.32,"stand","angry",face="right")],["dark","thunder","eyes"],scare=True))],[(2,"भूत असल में खोई हुई बच्ची है"),(5,"ख़तरा रघु को नहीं गुड़िया को है"),(9,"रघु भूत पर भरोसा करता है"),(12,"साया दुश्मन नहीं रक्षक है"),(15,"यह हादसा नहीं जुर्म था")])
 
-build(4,"मुखिया का सच","भूत से नहीं, सच छिपाने वाले इंसान से डरो। ⚖️ Part 4/4 (आख़िरी भाग)\nक्या आपने पहले ही पहचान लिया था?\n#RozEkKahani #HindiKahani #HorrorStory #Mystery",
+build(4,"मुखिया का सच","भूत से नहीं, सच छिपाने वाले इंसान से डरो। ⚖️ Part 4/4 (आख़िरी भाग)\nक्या आपने पहले ही पहचान लिया था?\n#DadiKiKahani #HindiKahani #HorrorStory #Mystery",
  dict(hook=(1,"भूत से नहीं, मुझसे डरो"),first_reveal=(2,"धक्का देने वाला मुखिया है"),contrast=(3,"दिन का रखवाला रात का दुश्मन"),urgency=(5,"बारिश में सबूत डूब रहा है"),proof_action=(8,"कीचड़ में हाथ डालकर अँगूठी निकालना"),final_reveal=(14,"अफ़वाह मुखिया ने फैलाई"),lesson=(17,"सच छिपाने वाले से डरो")),
  (4,"अँगूठी का सफ़ेद निशान","The mark on his finger shows a ring has been missing for years"),[
  ("hook","information","कोई भूत से ज़्यादा ख़तरनाक है",[("mukhiya","भूत से मत डर रघु। मुझसे डर!")],"An old man with a stick steps out of the dark",sc("court","close mukhiya push",[A("mukhiya",.60,"stand","angry",face="left",hold="stick")],["thunder"])),
