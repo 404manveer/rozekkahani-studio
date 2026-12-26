@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dadi Ki Kahani asset registry",
+  "type": "object",
+  "required": ["schema_version", "assets"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "assets": {"type": "array", "items": {"$ref": "#/$defs/asset"}}
+  },
+  "$defs": {
+    "asset": {
+      "type": "object",
+      "required": ["id", "kind", "category", "role", "version", "created", "description", "style", "status", "license"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Z0-9_]+$"},
+        "kind": {"enum": ["character", "prop", "environment", "clothing", "hairstyle", "accessory", "lighting", "camera", "pose", "animation_preset"]},
+        "category": {"type": "string", "minLength": 2},
+        "role": {"enum": ["base", "variant", "standalone"]},
+        "parent_id": {"type": ["string", "null"]},
+        "version": {"type": "integer", "minimum": 1},
+        "created": {"type": "string"},
+        "description": {"type": "string", "minLength": 10},
+        "style": {"type": "string"},
+        "attributes": {"type": "object"},
+        "references": {"type": "array", "items": {"type": "object", "required": ["view", "path", "sha256", "bytes"],
+          "properties": {"view": {"type": "string"}, "path": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "bytes": {"type": "integer", "minimum": 1}}}},
+        "poses": {"type": "array", "items": {"type": "string"}},
+        "layers": {"type": "array", "items": {"type": "string"}},
+        "compatible_presets": {"type": "array", "items": {"type": "string"}},
+        "rig_config": {"type": ["string", "null"]},
+        "status": {"enum": ["candidate", "approved", "rejected", "deprecated"]},
+        "quality": {"type": "object", "properties": {"checks": {"type": "array", "items": {"type": "object", "required": ["name", "result"],
+          "properties": {"name": {"type": "string"}, "result": {"enum": ["PASS", "FAIL", "UNVERIFIED"]}, "evidence": {"type": "string"}}}}}},
+        "license": {"type": "object", "required": ["source", "commercial_use"], "properties": {"source": {"type": "string"}, "commercial_use": {"type": "boolean"}, "provenance": {"type": "string"}}},
+        "usage": {"type": "array", "items": {"type": "object", "required": ["date", "story", "asset_version"],
+          "properties": {"date": {"type": "string"}, "story": {"type": "string"}, "video": {"type": "string"}, "asset_version": {"type": "integer"}}}}
+      }
+    }
+  }
+}

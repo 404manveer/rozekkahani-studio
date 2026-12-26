@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "assets": [
+    {
+      "id": "MAN_BASE_001",
+      "kind": "character",
+      "category": "man",
+      "role": "base",
+      "parent_id": null,
+      "version": 1,
+      "created": "2026-12-26",
+      "description": "35-year-old Indian man with a kind face, short black hair, a thick black moustache, wheat skin, wearing a white kurta and brown trousers.",
+      "style": "warm 2D Indian storybook illustration, soft lighting, vertical 9:16",
+      "attributes": {
+        "kind": "human",
+        "category": "man",
+        "sex": "m",
+        "band": "adult",
+        "age": 35,
+        "look": "35-year-old Indian man with a kind face, short black hair, a thick black moustache, wheat skin",
+        "clothes": "a white kurta and brown trousers",
+        "face": [
+          "moustache"
+        ],
+        "wear": [],
+        "role": []
+      },
+      "references": [
+        {
+          "view": "front",
+          "path": "library/assets/MAN_BASE_001/v1/front.webp",
+          "sha256": "48d7ef4659c89eedb48a5b7f482cc12d0e1435f23be2a627b45ab3e20a4cf153",
+          "bytes": 26102
+        }
+      ],
+      "poses": [
+        "standing"
+      ],
+      "layers": [],
+      "compatible_presets": [],
+      "rig_config": null,
+      "status": "approved",
+      "quality": {
+        "checks": [
+          {
+            "name": "identity",
+            "result": "PASS",
+            "evidence": "gemini-3.5-flash: The character perfectly matches all the specifications provided."
+          },
+          {
+            "name": "opacity",
+            "result": "PASS",
+            "evidence": "gemini-3.5-flash: The character perfectly matches all the specifications provided."
+          },
+          {
+            "name": "style",
+            "result": "PASS",
+            "evidence": "gemini-3.5-flash: The character perfectly matches all the specifications provided."
+          }
+        ]
+      },
+      "license": {
+        "source": "own AI-generated character for the Dadi Ki Kahani channel",
+        "commercial_use": true,
+        "provenance": "starter cast"
+      },
+      "usage": []
+    },
+    {
+      "id": "MAN_VAR_001",
+      "kind": "character",
+      "category": "man",
+      "role": "variant",
+      "parent_id": "MAN_BASE_001",
+      "version": 1,
+      "created": "2026-12-26",
+      "description": "35-year-old Indian man with a kind face, short black hair, a thick black moustache, wheat skin, wearing a khaki postman uniform, a khaki cap and a brown letter bag.",
+      "style": "warm 2D Indian storybook illustration, soft lighting, vertical 9:16",
+      "attributes": {
+        "kind": "human",
+        "category": "man",
+        "sex": "m",
+        "band": "adult",
+        "age": 35,
+        "look": "35-year-old Indian man with a kind face, short black hair, a thick black moustache, wheat skin",
+        "clothes": "a khaki postman uniform, a khaki cap and a brown letter bag",
+        "face": [
+          "moustache"
+        ],
+        "wear": [],
+        "role": [
+          "work uniform"
+        ]
+      },
+      "references": [
+        {
+          "view": "front",
+          "path": "library/assets/MAN_VAR_001/v1/front.webp",
+          "sha256": "1b5d37f87ec0d232e3bf374cc56da25598257d505be5762edcc2ad54707a421b",
+          "bytes": 28528
+        }
+      ],
+      "poses": [
+        "standing"
+      ],
+      "layers": [],
+      "compatible_presets": [],
+      "rig_config": null,
+      "status": "approved",
+      "quality": {
+        "checks": [
+          {
+            "name": "identity",
+            "result": "PASS",
+            "evidence": "gemini-3.5-flash: None"
+          },
+          {
+            "name": "opacity",
+            "result": "PASS",
+            "evidence": "gemini-3.5-flash: None"
+          },
+          {
+            "name": "style",
+            "result": "PASS",
+            "evidence": "gemini-3.5-flash: None"
+          }
+        ]
+      },
+      "license": {
+        "source": "own AI-generated character for the Dadi Ki Kahani channel",
+        "commercial_use": true,
+        "provenance": "morning story, Ramu"
+      },
+      "usage": []
+    },
+    {
+      "id": "PARROT_BASE_001",
+      "kind": "character",
+      "category": "parrot",
+      "role": "base",
+      "parent_id": null,
+      "version": 1,
+      "created": "2026-12-26",
+      "description": "A clever green parrot with a red beak, bright round eyes and a long green tail.",
+      "style": "warm 2D Indian storybook illustration, soft lighting, vertical 9:16",
+      "attributes": {
+        "kind": "animal",
+        "category": "parrot",
+        "colours": [
+          "green",
+          "red"
+        ],
+        "young": false
+      },
+      "references": [
+        {
+          "view": "front",
+          "path": "library/assets/PARROT_BASE_001/v1/front.webp",
+          "sha256": "47815d1ed6f36dff3d7486017328f5a9a7143e06d1a420c330a2de92543749b0",
+          "bytes": 21346
+        }
+      ],
+      "poses": [
+        "standing"
+      ],
+      "layers": [],
+      "compatible_presets": [],
+      "rig_config": null,
+      "status": "approved",
+      "quality": {
+        "checks": [
+          {
+            "name": "identity",
+            "result": "PASS",
+            "evidence": "gemini-3.5-flash: None"
+          },
+          {
+            "name": "opacity",
+            "result": "PASS",
+            "evidence": "gemini-3.5-flash: None"
+          },
+          {
+            "name": "style",
+            "result": "PASS",
+            "evidence": "gemini-3.5-flash: None"
+          }
+        ]
+      },
+      "license": {
+        "source": "own AI-generated character for the Dadi Ki Kahani channel",
+        "commercial_use": true,
+        "provenance": "morning story, Mithu"
+      },
+      "usage": []
+    }
+  ]
+}
