@@ -134,3 +134,17 @@ def test_priority(monkeypatch, tmp_path, weekly, expected):
     monkeypatch.setattr(s, "review", critic)
     assert s.run(None, tmp_path / "test") == 0
     assert calls == [expected]
+
+
+def test_writer_outage_uses_existing_alternative(monkeypatch):
+    attempts = []
+
+    def generate(prompt, model):
+        attempts.append(model)
+        if len(attempts) == 1:
+            raise s.Unavailable()
+        return {"story": "मिट्टी में दो निशान थे।"}
+
+    monkeypatch.setattr(s, "generate", generate)
+    assert s.write("mystery", "", "").startswith("मिट्टी")
+    assert len(set(attempts)) == 2
