@@ -1,0 +1,33 @@
+name: Story Studio offline regression
+on:
+  push:
+    branches: [experiment/evening-story-studio]
+    paths: [.github/workflows/story-studio-regression.yml, mystery/studio_run.py, mystery/story_studio.py, mystery/tests/test_studio_run.py, mystery/tests/test_story_studio.py]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Worker regression
+        run: node tests/test_worker_evening.mjs
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libcairo2 fonts-dejavu-core
+          python -m pip install -q pytest jsonschema requests -r mystery/requirements.txt
+      - name: Evening tests
+        run: python -m pytest mystery/tests -q
+      - name: General tests
+        if: always()
+        run: python -m pytest tests -q
+      - name: Asset registry
+        if: always()
+        run: python -m assetlib.cli validate
