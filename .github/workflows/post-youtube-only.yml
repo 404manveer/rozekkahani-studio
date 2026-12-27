@@ -1,0 +1,56 @@
+name: Post YouTube only
+
+# One-time PUBLIC YouTube post of a finished reel from any run. Facebook and Instagram are NOT touched. Works only while the repo variable YT_LIVE is "true".
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "run id of the job that made the reel"
+        required: true
+        type: string
+      kind:
+        description: "morning = made for kids, evening = not for kids"
+        type: choice
+        options: [evening, morning]
+        default: evening
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: post-youtube-only
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.run_id }}
+      KIND: ${{ inputs.kind }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Download the reel and its words
+        run: |
+          mkdir -p dl out; [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -D dl
+          F=$(find dl -name final.mp4 | head -1); test -n "$F"; cp "$F" out/final.mp4; ls -l out/final.mp4
+          S=$(find dl -name story.json | head -1); test -n "$S"
+          jq '{title, caption}' "$S" > payload.json; cat payload.json; jq -e '.title and .caption' payload.json >/dev/null
+      - name: Publish on YouTube
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_LIVE: ${{ vars.YT_LIVE }}
+          YT_MORNING_FOR_KIDS: ${{ vars.YT_MORNING_FOR_KIDS || 'true' }}
+        run: PAYLOAD="$(cat payload.json)" python3 scripts/post_youtube.py "$KIND"
+      - name: Tell Telegram the result
+        if: always()
+        run: |
+          [ -f out/yt_result.txt ] || echo "❌ YouTube posting stopped. Open GitHub → Actions → Post YouTube only to see why." > out/yt_result.txt
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$(cat out/yt_result.txt)" | cut -c1-60
