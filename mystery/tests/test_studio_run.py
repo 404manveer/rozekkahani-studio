@@ -148,3 +148,10 @@ def test_writer_outage_uses_existing_alternative(monkeypatch):
     monkeypatch.setattr(s, "generate", generate)
     assert s.write("mystery", "", "").startswith("मिट्टी")
     assert len(set(attempts)) == 2
+
+
+@pytest.mark.parametrize("reason,expected", [("MAX_TOKENS", s.Unavailable), ("SAFETY", s.Hold)])
+def test_incomplete_output(monkeypatch, reason, expected):
+    monkeypatch.setattr(s, "post", lambda *_: {"candidates": [{"finishReason": reason}]})
+    with pytest.raises(expected):
+        s.generate("test", "gemini-3.5-flash")
