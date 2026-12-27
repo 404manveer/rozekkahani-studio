@@ -48,12 +48,14 @@ jobs:
         run: |
           curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$(cat out/post_result.txt)"
 
-      - name: Publish on YouTube (Shorts, through the owner's free Buffer account)
+      - name: Publish on YouTube (Shorts, our own uploader)
         continue-on-error: true   # a YouTube problem never blocks Facebook or Instagram
         timeout-minutes: 25
         env:
           PAYLOAD: ${{ toJSON(github.event.client_payload) }}
-          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           YT_MORNING_FOR_KIDS: ${{ vars.YT_MORNING_FOR_KIDS || 'true' }}
         run: python3 scripts/post_youtube.py evening
 
@@ -66,6 +68,11 @@ jobs:
       - name: Install ffmpeg (post_instagram.py makes clean copies and retries by itself)
         continue-on-error: true
         run: which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
+
+      - name: Choose the Instagram cover (the first frame of an evening part is black)
+        continue-on-error: true
+        run: |
+          MS=$(python3 scripts/cover.py out/final.mp4 out/story.json out/work/timeline.json); [[ "$MS" =~ ^[0-9]+$ ]] && echo "COVER_MS=$MS" >> "$GITHUB_ENV" || echo "no cover chosen"
 
       - name: Publish on Instagram
         continue-on-error: true

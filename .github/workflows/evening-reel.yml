@@ -91,6 +91,7 @@ jobs:
           path: |
             out/final.mp4
             out/story.json
+            out/work/timeline.json
           retention-days: 3
 
       - name: Send it to Telegram

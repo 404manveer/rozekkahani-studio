@@ -40,12 +40,14 @@ jobs:
             --data-urlencode "chat_id=${CHAT_ID}" \
             --data-urlencode "text=$(cat out/post_result.txt)"
 
-      - name: Publish on YouTube (Shorts, through the owner's free Buffer account)
+      - name: Publish on YouTube (Shorts, our own uploader)
         continue-on-error: true   # a YouTube problem never blocks Facebook or Instagram
         timeout-minutes: 25
         env:
           PAYLOAD: ${{ toJSON(github.event.client_payload) }}
-          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           YT_MORNING_FOR_KIDS: ${{ vars.YT_MORNING_FOR_KIDS || 'true' }}
         run: python3 scripts/post_youtube.py morning
 

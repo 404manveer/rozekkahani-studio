@@ -43,7 +43,9 @@ jobs:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           NO_FB_LINK: "1"
-        run: PAYLOAD="$(cat payload.json)" python3 scripts/post_instagram.py
+        run: |
+          S=$(find dl -name story.json | head -1); if [ -n "$S" ] && jq -e .series "$S" >/dev/null; then export COVER_MS=$(python3 scripts/cover.py out/final.mp4 "$S" "$(find dl -name timeline.json | head -1)"); fi
+          PAYLOAD="$(cat payload.json)" python3 scripts/post_instagram.py
       - name: Tell Telegram the result
         if: always()
         run: |

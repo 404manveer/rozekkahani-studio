@@ -1,23 +1,46 @@
 name: YouTube check
 
-# Harmless: looks whether the Buffer key works and the YouTube channel is connected. Uploads and publishes nothing.
+# Tests our own YouTube uploader. "login only" uploads nothing. "private video" uploads one finished reel that only the owner can see.
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "what to test"
+        type: choice
+        options: ["login only", "private video"]
+        default: "login only"
+      run_id:
+        description: "private video: run id of the job that made the reel"
+        required: false
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 25
     env:
       BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
       CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
-      BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      MODE: ${{ inputs.mode }}
+      RUN_ID: ${{ inputs.run_id }}
     steps:
       - uses: actions/checkout@v5
-      - run: python3 scripts/post_youtube.py evening --check
+      - name: Test
+        run: |
+          if [ "$MODE" != "private video" ]; then python3 scripts/post_youtube.py evening --check; exit; fi
+          mkdir -p dl out; [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "❌ YouTube test: please give the run id." | tee out/yt_result.txt; exit 1; }
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -D dl
+          F=$(find dl -name final.mp4 | head -1); test -n "$F"; cp "$F" out/final.mp4
+          S=$(find dl -name story.json | head -1); echo '{}' > p.json; [ -z "$S" ] || jq '{title:("TEST " + (.title // "")), caption:(.caption // "")}' "$S" > p.json
+          PAYLOAD="$(cat p.json)" python3 scripts/post_youtube.py evening --private
       - name: Tell Telegram
         if: always()
         run: curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$(cat out/yt_result.txt || echo 'YouTube check did not run')" | cut -c1-60

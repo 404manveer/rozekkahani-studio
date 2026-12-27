@@ -1,0 +1,25 @@
+name: Clean old page name
+
+# Lists every Facebook post, reel, photo and own comment that still has the old page name. Changes them only when "apply" is ticked.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "really change the texts (off = only list them)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          APPLY: ${{ inputs.apply }}
+        run: python3 scripts/clean_old_name.py $([ "$APPLY" = "true" ] && echo --apply)
