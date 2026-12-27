@@ -1,23 +1,26 @@
 name: Post Instagram only
-# One-time manual Instagram post of the video from an "Ending test on a finished video" run (Facebook is NOT touched).
+
+# One-time manual Instagram post of a finished video from any run (Evening reel, Make video, Ending test). Facebook and YouTube are NOT touched.
 on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "run id of the 'Ending test on a finished video' run"
+        description: "run id of the job that made the video"
         required: true
         type: string
       title:
-        description: "caption / title for the Reel"
-        required: true
+        description: "caption (leave empty to use the caption of the evening story)"
+        required: false
         type: string
+
 permissions:
   actions: read
   contents: read
+
 jobs:
   post:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     env:
       BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
       CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
@@ -26,40 +29,23 @@ jobs:
       TITLE: ${{ inputs.title }}
     steps:
       - uses: actions/checkout@v5
-      - name: Download the video
+      - name: Download the video and its caption
         run: |
-          mkdir -p dl out
-          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n ending-test -D dl
-          F=$(find dl -name final.mp4 | head -1); test -n "$F"
-          cp "$F" out/final.mp4; ls -l out/final.mp4
-      - name: Make an Instagram-safe copy (720p H.264, 30 fps, AAC stereo, about 2.5 Mbps)
-        run: |
-          sudo apt-get install -y -qq ffmpeg >/dev/null
-          echo "--- ORIGINAL ---"
-          ffprobe -v error -show_entries format=duration,size,bit_rate:stream=codec_name,profile,width,height,r_frame_rate,pix_fmt,sample_rate,channels -of compact out/final.mp4
-          mv out/final.mp4 out/original.mp4
-          # video only, 720p
-          ffmpeg -y -v error -i out/original.mp4 -an \
-            -vf "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,setsar=1" \
-            -c:v libx264 -profile:v main -pix_fmt yuv420p -r 30 -b:v 2500k -maxrate 3000k -bufsize 6M -movflags +faststart out/v.mp4
-          VD=$(ffprobe -v error -show_entries stream=duration -select_streams v:0 -of csv=p=0 out/v.mp4); echo "video seconds: $VD"
-          # clean audio: plain WAV, rebuilt timestamps, exactly the video length, then AAC
-          ffmpeg -y -v error -i out/original.mp4 -vn -af "aresample=44100:async=1:first_pts=0,aformat=sample_fmts=s16:channel_layouts=stereo" -t "$VD" out/a.wav
-          ffmpeg -y -v error -i out/a.wav -c:a aac -b:a 128k -ar 44100 -ac 2 out/a.m4a
-          ffmpeg -y -v error -i out/v.mp4 -i out/a.m4a -map 0:v:0 -map 1:a:0 -c copy -shortest -movflags +faststart out/final.mp4
-          echo "--- INSTAGRAM COPY ---"
-          ffprobe -v error -show_entries format=duration,size,bit_rate:stream=codec_name,profile,width,height,r_frame_rate,pix_fmt,sample_rate,channels -of compact out/final.mp4
-          ls -l out/
-      - name: Publish Reel to Instagram
+          mkdir -p dl out; which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -D dl
+          F=$(find dl -name final.mp4 | head -1); test -n "$F"; cp "$F" out/final.mp4; ls -l out/final.mp4
+          S=$(find dl -name story.json | head -1); C="$TITLE"
+          if [ -z "$C" ] && [ -n "$S" ]; then C=$(jq -r '.caption // empty' "$S"); fi
+          test -n "$C" || { echo "no caption"; exit 1; }
+          jq -n --arg t "$C" '{title:$t, caption:$t}' > payload.json; cat payload.json
+      - name: Publish Reel to Instagram (clean copies and retries are inside the script)
         env:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
-        run: |
-          export PAYLOAD=$(jq -cn --arg t "$TITLE" '{title:$t, caption:$t}')
-          python3 scripts/post_instagram.py
+          NO_FB_LINK: "1"
+        run: PAYLOAD="$(cat payload.json)" python3 scripts/post_instagram.py
       - name: Tell Telegram the result
         if: always()
         run: |
           [ -f out/ig_result.txt ] || echo "❌ Instagram posting failed. Open GitHub → Actions → Post Instagram only to see why." > out/ig_result.txt
-          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
-            --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$(cat out/ig_result.txt)"
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$(cat out/ig_result.txt)" | cut -c1-60
