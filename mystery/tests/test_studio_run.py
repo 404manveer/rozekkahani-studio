@@ -9,7 +9,7 @@ from mystery import studio_run as s
 
 @pytest.fixture(autouse=True)
 def isolated(monkeypatch):
-    for key in ("STUDIO_USAGE_FILE", "CLAUDE_CODE_OAUTH_TOKEN", "GROQ_API_KEY", "STUDIO_GEMINI_MODEL"):
+    for key in ("STUDIO_USAGE_FILE", "STUDIO_USAGE_JSON", "CLAUDE_CODE_OAUTH_TOKEN", "GROQ_API_KEY", "STUDIO_GEMINI_MODEL"):
         monkeypatch.delenv(key, raising=False)
     for k, v in dict(CF_ACCOUNT_ID="a"*32, CF_API_TOKEN="test", GEMINI_API_KEY="test",
                      STUDIO_FREE_ONLY_CONFIRMED="yes").items():
@@ -114,3 +114,23 @@ def test_moved_boundary(monkeypatch):
     monkeypatch.setattr(s, "gemini", lambda _: plan())
     with pytest.raises(s.Hold):
         s.split("एक तीन दो चार")
+
+
+@pytest.mark.parametrize("weekly,expected", [(70, "claude"), (80, "groq")])
+def test_priority(monkeypatch, tmp_path, weekly, expected):
+    monkeypatch.setenv("GROQ_API_KEY", "fake")
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "fake")
+    now = s.time.time()
+    monkeypatch.setenv("STUDIO_USAGE_JSON", s.encode(dict(
+        weekly=weekly, session=45, at=now-1, expires=now+500)))
+    monkeypatch.setattr(s, "write", lambda *_: "एक दो तीन चार")
+    monkeypatch.setattr(s, "gemini", lambda _: plan())
+    calls = []
+
+    def critic(name, *args):
+        calls.append(name)
+        return s.Decision(True, "reviewed")
+
+    monkeypatch.setattr(s, "review", critic)
+    assert s.run(None, tmp_path / "test") == 0
+    assert calls == [expected]
