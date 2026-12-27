@@ -82,8 +82,11 @@ def words(payload):
     "title (at most 100 characters) and description for YouTube"
     title = re.sub(r"[<>]", "", re.sub(r"\s+", " ", payload.get("title") or "")).strip() or "Dadi Ki Kahani"
     caption = re.sub(r"[<>]", "", payload.get("caption") or title).strip()
-    if len(title) > 90:
-        title = title[:89].rsplit(" ", 1)[0] + "…"
+    part = re.search(r"\bPart \d+/\d+", caption)              # a serial: say in the title which part it is
+    part = f" | {part.group(0)}" if part and "part" not in title.lower() else ""
+    if len(title) + len(part) > 90:
+        title = title[:89 - len(part)].rsplit(" ", 1)[0] + "…"
+    title += part
     text = caption + "\n\n🤖 AI-assisted story"
     while len(text.encode("utf-8")) > 4900:                  # Hindi letters take 3 bytes each; the limit is 5000
         text = text[:-50]

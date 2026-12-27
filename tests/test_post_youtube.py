@@ -60,5 +60,7 @@ def test_busy_server(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch,
 def test_quota(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, "evening", start="quotaExceeded"); assert c == 1 and "daily limit" in r and not l["made"]
 def test_rejected(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, "evening", status={"uploadStatus": "rejected", "rejectionReason": "duplicate"}); assert c == 1 and "duplicate" in r and l["made"] == 1
 def test_private_instead_of_public_is_said(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, "evening", status={"uploadStatus": "processed", "privacyStatus": "private"}); assert c == 1 and "not public" in r
+def test_part_number_in_title(tmp_path, monkeypatch): assert go(tmp_path, monkeypatch, "evening", payload={"title": "बीस साल पुराना दीया", "caption": "दीया जल रहा था। Part 2/4\n#DadiKiKahani"})[1]["meta"]["snippet"]["title"] == "बीस साल पुराना दीया | Part 2/4 #Shorts"
+def test_long_title_keeps_part(tmp_path, monkeypatch): t = go(tmp_path, monkeypatch, "evening", payload={"title": "कहानी " * 40, "caption": "x Part 12/14"})[1]["meta"]["snippet"]["title"]; assert len(t) <= 100 and "Part 12/14" in t
 def test_long_words(tmp_path, monkeypatch):
     s = go(tmp_path, monkeypatch, "morning", payload={"title": "कहानी " * 40, "caption": "कहानी " * 900})[1]["meta"]["snippet"]; assert len(s["title"]) <= 100 and len(s["description"].encode()) <= 5000
