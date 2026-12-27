@@ -64,9 +64,11 @@ def generate(prompt, model):
         raise Hold("Invalid model")
     reply = post(GOOGLE.format(model), {"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
                  {"contents": [{"parts": [{"text": prompt}]}],
-                  "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 8192}})
+                  "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 32768}})
     candidate = reply["candidates"][0]
     if candidate.get("finishReason") != "STOP":
+        if candidate.get("finishReason") == "MAX_TOKENS":
+            raise Unavailable("Output truncated")
         raise Hold("Incomplete Gemini response")
     return parse("".join(p.get("text", "") for p in candidate["content"]["parts"] if not p.get("thought")))
 
