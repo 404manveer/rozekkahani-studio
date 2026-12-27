@@ -8,7 +8,7 @@ def go(tmp_path, monkeypatch, refuse, test=False):
     def op(req, timeout=0):
         u = req.full_url
         if "rupload" in u: d = {"success": True} if log["containers"] > refuse else {"error": "refused"}
-        elif u.endswith("/media"): log["containers"] += 1; d = {"id": f"c{log['containers']}"}
+        elif u.endswith("/media"): log["containers"] += 1; log["cover"] = b"thumb_offset=5500" in req.data; d = {"id": f"c{log['containers']}"}
         elif u.endswith("/media_publish"): log["published"] += 1; d = {"id": "m1"}
         elif "status_code" in u: d = {"status_code": "FINISHED"}
         elif "instagram_business_account" in u: d = {"instagram_business_account": {"id": "ig"}}
@@ -29,3 +29,5 @@ def test_sound_never_longer_than_picture(tmp_path, monkeypatch):
     go(tmp_path, monkeypatch, 0); d = [float(x) for x in subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "stream=duration", "-of", "csv=p=0", "out/ig_720p.mp4"], text=True).split()]; assert d[1] < d[0]
 def test_manual_post_never_uses_the_newest_facebook_reel(tmp_path, monkeypatch): monkeypatch.setenv("NO_FB_LINK", "1"); c, l, r = go(tmp_path, monkeypatch, 99); assert c == 1 and l["published"] == 0 and not l.get("fb")
 def test_daily_post_still_tries_the_facebook_link(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, 99); assert l.get("fb")
+def test_evening_cover_is_sent(tmp_path, monkeypatch): monkeypatch.setenv("COVER_MS", "5500"); c, l, r = go(tmp_path, monkeypatch, 0); assert c == 0 and l["cover"]
+def test_no_cover_for_morning(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, 0); assert c == 0 and not l["cover"]

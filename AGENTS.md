@@ -46,6 +46,8 @@ This repo makes a daily Hindi kids' cartoon Reel. The owner approves every post 
 ## Posting (27 Dec 2026)
 - The page is "Dadi Ki Kahani" (Facebook DadiKiKahaniPotli, YouTube @dadikiKahaniPotli). Hashtag #DadiKiKahani.
 - Instagram refuses good files at random: `scripts/post_instagram.py` tries again with new containers. Test without publishing: job `Instagram diagnose`.
-- YouTube goes through the owner's free Buffer account (`scripts/post_youtube.py`, secret BUFFER_API_KEY, 2 posts a day): uploads of an own unaudited YouTube API project would be locked as private. Test without publishing: job `YouTube check`. Morning = made for kids, evening horror = not for kids.
+- YouTube: our own uploader `scripts/post_youtube.py` with the official YouTube Data API (secrets YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN; setup: `docs/YOUTUBE_SETUP.md`). No Buffer or other company. It uploads only to @dadikikahanipotli and never twice. Test: job `YouTube check` (login only, or a private video). Morning = made for kids, evening horror = not for kids. Without the secrets YouTube is skipped.
+- Instagram cover of an evening part: `scripts/cover.py` (a ghost shot or a shot with people, never the scare), because the first frame is black.
+- The old page name must not appear anywhere. Job `Clean old page name` lists (and with "apply" changes) old Facebook texts.
 - Morning: the bot writes the story at 5:00 AM (retries every 10 minutes if Gemini is busy), the video is ready about 6:15 and is posted at 7:00 AM India time. `director/publish_gate.py` decides what stops it: a wrong picture, a broken video, no closing card, slideshow. Unchecked points and small motion details are only noted.
 - V2 videos may post themselves since 27 Dec 2026 (the owner wants the reel at exactly 7:00). Switch V2 off with the repo variable USE_V2=false.

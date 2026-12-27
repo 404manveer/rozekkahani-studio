@@ -65,8 +65,14 @@ def make_container(extra):
     container = {"media_type": "REELS", "caption": caption, "share_to_feed": "true",
                  "is_ai_generated": "true", "access_token": token}
     container.update(extra)
+    cover = os.environ.get("COVER_MS", "").strip()           # evening parts start black: scripts/cover.py chooses a better frame
+    if cover.isdigit():
+        container["thumb_offset"] = cover
     c = call("POST", f"{GRAPH}/{ig_id}/media", data=container, soft=True)
     missing = False
+    if "error" in c and container.pop("thumb_offset", None):
+        print("Container with a chosen cover failed, retrying without it:", c["error"][:200])
+        c = call("POST", f"{GRAPH}/{ig_id}/media", data=container, soft=True)
     if "error" in c:
         print("Container with AI label failed, retrying without it:", c["error"][:200])
         container.pop("is_ai_generated")
