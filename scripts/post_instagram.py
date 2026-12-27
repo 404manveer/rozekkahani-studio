@@ -152,7 +152,8 @@ for n, (name, pause) in enumerate(PLAN, 1):
 # last try: let Instagram fetch the Facebook Reel's link
 if not ok:
     source = None
-    for _ in range(12):
+    # NO_FB_LINK=1 (manual posts of an older video): the newest Facebook Reel could be a different story, so never use its link
+    for _ in range(0 if os.environ.get("NO_FB_LINK") == "1" else 12):
         reels = call("GET", f"{GRAPH}/{page_id}/video_reels?" + urllib.parse.urlencode(
             {"fields": "id,source,created_time", "limit": "1", "access_token": token}), soft=True)
         items = reels.get("data") or []

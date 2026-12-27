@@ -13,7 +13,7 @@ def go(tmp_path, monkeypatch, refuse, test=False):
         elif "status_code" in u: d = {"status_code": "FINISHED"}
         elif "instagram_business_account" in u: d = {"instagram_business_account": {"id": "ig"}}
         elif "permalink" in u: d = {"permalink": "https://www.instagram.com/reel/x/"}
-        else: d = {"data": []}
+        else: log["fb"] = log.get("fb", 0) + 1; d = {"data": []}
         return io.BytesIO(json.dumps(d).encode())
     monkeypatch.setattr(urllib.request, "urlopen", op); monkeypatch.setattr("time.sleep", lambda s: log["waits"].append(s))
     monkeypatch.setenv("FB_PAGE_ID", "1"); monkeypatch.setenv("FB_PAGE_TOKEN", "t"); monkeypatch.setenv("PAYLOAD", '{"caption":"x"}')
@@ -27,3 +27,5 @@ def test_always_refused(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypat
 def test_test_mode_never_publishes(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, 1, True); assert c == 0 and l["published"] == 0 and l["containers"] == 6 and "REFUSED" in r and "accepted" in r
 def test_sound_never_longer_than_picture(tmp_path, monkeypatch):
     go(tmp_path, monkeypatch, 0); d = [float(x) for x in subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "stream=duration", "-of", "csv=p=0", "out/ig_720p.mp4"], text=True).split()]; assert d[1] < d[0]
+def test_manual_post_never_uses_the_newest_facebook_reel(tmp_path, monkeypatch): monkeypatch.setenv("NO_FB_LINK", "1"); c, l, r = go(tmp_path, monkeypatch, 99); assert c == 1 and l["published"] == 0 and not l.get("fb")
+def test_daily_post_still_tries_the_facebook_link(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, 99); assert l.get("fb")
