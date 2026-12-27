@@ -2,6 +2,7 @@
 Our own YouTube uploader: publishes out/final.mp4 as a Short on the channel "Dadi ki Kahani Potli" with the official YouTube Data API. Free, no other company.
 (Since 2 Nov 2026 YouTube no longer locks uploads of small, unaudited API projects as private: developers.google.com/youtube/v3/revision_history)
 Needs three GitHub secrets, made once by the owner (see docs/YOUTUBE_SETUP.md): YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN. Without them YouTube is skipped.
+On/off switch for public posts: repo variable YT_LIVE = true (anything else, or no variable = off).
 usage: post_youtube.py morning|evening [--check | --private]
   --check    only look whether the login works and belongs to the right channel; uploads nothing
   --private  upload as PRIVATE (only the owner can see it): for tests
@@ -132,6 +133,8 @@ def upload(auth, meta):
 
 
 def main():
+    if "--check" not in sys.argv and PRIVACY == "public" and os.environ.get("YT_LIVE", "").strip().lower() != "true":
+        result("ℹ️ YouTube is switched off (repo variable YT_LIVE is not \"true\"), so it was skipped.")
     missing = [n for n in NAMES if not KEYS[n]]
     if len(missing) == 3:
         result("ℹ️ YouTube is not connected yet, so it was skipped.")

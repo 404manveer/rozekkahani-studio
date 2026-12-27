@@ -6,7 +6,7 @@ class R(io.BytesIO):
 def err(code, d=None, headers=None):
     h = email.message.Message(); [h.__setitem__(k, v) for k, v in (headers or {}).items()]
     return urllib.error.HTTPError("u", code, "m", h, io.BytesIO(json.dumps(d or {}).encode()))
-def go(tmp_path, monkeypatch, *args, keys=3, handle="@dadikiKahaniPotli", login=None, plan=("ok",), status=None, payload=None, start=None):
+def go(tmp_path, monkeypatch, *args, live="true", keys=3, handle="@dadikiKahaniPotli", login=None, plan=("ok",), status=None, payload=None, start=None):
     """plan: what happens to each PUT with data: ok / drop4 (4 bytes arrive, line breaks) / lost (all arrives, the answer is lost) / 503"""
     (tmp_path / "out").mkdir(); monkeypatch.chdir(tmp_path); (tmp_path / "out/final.mp4").write_bytes(DATA); log = dict(sessions=0, meta=None, got=b"", made=0, sent=[]); plan = list(plan)
     def op(req, timeout=0):
@@ -35,7 +35,7 @@ def go(tmp_path, monkeypatch, *args, keys=3, handle="@dadikiKahaniPotli", login=
         raise AssertionError(u)
     monkeypatch.setattr(urllib.request, "urlopen", op); monkeypatch.setattr("time.sleep", lambda s: None)
     for i, n in enumerate(("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN")): monkeypatch.setenv(n, "SECRET-KEY" if i < keys else "")
-    monkeypatch.setenv("PAYLOAD", json.dumps(payload or {"title": "दादी <की> कहानी", "caption": "कैप्शन #DadiKiKahani"})); monkeypatch.setattr(sys, "argv", ["x", *args]); code = 0
+    monkeypatch.setenv("YT_LIVE", live); monkeypatch.setenv("PAYLOAD", json.dumps(payload or {"title": "दादी <की> कहानी", "caption": "कैप्शन #DadiKiKahani"})); monkeypatch.setattr(sys, "argv", ["x", *args]); code = 0
     try: runpy.run_path(os.path.join(ROOT, "scripts", "post_youtube.py"), run_name="__main__")
     except SystemExit as e: code = e.code or 0
     r = open("out/yt_result.txt", encoding="utf-8").read(); assert "SECRET" not in r
@@ -47,6 +47,8 @@ def test_morning(tmp_path, monkeypatch, capsys):
 def test_evening_is_not_for_kids(tmp_path, monkeypatch): assert go(tmp_path, monkeypatch, "evening")[1]["meta"]["status"]["selfDeclaredMadeForKids"] is False
 def test_no_keys_is_quiet(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, "morning", keys=0); assert c == 0 and r.startswith("ℹ️") and not l["sessions"]
 def test_one_key_missing_is_said(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, "morning", keys=2); assert c == 1 and "YT_REFRESH_TOKEN" in r
+def test_switch_off_posts_nothing(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, "morning", live=""); assert c == 0 and r.startswith("ℹ️") and not l["sessions"]
+def test_private_test_works_while_off(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, "evening", "--private", live=""); assert c == 0 and l["made"] == 1
 def test_check_uploads_nothing(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, "evening", "--check"); assert c == 0 and "Potli" in r and not l["sessions"]
 def test_private_test(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, "evening", "--private"); assert c == 0 and l["meta"]["status"]["privacyStatus"] == "private" and "only you" in r
 def test_other_channel_gets_nothing(tmp_path, monkeypatch): c, l, r = go(tmp_path, monkeypatch, "evening", handle="@manveer"); assert c == 1 and "Wrong YouTube channel" in r and not l["sessions"]
