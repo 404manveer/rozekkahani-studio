@@ -112,11 +112,12 @@ Give each part a distinct answer, preserve the final payoff. Do not give away la
 def snapshot():
     """Read only timestamps and percentages saved by the status-line helper."""
     try:
-        data = json.loads(Path(os.environ["STUDIO_USAGE_FILE"]).read_text())
+        raw = os.getenv("STUDIO_USAGE_JSON") or Path(os.environ["STUDIO_USAGE_FILE"]).read_text()
+        data = json.loads(raw)
         now = time.time()
         if 0 <= now - data["at"] <= 900 and now < data["expires"]:
             return Usage(float(data["weekly"]), float(data["session"]))
-    except (KeyError, OSError, ValueError, TypeError):
+    except (KeyError, OSError, ValueError, TypeError, OverflowError):
         pass
     return Usage(100, 100)
 
@@ -182,10 +183,12 @@ Reject blood, wounds, gore, suicide and abuse. Keep feedback under 150 words."""
 def run(last, output):
     if os.getenv("STUDIO_FREE_ONLY_CONFIRMED") != "yes" or not os.getenv("GEMINI_API_KEY"):
         raise Hold("Free-only credentials required")
-    required = {"claude": ("CLAUDE_CODE_OAUTH_TOKEN", "STUDIO_USAGE_FILE"),
+    required = {"claude": ("CLAUDE_CODE_OAUTH_TOKEN",),
                 "groq": ("GROQ_API_KEY",), "cloudflare": ("CF_ACCOUNT_ID", "CF_API_TOKEN")}
     reviewers = {n: (lambda *args, key=n: review(key, *args)) for n, keys in required.items()
                  if all(os.getenv(k) for k in keys)}
+    if not snapshot().allows_claude():
+        reviewers.pop("claude", None)
     if not reviewers or output.exists():
         raise Hold("Missing reviewer or existing output")
     result = develop(write, reviewers, split, last_completed=last, usage=snapshot)
@@ -193,7 +196,7 @@ def run(last, output):
                    reviews=[dict(provider=n, **vars(d)) for n, d in result.history], parts=result.parts)
     with os.fdopen(os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf8") as f:
         f.write(encode(payload))
-    print(result.status, "reviews", len(result.history), "parts", len(result.parts))
+    print(result.status, "reviewers", [n for n, _ in result.history], "parts", len(result.parts))
     return 0 if result.status == "plan_ready" else 2
 
 
