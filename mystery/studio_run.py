@@ -184,12 +184,15 @@ Reject blood, wounds, gore, suicide and abuse. Keep feedback under 150 words."""
         account = os.environ["CF_ACCOUNT_ID"]
         if not re.fullmatch("[a-fA-F0-9]{32}", account):
             raise Hold("Invalid Cloudflare account")
+        schema = {"type": "object", "required": ["approved", "feedback"],
+                  "properties": {"approved": {"type": "boolean"}, "feedback": {"type": "string"}}}
         result = post(CF.format(account), {"Authorization": "Bearer " + os.environ["CF_API_TOKEN"]},
-                      dict(messages=messages, max_tokens=1000, temperature=0.2))
+                      dict(messages=messages, max_tokens=1200, temperature=0.2,
+                           response_format={"type": "json_schema", "json_schema": schema}))
         if result.get("success") is not True:
             raise Hold("Cloudflare reported failure")
         raw = result["result"]["response"]
-    decision = parse(raw)
+    decision = raw if isinstance(raw, dict) else parse(raw)
     return Decision(decision["approved"], decision["feedback"])
 
 
