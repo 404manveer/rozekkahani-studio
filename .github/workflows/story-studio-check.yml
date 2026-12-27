@@ -22,14 +22,22 @@ jobs:
         run: |
           python -m pip install pytest
           python -m pytest mystery/tests/test_story_studio.py mystery/tests/test_studio_run.py -q
+      - name: Prepare subscription CLI if enabled
+        if: vars.STUDIO_CLAUDE_ENABLED == 'yes'
+        continue-on-error: true
+        run: npm install --prefix "$RUNNER_TEMP/studio-cli" @anthropic-ai/claude-code@2.1.316
       - name: Review one mystery in temporary storage
         env:
           STUDIO_FREE_ONLY_CONFIRMED: 'yes'
           STUDIO_GEMINI_MODEL: gemini-3.5-flash-lite
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ vars.STUDIO_CLAUDE_ENABLED == 'yes' && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
+          STUDIO_USAGE_JSON: ${{ vars.STUDIO_USAGE_JSON }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
           set -eu
+          export PATH="$RUNNER_TEMP/studio-cli/node_modules/.bin:$PATH"
           trap 'rm -f "$RUNNER_TEMP/story.private.json"' EXIT
           python -m mystery.studio_run --last-completed horror --output "$RUNNER_TEMP/story.private.json"
