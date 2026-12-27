@@ -13,7 +13,7 @@ jobs:
   check:
     if: github.ref == 'refs/heads/experiment/evening-story-studio'
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,4 +40,4 @@ jobs:
           set -eu
           export PATH="$RUNNER_TEMP/studio-cli/node_modules/.bin:$PATH"
           trap 'rm -f "$RUNNER_TEMP/story.private.json"' EXIT
-          python -m mystery.studio_run --last-completed horror --output "$RUNNER_TEMP/story.private.json"
+          python -u -m mystery.studio_run --last-completed horror --output "$RUNNER_TEMP/story.private.json"
