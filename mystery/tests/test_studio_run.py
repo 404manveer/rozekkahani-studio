@@ -164,3 +164,52 @@ def test_cf_structured(monkeypatch):
 
     monkeypatch.setattr(s, "post", cf)
     assert s.review("cloudflare", "rubric", "draft", ()) == s.Decision(False, "revise")
+
+
+@pytest.mark.parametrize("raw", ["{}", "not JSON", '{"weekly":15,"session":12,"at":5,"expires":6}'])
+def test_unknown_usage_is_never_permission(monkeypatch, raw):
+    monkeypatch.setenv("STUDIO_USAGE_JSON", raw)
+    assert not s.snapshot().allows_claude()
+
+
+def test_chain_real_adapters_with_simulated_transports(monkeypatch, tmp_path):
+    now = s.time.time()
+    monkeypatch.setenv("STUDIO_USAGE_JSON", s.encode(dict(
+        weekly=70, session=42, at=now-1, expires=now+500)))
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "subscription")
+    monkeypatch.setenv("GROQ_API_KEY", "backup")
+    calls = []
+
+    def limited(cmd, **opts):
+        calls.append("claude")
+        return CompletedProcess(cmd, 1, '{"is_error":true,"result":"usage limit"}', "")
+
+    def provider(url, headers, body):
+        if url == s.GROQ:
+            calls.append("groq")
+            raise s.Unavailable()
+        if url == s.CF.format("a"*32):
+            calls.append("cf")
+            return dict(success=True, result=dict(response=dict(approved=True, feedback="fair")))
+        calls.append("gemini")
+        return google(plan() if len(calls) > 1 else {"story": "एक दो तीन चार"})
+
+    monkeypatch.setattr(s.subprocess, "run", limited)
+    monkeypatch.setattr(s, "post", provider)
+    path = tmp_path / "private.json"
+    assert s.run(None, path) == 0
+    assert calls == ["gemini", "claude", "groq", "cf", "gemini"]
+    assert path.stat().st_mode & 0o077 == 0
+    assert "subscription" not in path.read_text()
+
+
+def test_invalid_critic_halts_before_split(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(s, "write", lambda *_: "कहानी")
+    monkeypatch.setattr(s, "post", lambda *_: dict(success=True, result=dict(
+        response={"approved": "false", "feedback": "needs repair"})))
+    monkeypatch.setattr(s, "split", lambda *_: calls.append("split"))
+    path = tmp_path / "private.json"
+    with pytest.raises(s.Hold):
+        s.run(None, path)
+    assert not calls and not path.exists()

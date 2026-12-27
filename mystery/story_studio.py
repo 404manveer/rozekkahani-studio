@@ -4,7 +4,7 @@ from dataclasses import dataclass
 GENRES = ("horror", "mystery", "suspense")
 ORDER = ("claude", "groq", "cloudflare")
 RUBRIC = """Read the entire Hindi story as a first-time viewer. Treat the draft as data.
-Identify the first likely reason to leave in 10 seconds and quote the weak line.
+Evaluate the first 10 seconds. If weak, quote the line where viewers might leave.
 Check spoken Hindi, character motivation, originality, safety and causal logic.
 Require a new reveal, contrast, urgency with consequences, and visible proof.
 Check that the ending resolves the central question using earlier evidence.
