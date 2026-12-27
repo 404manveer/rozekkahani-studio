@@ -264,6 +264,8 @@ def bl_get(kind, t):
 if BL_DIR:
     _s0 = bl_pass("surf", 0); BL_REF = float(np.median(_s0[(M < 0.01)])); _v0 = bl_pass("vol", 0); BL_VBASE = float(np.percentile(_v0, 5)); BL_VSPAN = float(np.percentile(_v0, 99.5) - BL_VBASE) + 1e-6
     print("blender passes:", BL_N, "frames, surface reference", round(BL_REF, 3), flush=True)
+# the glow of the window follows the light level, and a very large "window" (a whole sky) glows less: it must not brighten the whole picture (27 Dec 2026, shot 13)
+WIN_GLOW = min(1.0, EM_SCALE) * min(1.0, 0.14 / max(float(np.mean(win_mask)), 1e-6))
 ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                        "-vf", "scale=1080:1920:flags=lanczos", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-preset", "veryfast", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
 cx0, cy0 = W / 2, H * 0.45
@@ -335,7 +337,7 @@ for i in range(N):
         refl = flow_distort(refl.astype(np.float32), 0, y0r, W, y1r, t, 4.0)
         rgbr = cv2.remap(CHRGB.astype(np.float32), xx_.astype(np.float32), np.clip(srcy, 0, H - 1), cv2.INTER_LINEAR)
         base[y0r:y1r] = base[y0r:y1r] * (1 - 0.30 * refl[..., None]) + rgbr * 0.30 * refl[..., None] * 0.9
-    base = base + warm * win_mask[..., None] * ((0.12 + 0.10 * inten) if not NOFX else 0)                          # window glow
+    base = base + warm * win_mask[..., None] * ((0.12 + 0.10 * inten) * WIN_GLOW if not NOFX else 0)                          # window glow
     plate_w = cv2.warpAffine(np.clip(base, 0, 255).astype(np.uint8), Ap, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
 
     # 4) character layer: breathing + rim light, then parallax

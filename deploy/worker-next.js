@@ -1,5 +1,8 @@
 const MODEL = "gemini-3.5-flash-lite";
-const DAILY_CRON = "30 1 * * *";            // 7:00 AM India time: daily story
+const DAILY_CRON = "30 23 * * *";           // 5:00 AM India time: write the daily story and start making the video (takes about 70 min)
+const DAILY_POST_UTC_MIN = 1 * 60 + 30;     // 7:00 AM India time: the morning reel is on the Page
+const POST_LEAD_MS = 60 * 1000;             // publishing takes about a minute, so it starts at 6:59
+const DAILY_RETRY_MS = 10 * 60 * 1000;      // Gemini busy at 5:00? Try again after 10 minutes, up to 5 times
 const EVENING_CRON = "0 12 * * *";          // 5:30 PM India time: start making the evening mystery reel
 const EVENING_POST_UTC_MIN = 13 * 60 + 30;  // 7:00 PM India time: post it
 const AUTO_WAIT_MS = 5 * 60 * 1000;         // autopilot waits 5 minutes for you
@@ -76,15 +79,15 @@ export default {
     }
     // Every-minute checker: auto-approve / auto-post anything waiting more than 5 minutes
     if (event.cron !== DAILY_CRON) {
+      const again = await env.STORIES.get("daily_retry");
+      if (again) {
+        const { at, n } = JSON.parse(again);
+        if (at <= Date.now()) { await env.STORIES.delete("daily_retry"); await dailyStory(env, n); }
+      }
       await processPending(env);
       return;
     }
-    try {
-      await autoStory(env, env.OWNER_CHAT_ID, "hi", 2);
-    } catch (err) {
-      console.log("Daily story error:", err.message);
-      await sendMessage(env, env.OWNER_CHAT_ID, "❌ Daily story failed: " + err.message);
-    }
+    await dailyStory(env, 1);
   },
 };
 
@@ -190,7 +193,27 @@ async function handleText(env, chatId, text) {
 
 /* ---------------- Automatic stories ---------------- */
 
-async function autoStory(env, chatId, lang, maxAttempts) {
+async function dailyStory(env, attempt) {
+  try {
+    await autoStory(env, env.OWNER_CHAT_ID, "hi", 2, nextMorning(Date.now()));
+  } catch (err) {
+    console.log("Daily story error:", err.message);
+    if (attempt < 6) {
+      await env.STORIES.put("daily_retry", JSON.stringify({ at: Date.now() + DAILY_RETRY_MS, n: attempt + 1 }));
+      if (attempt === 1) await sendMessage(env, env.OWNER_CHAT_ID, "⏳ The morning story could not be written yet (" + err.message.slice(0, 120) + "). I try again every 10 minutes.");
+    } else await sendMessage(env, env.OWNER_CHAT_ID, "❌ Daily story failed 6 times: " + err.message);
+  }
+}
+
+// the next 7:00 AM India time
+function nextMorning(now) {
+  const d = new Date(now);
+  let at = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + DAILY_POST_UTC_MIN * 60 * 1000;
+  while (at <= now) at += 24 * 60 * 60 * 1000;
+  return at;
+}
+
+async function autoStory(env, chatId, lang, maxAttempts, postAt) {
   const genre = genreOfToday();
   const history = await getHistory(env);
 
@@ -208,6 +231,7 @@ async function autoStory(env, chatId, lang, maxAttempts) {
     idea: ideaOf(script) || genre.brief,
     script,
     source: "auto",
+    postAt: postAt || null,      // daily story: when it must be on the Page
     genre: genre.label,
     status: "draft",
     createdAt: new Date().toISOString(),
@@ -335,7 +359,7 @@ async function postStory(env, chatId, story, runId, auto) {
   }
   story.status = "posting";
   await saveStory(env, story);
-  await sendMessage(env, chatId, (auto ? (story.source === "evening" ? "🌙 7 PM, posting the evening reel: " : "⏰ No reply in 5 min, so I'm auto-posting: ") : "📤 Posting to Facebook: ") +
+  await sendMessage(env, chatId, (auto ? (story.source === "evening" ? "🌙 7 PM, posting the evening reel: " : story.postAt ? "🌅 7 AM, posting the morning story: " : "⏰ No reply in 5 min, so I'm auto-posting: ") : "📤 Posting to Facebook: ") +
     `${titleOf(story.script)}\n(usually 1–3 min)`);
   try {
     await triggerGitHub(env, story.source === "evening" ? "post-evening" : "post-video", {
@@ -377,9 +401,10 @@ async function onVideoReady(env, id, runId, msgId) {
   if (!(await autopilotOn(env))) return;
   const story = await getStory(env, id);
   if (!story || ["posting", "posted", "rejected"].includes(story.status)) return;
-  await addPending(env, { id, type: "video", run_id: String(runId), msg: msgId ? Number(msgId) : null, due: Date.now() + AUTO_WAIT_MS });
+  const soon = Date.now() + AUTO_WAIT_MS, atSeven = story.postAt && story.postAt - POST_LEAD_MS > soon;
+  await addPending(env, { id, type: "video", run_id: String(runId), msg: msgId ? Number(msgId) : null, due: atSeven ? story.postAt - POST_LEAD_MS : soon });
   await sendMessage(env, env.OWNER_CHAT_ID,
-    `⏳ "${titleOf(story.script)}" will be posted automatically in 5 minutes.\nTap ❌ Reject on the video to stop it.`);
+    `⏳ "${titleOf(story.script)}" will be posted automatically ${atSeven ? "at 7:00 AM" : "in 5 minutes"}.\nTap ❌ Reject on the video to stop it.`);
 }
 
 /* ---------------- Evening mystery reel (7 PM) ---------------- */
@@ -504,7 +529,7 @@ function sendHelp(env, chatId) {
     "/en <idea>  → English story from your idea\n" +
     "/autopilot on | off  → auto-approve & auto-post after 5 min\n" +
     "/evening on | off | now | skip  → the 7 PM mystery serial\n\n" +
-    "A new story also arrives automatically every morning 🌅");
+    "The morning story is made at 5 AM and posted at 7 AM 🌅");
 }
 
 /* ---------------- Gemini ---------------- */

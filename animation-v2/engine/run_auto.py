@@ -1,7 +1,7 @@
 """Animation V2 automatic run for ONE picture (experiment; never publishes anything).
 usage: python3 run_auto.py <picture.png> <char_mask.png> <boxes.json> <seconds> <outdir>
 boxes.json = {"characters":[[x0,y0,x1,y1],..], "cloths":{name:[x0,y0,x1,y1]}, "window":[x0,y0,x1,y1]|null, "from_vision": bool}  (from find_boxes.py, or hand-written for tests)
-steps: SAM regions -> Blender key-frame light (2 frames) -> camera-only baseline -> render -> QA gate; if the QA says FAIL, retry at lower light strength (3 levels).
+steps: SAM regions -> Blender key-frame light (2 frames) -> camera-only baseline -> render -> QA gate; if the QA says FAIL, retry at lower light strength (4 levels).
 exit code: 0 PASS, 2 UNVERIFIED (human must look), 1 FAIL at every level (human must look; nothing is published)."""
 import sys, os, json, subprocess, shutil
 import cv2, numpy as np
@@ -25,7 +25,7 @@ for p in (assets, passes): shutil.rmtree(p, ignore_errors=True)
 print("1/4 assets", flush=True); run([sys.executable, os.path.join(BL, "export_assets.py"), pic, cmask, assets])
 print("2/4 blender light (2 key frames)", flush=True); run([sys.executable, os.path.join(BL, "light_pass.py"), assets, passes, sec, "10"], KEYS="2")
 print("3/4 camera-only baseline", flush=True); base = os.path.join(outd, "baseline.mp4"); run([sys.executable, os.path.join(HERE, "render_step1.py"), pic, cmask, base, sec], NOFX="1")
-LEVELS = [(0.45, 0.55, 1.0), (0.20, 0.25, 0.4), (0.08, 0.08, 0.15)]; verdict = None
+LEVELS = [(0.45, 0.55, 1.0), (0.20, 0.25, 0.4), (0.08, 0.08, 0.15), (0.03, 0.03, 0.04)]; verdict = None
 for li, (k, v, e) in enumerate(LEVELS):
     out = os.path.join(outd, f"render_L{li + 1}.mp4"); print(f"4/4 render + QA, light strength level {li + 1} (K={k} V={v} glow={e})", flush=True)
     run([sys.executable, os.path.join(HERE, "render_step1.py"), pic, cmask, out, sec], BL_DIR=passes, BL_K=str(k), BL_V=str(v), EM_SCALE=str(e), AUTO_EXPO="1")

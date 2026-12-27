@@ -87,9 +87,12 @@ def main():
         time.sleep(20)
     if not asset or asset.get("status") not in (None, "ready"):
         result("❌ YouTube: Buffer did not accept the video file. Facebook and Instagram are not affected.", 1)
-    r = ask("""mutation($i: CreatePostInput!) { createPost(input: $i) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }""",
-            i={"text": text, "channelId": ch["id"], "schedulingType": "automatic", "mode": "shareNow", "aiAssisted": True, "assets": [{"video": {"id": asset["id"]}}],
-               "metadata": {"youtube": {"title": title, "categoryId": CATEGORY, "privacy": "public", "madeForKids": FOR_KIDS, "isAiGenerated": True, "notifySubscribers": True, "type": "short"}}})["createPost"]
+    for n in range(4):                                      # refused = nothing was posted, so asking again is safe
+        r = ask("""mutation($i: CreatePostInput!) { createPost(input: $i) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }""",
+                i={"text": text, "channelId": ch["id"], "schedulingType": "automatic", "mode": "shareNow", "aiAssisted": True, "assets": [{"video": {"id": asset["id"]}}],
+                   "metadata": {"youtube": {"title": title, "categoryId": CATEGORY, "privacy": "public", "madeForKids": FOR_KIDS, "isAiGenerated": True, "notifySubscribers": True, "type": "short"}}})["createPost"]
+        if r.get("post") or not re.search(r"limit|24 hours|too many", r.get("message") or "", re.I): break
+        print("daily limit not free yet:", r["message"][:150]); time.sleep(240)              # 2 posts in 24 hours: yesterday's reel may have been a few minutes later than today's
     if not r.get("post"):
         result(f"❌ YouTube: Buffer refused the post: {r.get('message', '?')[:250]}", 1)
     pid = r["post"]["id"]; st = {}

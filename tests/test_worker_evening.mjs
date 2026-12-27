@@ -23,4 +23,16 @@ id=await start(); assert.equal(await ready(R(id),"bad"),403); now=T("2026-12-26T
 reset(); await say("/evening off"); await cron("0 12 * * *"); assert.equal(gh.length,0); await say("/evening skip"); assert.equal(gh[0].client_payload.skip,true); await say("/evening"); assert(tg.at(-1)[1].text.includes("OFF"));
 // the morning flow is unchanged
 reset(); now=T("2026-12-26T02:00:00Z"); kv.set("story:m1",JSON.stringify({id:"m1",lang:"hi",status:"approved",script:"TITLE: सुबह\nCAPTION: c"})); await ready({id:"m1",run_id:"9",msg_id:3}); now+=6*60000; await cron("* * * * *"); assert.equal(gh[0].event_type,"post-video");
+// 27 Dec 2026: the morning story is made at 5:00 AM and posted at exactly 7:00 AM India time (1:30 UTC)
+const day=()=>{reset();kv.set("story:d1",JSON.stringify({id:"d1",lang:"hi",source:"auto",postAt:T("2026-12-28T01:30:00Z"),status:"approved",script:"TITLE: सुबह\nCAPTION: c"}))};
+day(); now=T("2026-12-28T00:45:00Z"); await ready({id:"d1",run_id:"9",msg_id:3}); assert(tg.at(-1)[1].text.includes("7:00 AM")); now=T("2026-12-28T01:28:50Z"); await cron("* * * * *"); assert.equal(gh.length,0,"not before 6:59"); now=T("2026-12-28T01:29:05Z"); await cron("* * * * *"); assert.equal(gh[0].event_type,"post-video"); now+=60000; await cron("* * * * *"); assert.equal(gh.length,1);
+day(); now=T("2026-12-28T00:45:00Z"); await ready({id:"d1",run_id:"9",msg_id:3}); await tap("reject:d1"); now=T("2026-12-28T01:35:00Z"); await cron("* * * * *"); assert.equal(gh.length,0,"rejected morning story must not post");
+day(); now=T("2026-12-28T01:40:00Z"); await ready({id:"d1",run_id:"9",msg_id:3}); now+=6*60000; await cron("* * * * *"); assert.equal(gh.length,1,"late morning video posts after 5 minutes");
+day(); now=T("2026-12-28T00:45:00Z"); await ready({id:"d1",run_id:"9",msg_id:3}); await tap("post:d1:9"); now=T("2026-12-28T01:30:00Z"); await cron("* * * * *"); assert.equal(gh.length,1,"Post now, then nothing at 7");
+// Gemini busy at 5:00: try again, and the story still gets 7:00 AM as its time
+const real=globalThis.fetch; let busy=true; const SC="IDEA: i\nTITLE: नई कहानी\nHOOK: h\nCHARACTERS:\nA: 9-year-old boy, wearing red.\nSTYLE: s\nSHOT 1\nNarration: एक।\nImage prompt: x\nENDING: e\nCAPTION: c #DadiKiKahani";
+globalThis.fetch=async(u,o)=>String(u).includes("generativelanguage")?(busy?new Response("busy",{status:503}):new Response(JSON.stringify({candidates:[{content:{parts:[{text:SC}]}}]}))):real(u,o); const ST=globalThis.setTimeout; globalThis.setTimeout=(f)=>ST(f,0);
+reset(); now=T("2026-12-27T23:30:10Z"); await cron("30 23 * * *"); assert(kv.get("daily_retry"),"a retry is planned"); assert(![...kv.keys()].some(k=>k.startsWith("story:"))); busy=false; now+=5*60000; await cron("* * * * *"); assert(kv.get("daily_retry")); now+=6*60000; await cron("* * * * *"); assert(!kv.get("daily_retry"));
+const st=[...kv.entries()].filter(([k])=>k.startsWith("story:")).map(([,v])=>JSON.parse(v)); assert.equal(st.length,1); assert.equal(st[0].postAt,T("2026-12-28T01:30:00Z"));
+await cron("30 1 * * *"); assert.equal([...kv.keys()].filter(k=>k.startsWith("story:")).length,1,"the old 7:00 trigger must not make a second story");
 console.log("worker: all evening and morning checks passed");

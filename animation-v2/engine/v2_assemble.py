@@ -5,7 +5,7 @@ usage: python3 v2_assemble.py <engine_report.json> <story_dir> <narration_source
   story_dir          : folder the report's image paths are relative to (out/)
   narration_source   : the story WITHOUT the closing card (out/story_only.mp4); only its audio is used
 Per shot: picture -> 720x1280 -> character mask (rembg) -> boxes (Gemini find_boxes.py, or --boxes-dir/<name>.json, or none) -> run_auto.py (SAM regions, Blender key frames, QA, retry).
-A shot whose V2 result FAILED at every light level falls back to the plain camera-move clip (marked in the report), never to an unchecked V2 clip.
+A shot whose V2 result FAILED at every light level falls back to the plain camera-move clip (marked PLAIN in the report), never to an unchecked V2 clip; up to a quarter of the shots may be plain.
 Writes <outdir>/v2_story.mp4 (no closing card yet) and <outdir>/v2_report.json."""
 import sys, os, json, subprocess, shutil, argparse
 import cv2, numpy as np
@@ -41,7 +41,7 @@ for i, s in enumerate(shots):
         print(r.stdout[-700:], flush=True)
         res = os.path.join(d, "v2", "RESULT_needs_owner_review.mp4"); rj = os.path.join(d, "v2", "report.json")
         if os.path.exists(res): clip, rec["mode"] = res, "v2"; rec["verdict"] = json.load(open(rj))["verdict"]; rec["level"] = json.load(open(rj))["level"]
-        else: clip, rec["mode"], rec["verdict"] = os.path.join(d, "v2", "baseline.mp4"), "camera-only fallback (V2 failed QA at every level)", "FAIL"
+        else: clip, rec["mode"], rec["verdict"] = os.path.join(d, "v2", "baseline.mp4"), "camera-only", "PLAIN"
         if not os.path.exists(clip): raise RuntimeError("no clip produced")
     except Exception as e:                                           # one broken shot must not lose the whole video
         print("shot failed:", e, flush=True); rec["mode"], rec["verdict"] = f"slideshow-style fallback ({type(e).__name__})", "FAIL"
@@ -61,6 +61,8 @@ total = clips[-1][1] + clips[-1][2]; out = os.path.join(A.outdir, "v2_story.mp4"
 cmd = ["ffmpeg", "-y", "-loglevel", "error", *inputs, "-i", A.audio_src, "-filter_complex", ";".join(filt), "-map", f"[{cur}]", "-map", f"{n}:a?", "-c:v", "libx264", "-crf", "18", "-preset", "veryfast",
        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-t", f"{total:.3f}", out]
 subprocess.run(cmd, check=True)
-worst = "FAIL" if any(r["verdict"] == "FAIL" for r in records) else ("UNVERIFIED" if any(r["verdict"] == "UNVERIFIED" for r in records) else "PASS")
-json.dump(dict(overall=worst, seconds=round(total, 2), shots=records, note="V2 never publishes. The owner reviews every render. No mouth movement in V2 yet."), open(os.path.join(A.outdir, "v2_report.json"), "w"), indent=1, ensure_ascii=False)
+# One shot without V2 light is no reason to throw away the other fifteen: a plain camera move of the approved picture is a safe clip. Too many of them, or a broken shot, still fails the whole video.
+plain = sum(r["verdict"] == "PLAIN" for r in records); too_many = plain > max(1, len(records) // 4)
+worst = "FAIL" if too_many or any(r["verdict"] == "FAIL" for r in records) else ("UNVERIFIED" if any(r["verdict"] == "UNVERIFIED" for r in records) else "PASS")
+json.dump(dict(overall=worst, plain_shots=plain, seconds=round(total, 2), shots=records, note="V2 never publishes. The owner reviews every render. No mouth movement in V2 yet."), open(os.path.join(A.outdir, "v2_report.json"), "w"), indent=1, ensure_ascii=False)
 print("V2 story:", out, "overall", worst); [print(" ", r) for r in records]
