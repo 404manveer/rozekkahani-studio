@@ -2,7 +2,7 @@
 
 Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, then read [AGENTS.md](AGENTS.md) for production rules and [the director guide](skills/video-director/SKILL.md) before changing scripts, animation or QA.
 
-**Branch status — 28 Dec 2026.** The evening Story Studio is an offline prototype on `experiment/evening-story-studio`. It has no live AI clients, scheduled jobs, publishing permissions or connection to the production queue. The two existing pipelines still run independently.
+**Branch status — 28 Dec 2026.** The experimental Story Studio has provider adapters and a private branch integration check. Both daily pipelines remain unchanged. No new connection to publishing or the live episode queue.
 
 ## Why we are changing evenings
 
@@ -47,9 +47,40 @@ The owner reports viewers often leave within ten seconds. Test stronger openings
 - Resolve a question in each episode. End intermediate parts on the next meaningful uncertainty. Pay off the central mystery in the finale.
 - Separately compare raw and normalized Hindi narration on the same lines before changing TTS. The cause of pronunciation errors is still unconfirmed.
 
+## Private integration check
+
+[Runner](mystery/studio_run.py) · [Provider tests](mystery/tests/test_studio_run.py) · [Branch workflow](.github/workflows/story-studio-check.yml)
+
+Gemini writes the full draft, applies feedback and proposes episode boundaries only after approval. The runner cuts the exact approved text at unique start markers. It rejects incomplete beats, missing cliffhangers, a cliffhanger on the finale or reordered boundaries. This produces an editorial plan, not renderable shot JSON.
+
+Reviewer order is **Claude Code Sonnet → Groq GPT-OSS 120B → Cloudflare Llama 3.3 70B**. Each round uses the first eligible reviewer. Missing credentials skip that provider. Temporary outages and rate limits trigger fallback. A rejection goes back to Gemini. Invalid responses and authentication failures pause for investigation.
+
+- Use only free-tier projects with billing disabled. STUDIO_FREE_ONLY_CONFIRMED is an operator assertion, not a billing API. The runner cannot inspect paid settings. Do not enable extra usage.
+- GitHub secrets used by the experiment are GEMINI_API_KEY, CF_ACCOUNT_ID and CF_API_TOKEN. GROQ_API_KEY is optional. Store secrets only in Actions settings. Never put credentials in prompts, issues or Git.
+- For Claude, use the official Claude Code CLI with a subscription token from `claude setup-token`. Save it as the CLAUDE_CODE_OAUTH_TOKEN secret. Set the repository variable STUDIO_CLAUDE_ENABLED to yes after disabling paid extra usage. The child process receives a temporary home, no tools, one turn and no Anthropic API key.
+- Supply fresh Claude Code status-line data. Locally, set STUDIO_USAGE_FILE to a private absolute path and pipe status-line JSON to `python -m mystery.studio_run --capture-usage` from the repo root. This stores weekly and session percentages, collection time and earliest reset only. For Actions, sync only that small JSON to STUDIO_USAGE_JSON (repository variable). No automatic sync is provided. Missing, expired or older-than-15-minute readings skip Claude. This protects coding capacity but can leave fallback reviewers handling unattended jobs.
+- A push changing this workflow on the experiment branch runs offline tests followed by one private mystery trial. No posting or scheduled trigger. The output is deleted on exit and only stages, reviewer names, counts and sanitized status appear in the logs. Manual dispatch depends on workflow availability on the default branch.
+- Local command after setting the free-only credentials and STUDIO_FREE_ONLY_CONFIRMED=yes is `python -m mystery.studio_run --last-completed horror --output /tmp/evening.private.json`. Choose a new private path outside Git. The runner refuses overwrite. Exit 0 means plan ready, 2 means a held result, 1 means a provider or validation failure. Keep unpublished drafts private.
+
+
+### Test evidence on 28 December 2026
+
+- [Live private trial](https://github.com/404manveer/rozekkahani-studio/actions/runs/52155373073) passed 32 isolated tests. The first Gemini model returned HTTP 503. A second Gemini model wrote the story, Cloudflare reviewed it, and the planner returned four parts. No story text was retained for human review. This verifies the integration, not the quality of the story or audience retention.
+- [Rejection trial](https://github.com/404manveer/rozekkahani-studio/actions/runs/52155088733) stopped after four Cloudflare rejections. The nonzero exit prevented downstream rendering. No reviewer shopping.
+- Claude and Groq were tested through simulated transports only. Keep the reviewer order even when those credentials are absent.
+- [Full regression run](https://github.com/404manveer/rozekkahani-studio/actions/runs/52155452309) passed 73 evening tests (including the 32 isolated tests), 120 general tests, Worker checks and asset validation.
+- [Offline regression workflow](.github/workflows/story-studio-regression.yml) runs the full evening and general test suites, Worker checks and asset validation without provider credentials. It stages the same QA script the production engine uses.
+
+### Enabling Claude as first reviewer
+
+1. With paid extra usage disabled, run `claude setup-token` on your own machine. Store its output as a GitHub Actions secret named `CLAUDE_CODE_OAUTH_TOKEN`. Never send the token in chat. No Anthropic API key is required.
+2. Set the Actions variable `STUDIO_CLAUDE_ENABLED` to `yes`. Feed the CLI status-line snapshot described above into `STUDIO_USAGE_JSON`. The expected fields are weekly and session (percentages), at (capture time in Unix seconds) and expires (earliest reset in Unix seconds). Use actual readings only. The token alone does not enable unmetered calls.
+3. Optionally add the `GROQ_API_KEY` secret for the second choice. Cloudflare is already available as the third choice.
+4. Run the private check from the experiment branch and confirm the reviewer shown in the log. Compare Claude usage before and after. No production queue changes are required.
+
 ## Remaining work before production
 
-1. Add a test-only Gemini full-story adapter and independent reviewer adapters. Verify free quotas, account controls and permitted authentication first. Use only the supported Claude Code subscription integration for Claude Pro. No paid API fallback. Keep credentials in secrets and out of logs.
+1. Verify reviewer quality and account limits with real credentials for each provider. Automate fresh usage snapshots before relying on Claude unattended.
 2. Persist approved text, revision history and genre state separately from live publishing. Add resume, duplicate prevention, Telegram holds and a seven-day reserve target. Keep existing queued stories intact.
 3. Connect approved plans to the existing episode writer, preserve evidence and ending across parts, and run the existing story checks. Test whether animated actions match narration.
 4. Compare a private sample with the old version. Review the actual video and get owner approval before changing production. Leaving this module disconnected keeps the current workflow intact.
@@ -59,7 +90,7 @@ The owner reports viewers often leave within ten seconds. Test stronger openings
 Run from the repository root. The first command uses fakes and needs no AI keys.
 
 ```sh
-python -m pytest mystery/tests/test_story_studio.py -q
+python -m pytest mystery/tests/test_story_studio.py mystery/tests/test_studio_run.py -q
 python -m pytest mystery/tests -q
 node tests/test_worker_evening.mjs
 python -m pytest tests -q
