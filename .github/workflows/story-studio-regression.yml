@@ -21,13 +21,17 @@ jobs:
       - name: Install test dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg libcairo2 fonts-dejavu-core
+          sudo apt-get install -y -qq ffmpeg libcairo2 fonts-dejavu-core fonts-freefont-ttf
           python -m pip install -q pytest jsonschema requests -r mystery/requirements.txt
       - name: Evening tests
         run: python -m pytest mystery/tests -q
       - name: General tests
         if: always()
-        run: python -m pytest tests -q
+        run: |
+          test -f qa_video.py || cp engine_patch/qa_video.py qa_video.py
+          mkdir -p assets/outro
+          cp engine_patch/outro/*.png assets/outro/
+          python -m pytest tests -q
       - name: Asset registry
         if: always()
         run: python -m assetlib.cli validate
