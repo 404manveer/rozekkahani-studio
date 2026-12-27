@@ -1,0 +1,116 @@
+import io
+import json
+from subprocess import CompletedProcess
+from urllib.error import HTTPError
+
+import pytest
+from mystery import studio_run as s
+
+
+@pytest.fixture(autouse=True)
+def isolated(monkeypatch):
+    for key in ("STUDIO_USAGE_FILE", "CLAUDE_CODE_OAUTH_TOKEN", "GROQ_API_KEY", "STUDIO_GEMINI_MODEL"):
+        monkeypatch.delenv(key, raising=False)
+    for k, v in dict(CF_ACCOUNT_ID="a"*32, CF_API_TOKEN="test", GEMINI_API_KEY="test",
+                     STUDIO_FREE_ONLY_CONFIRMED="yes").items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setattr(s, "build_opener", lambda *_: pytest.fail("Unexpected request"))
+
+
+def google(obj):
+    return {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": s.encode(obj)}]}}]}
+
+
+def plan():
+    return {"parts": [dict(start=w, title=w, hook=w, reveal=w, contrast=w, urgency=w,
+                           proof=w, cliffhanger="कौन?" if i < 3 else "")
+                      for i, w in enumerate("एक दो तीन चार".split())]}
+
+
+def test_full(monkeypatch, tmp_path, capsys):
+    story = "एक दो तीन चार"
+    output = tmp_path / "plan.json"
+    calls = []
+
+    def request(url, headers, data):
+        calls.append(url)
+        if url == s.GROQ:
+            raise s.Unavailable()
+        if url == s.CF.format("a"*32):
+            n = calls.count(url)
+            return dict(success=True, result=dict(response=s.encode(
+                dict(approved=n == 2, feedback="fix urgency"))))
+        prompt = data["contents"][0]["parts"][0]["text"]
+        if "Divide this" in prompt:
+            return google(plan())
+        if len(calls) > 1:
+            assert "fix urgency" in prompt
+            return google(dict(story=story))
+        return google(dict(story="पहला ड्राफ्ट"))
+
+    monkeypatch.setenv("GROQ_API_KEY", "fake")
+    monkeypatch.setattr(s, "post", request)
+    assert s.run("horror", output) == 0
+    obj = json.loads(output.read_text())
+    assert obj["genre"] == "mystery"
+    assert calls.count(s.GROQ) == 1
+    assert "".join(p["text"] for p in obj["parts"]) == story
+    assert story not in capsys.readouterr().out
+    with pytest.raises(s.Hold):
+        s.run(None, output)
+
+
+@pytest.mark.parametrize("code,expected", [(429, s.Unavailable), (503, s.Unavailable),
+                                           (401, s.Hold), (403, s.Hold)])
+def test_http(monkeypatch, code, expected):
+    class Fake:
+        def open(self, *args, **kwargs):
+            raise HTTPError(s.GROQ, code, "hidden", {}, None)
+    monkeypatch.setattr(s, "build_opener", lambda *_: Fake())
+    with pytest.raises(expected):
+        s.post(s.GROQ, {}, {})
+
+
+def test_usage(monkeypatch, tmp_path):
+    monkeypatch.setenv("STUDIO_USAGE_FILE", str(tmp_path / "limits"))
+    assert not s.snapshot().allows_claude()
+    monkeypatch.setattr(s.time, "time", lambda: 100)
+    limits = {k: dict(used_percentage=p, resets_at=5000) for k,p in
+              [("five_hour", 45), ("seven_day", 70)]}
+    monkeypatch.setattr(s.sys, "stdin", io.StringIO(s.encode(dict(rate_limits=limits, secret="never"))))
+    s.save_snapshot()
+    assert "never" not in (tmp_path / "limits").read_text()
+    assert s.snapshot().allows_claude()
+    monkeypatch.setattr(s.time, "time", lambda: 1100)
+    assert not s.snapshot().allows_claude()
+
+
+def test_claude(monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "fake")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "never")
+    def fake(cmd, **kwargs):
+        assert "ANTHROPIC_API_KEY" not in kwargs["env"]
+        assert cmd[cmd.index("--tools")+1] == ""
+        return CompletedProcess(cmd, 1, '{"is_error":true,"result":"rate limit reached"}', "")
+    monkeypatch.setattr(s.subprocess, "run", fake)
+    with pytest.raises(s.Unavailable):
+        s.claude("review")
+
+
+def test_groq(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "fake")
+    monkeypatch.setattr(s, "post", lambda *_: dict(choices=[dict(finish_reason="stop",
+        message=dict(content='{"approved":false,"feedback":"revise"}'))]))
+    assert s.review("groq", "review", "draft", ()) == s.Decision(False, "revise")
+
+
+def test_guard(monkeypatch, tmp_path):
+    monkeypatch.delenv("STUDIO_FREE_ONLY_CONFIRMED")
+    with pytest.raises(s.Hold):
+        s.run(None, tmp_path / "blocked")
+
+
+def test_moved_boundary(monkeypatch):
+    monkeypatch.setattr(s, "gemini", lambda _: plan())
+    with pytest.raises(s.Hold):
+        s.split("एक तीन दो चार")
