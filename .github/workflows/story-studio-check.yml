@@ -13,7 +13,7 @@ jobs:
   check:
     if: github.ref == 'refs/heads/experiment/evening-story-studio'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,7 +26,7 @@ jobs:
         if: vars.STUDIO_CLAUDE_ENABLED == 'yes'
         continue-on-error: true
         run: npm install --prefix "$RUNNER_TEMP/studio-cli" @anthropic-ai/claude-code@2.1.316
-      - name: Review one mystery in temporary storage
+      - name: Check one complete mystery and its episode boundaries
         env:
           STUDIO_FREE_ONLY_CONFIRMED: 'yes'
           STUDIO_GEMINI_MODEL: gemini-3.5-flash-lite
