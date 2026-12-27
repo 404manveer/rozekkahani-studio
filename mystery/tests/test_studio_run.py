@@ -155,3 +155,12 @@ def test_incomplete_output(monkeypatch, reason, expected):
     monkeypatch.setattr(s, "post", lambda *_: {"candidates": [{"finishReason": reason}]})
     with pytest.raises(expected):
         s.generate("test", "gemini-3.5-flash")
+
+
+def test_cf_structured(monkeypatch):
+    def cf(url, headers, data):
+        assert data["response_format"]["json_schema"]["required"] == ["approved", "feedback"]
+        return {"success": True, "result": {"response": {"approved": False, "feedback": "revise"}}}
+
+    monkeypatch.setattr(s, "post", cf)
+    assert s.review("cloudflare", "rubric", "draft", ()) == s.Decision(False, "revise")
