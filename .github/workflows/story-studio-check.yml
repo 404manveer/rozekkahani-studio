@@ -29,7 +29,7 @@ jobs:
       - name: Review one mystery in temporary storage
         env:
           STUDIO_FREE_ONLY_CONFIRMED: 'yes'
-          STUDIO_GEMINI_MODEL: gemini-3.5-flash
+          STUDIO_GEMINI_MODEL: gemini-3.5-flash-lite
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ vars.STUDIO_CLAUDE_ENABLED == 'yes' && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
           STUDIO_USAGE_JSON: ${{ vars.STUDIO_USAGE_JSON }}
