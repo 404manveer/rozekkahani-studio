@@ -14,7 +14,7 @@ permissions:
 jobs:
   make-video:
     runs-on: ubuntu-latest
-    timeout-minutes: 170     # normal video 40-50 min; the optional V2 step has its own 100 min limit
+    timeout-minutes: 170     # normal: about 30 min + V2 40 min
     env:
       BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
       CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
@@ -50,7 +50,7 @@ jobs:
           mkdir -p engine/assets/outro && cp engine_patch/outro/*.png engine/assets/outro/
           pip install -q jsonschema pillow
           mkdir -p out
-          : > out/needs_review.txt
+          : > out/stop.txt; : > out/note.txt
 
       - name: Write the story file
         env:
@@ -66,14 +66,14 @@ jobs:
         id: plan
         continue-on-error: true
         run: |
-          python -m assetlib.cli validate || echo "library check failed" >> out/needs_review.txt
+          python -m assetlib.cli validate || echo "library check failed" >> out/note.txt
           python -m director.plan story.txt out/plan.json
           python -m director.validate_plan out/plan.json | tee out/plan_check.txt
 
       - name: Note a Gate 1 failure (the video is still made, but not auto-posted)
         if: steps.plan.outcome == 'failure'
         run: |
-          echo "Gate 1 (shot plan): $(grep -E '^FAIL' out/plan_check.txt | head -4 | tr '\n' ' ')" >> out/needs_review.txt
+          echo "Gate 1 (shot plan): $(grep -E '^FAIL' out/plan_check.txt | head -4 | tr '\n' ' ')" >> out/stop.txt
           curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${CHAT_ID}" \
             --data-urlencode "text=⚠️ Story rule check found problems (#${STORY_ID}). The video will still be made but will NOT auto-post:
@@ -95,7 +95,6 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           [ -f out/plan.json ] && python -m director.image_loop out/plan.json out || echo "no plan, picture check skipped"
-          if [ -s out/needs_human.json ] && [ "$(cat out/needs_human.json)" != "[]" ] && [ "$(cat out/needs_human.json)" != "{}" ]; then echo "Gate 2 (pictures): some pictures need a human look (see needs_human.json)" >> out/needs_review.txt; fi
 
       - name: Tell Telegram pictures are ready
         run: |
@@ -156,14 +155,13 @@ jobs:
 
       - name: Flag a missing closing card (the video is not auto-posted)
         if: always() && steps.outro.outcome == 'failure'
-        run: echo "Closing card could not be added to the video" >> out/needs_review.txt
+        run: echo "Closing card could not be added to the video" >> out/stop.txt
 
       - name: Check the real video (QA)
         if: always() && hashFiles('out/final.mp4.report.json') != ''
         working-directory: engine
         run: |
           python qa_video.py ../out/final.mp4 ../out/final.mp4.report.json ../out/work --outdir ../out/qa || echo "qa script failed"
-          if grep -q "\*\*FAIL\*\*" ../out/qa/qa_report.md 2>/dev/null; then echo "Video QA: $(head -1 ../out/qa/qa_report.md | tr -d '#')" >> ../out/needs_review.txt; fi
 
       - name: Publish small QA pictures (branch qa-reports, latest run only)
         if: always()
@@ -179,41 +177,29 @@ jobs:
           PY
           cp out/qa/*.md out/qa/*.json /tmp/qa/ 2>/dev/null || true
           cp out/plan.json out/plan_check.txt /tmp/qa/ 2>/dev/null || true
-          git config user.name "roz-bot"; git config user.email "roz-bot@users.noreply.github.com"
-          git checkout -q --orphan qa-tmp && git rm -rf -q . && cp /tmp/qa/* . && git add -A
-          git commit -q -m "QA of run ${{ github.run_id }}" && git push -q -f origin qa-tmp:qa-reports && echo "published" || echo "could not publish"
+          # own small index: the project files stay untouched (before 27 Dec 2026 this step deleted them and V2 crashed) and only these few pictures are sent
+          export GIT_INDEX_FILE=/tmp/qa.index GIT_AUTHOR_NAME=roz-bot GIT_AUTHOR_EMAIL=roz-bot@users.noreply.github.com GIT_COMMITTER_NAME=roz-bot GIT_COMMITTER_EMAIL=roz-bot@users.noreply.github.com
+          rm -f /tmp/qa.index; G="git --git-dir=$GITHUB_WORKSPACE/.git"
+          (cd /tmp/qa && $G --work-tree=/tmp/qa add -A -f .)
+          C=$($G commit-tree "$($G write-tree)" -m "QA of run ${{ github.run_id }}")
+          $G push -q -f origin "$C:refs/heads/qa-reports" && echo "published" || echo "could not publish"
 
       - name: V2 animation (runs ONLY when the repo variable USE_V2 is true)
         id: v2
         if: vars.USE_V2 == 'true' && steps.engine.outcome == 'success' && steps.outro.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 100
+        timeout-minutes: 65        # started at 5:06, so the reel is ready well before 7:00
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          V2_COMMIT: 8bfec0a586f88e1fc4c9c950c45e3006cc207771   # exact reviewed version of branch experiment/animation-v2
         run: |
-          set -e
-          git fetch -q --depth 1 origin "$V2_COMMIT"
-          git worktree add -q --detach v2src "$V2_COMMIT"
-          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgomp1
-          python3 -m venv v2env
-          v2env/bin/pip install -q -r v2src/animation-v2/requirements.txt
-          mkdir -p out/v2
-          v2env/bin/python v2src/animation-v2/engine/v2_assemble.py out/final.mp4.report.json out out/story_only.mp4 out/v2
-          # any FAIL, or any shot that fell back, keeps the current engine video
-          if [ "$(jq -r .overall out/v2/v2_report.json)" = "FAIL" ]; then echo "V2 failed its own QA"; exit 1; fi
-          if [ "$(jq '[.shots[]|select(.mode!="v2")]|length' out/v2/v2_report.json)" != "0" ]; then echo "a V2 shot fell back"; exit 1; fi
-          python3 components/magical-night-outro/append_outro.py out/v2/v2_story.mp4 out/outro.mp4 out/v2/v2_final.mp4
-          NOBOX=$(jq '[.shots[]|select(.boxes!="gemini")]|length' out/v2/v2_report.json)
+          bash animation-v2/run_v2.sh out/final.mp4.report.json out out/story_only.mp4 out/outro.mp4
           cp out/final.mp4 out/final_current_engine.mp4
           mv out/v2/v2_final.mp4 out/final.mp4
-          touch out/v2_used
-          echo "V2 video - watch it, then tap Post yourself (Gemini could not check ${NOBOX} shots)" >> out/needs_review.txt
+          touch out/v2_used; cat out/v2/summary.txt >> out/note.txt
 
       - name: Note a V2 failure (the current engine video is used)
-        if: always() && steps.v2.outcome == 'failure'
-        run: |
-          echo "V2 did not pass or crashed, this is the CURRENT engine video" >> out/needs_review.txt
+        if: always() && (steps.v2.outcome == 'failure' || steps.v2.outcome == 'cancelled')
+        run: echo "V2 did not finish, this is the current engine's video" >> out/note.txt
 
       - name: Keep the V2 report (3 days)
         if: always() && hashFiles('out/v2/v2_report.json') != ''
@@ -251,9 +237,11 @@ jobs:
         run: |
           MODE="animated"
           if [ -f out/v2_used ]; then MODE="animated V2"; fi
-          if [ "${{ steps.engine.outcome }}" != "success" ]; then MODE="slideshow (engine failed)"; echo "engine failed, slideshow used" >> out/needs_review.txt; fi
-          REVIEW=""
-          if [ -s out/needs_review.txt ]; then REVIEW=" ⚠️ NEEDS YOUR CHECK, will NOT auto-post: $(tr '\n' ';' < out/needs_review.txt | cut -c1-400)"; fi
+          if [ "${{ steps.engine.outcome }}" != "success" ]; then MODE="slideshow (engine failed)"; echo "engine failed, slideshow used" >> out/stop.txt; fi
+          python3 -m director.publish_gate out
+          HOLD=$(jq -r .hold out/gate.json); STOPS=$(jq -r '.stop|join("; ")' out/gate.json | cut -c1-350); NOTES=$(jq -r '.note|join("; ")' out/gate.json | cut -c1-350)
+          if [ "$HOLD" = "true" ]; then REVIEW=$'\n'"⚠️ NEEDS YOUR CHECK, will NOT post by itself: ${STOPS}"; else REVIEW=$'\n'"⏰ Posts by itself. Tap Reject to stop it."; fi
+          [ -z "$NOTES" ] || REVIEW="${REVIEW}"$'\n'"📝 ${NOTES}"
           KEYBOARD="{\"inline_keyboard\":[[{\"text\":\"📤 Post to Facebook\",\"callback_data\":\"post:${STORY_ID}:${GITHUB_RUN_ID}\"},{\"text\":\"❌ Reject\",\"callback_data\":\"reject:${STORY_ID}\"}]]}"
           RESP=$(curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" \
             -F "chat_id=${CHAT_ID}" \
@@ -270,8 +258,8 @@ jobs:
             exit 1
           fi
           MSG_ID=$(echo "$RESP" | jq -r '.result.message_id // empty')
-          # Tell the bot the preview is ready -> auto-posts in 5 min unless you tap a button (only when no check failed)
-          if [ -s out/needs_review.txt ]; then echo "flagged for review: no auto-post"; exit 0; fi
+          # Tell the bot the preview is ready -> it posts at 7:00 AM (daily story) or after 5 minutes, unless Reject is tapped
+          if [ "$HOLD" = "true" ]; then echo "waits for the owner: no auto-post"; exit 0; fi
           SIG=$(printf '%s' "$BOT_TOKEN" | sha256sum | cut -d' ' -f1)
           curl -s --retry 3 --retry-all-errors -X POST "https://rozekkahani-bot.shah099880.workers.dev/video-ready" \
             -H "X-Studio-Secret: ${SIG}" \

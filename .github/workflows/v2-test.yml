@@ -1,0 +1,65 @@
+name: V2 test
+
+# TEST ONLY: makes the V2 version of a finished "Morning cast test" with the same script as the live job (animation-v2/run_v2.sh). Goes to the owner's Telegram, posts nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "run id of a Morning cast test"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  v2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      GH_TOKEN: ${{ github.token }}
+      ROZ_MODELS: ${{ github.workspace }}/models
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install tools and the engine (for the closing card)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libegl1 libgles2 libgl1 >/dev/null
+          unzip -q engine2.zip -d engine
+          (cd engine && pip install -q -r requirements.lock.txt && npm ci --no-audit --no-fund && python -m pipeline.models)
+      - name: Get the test story
+        run: |
+          mkdir -p dl out && gh run download "${{ inputs.run_id }}" -R "$GITHUB_REPOSITORY" -n cast-test -D dl
+          cp -r dl/* out/ && ls out
+      - name: Closing card
+        run: python3 components/magical-night-outro/render_preview.py --engine engine --out out/outro.mp4 --blend
+      - name: V2 animation (same script as the live job)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: bash animation-v2/run_v2.sh out/final.mp4.report.json out out/final.mp4 out/outro.mp4
+      - name: Send it to Telegram
+        if: always()
+        run: |
+          if [ -f out/v2/v2_final.mp4 ]; then
+            ffmpeg -y -loglevel error -i out/v2/v2_final.mp4 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 26 -maxrate 3500k -bufsize 7000k -c:a aac -b:a 96k -movflags +faststart out/preview.mp4
+            curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" -F "chat_id=${CHAT_ID}" -F "video=@out/preview.mp4" -F "supports_streaming=true" -F "width=720" -F "height=1280" --form-string "caption=🧪 V2 TEST (not posted) · $(cat out/v2/summary.txt)" | cut -c1-60
+          else
+            curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=🧪 V2 test failed. Open GitHub → Actions → V2 test." | cut -c1-60
+          fi
+      - name: Keep the result (3 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v2-test
+          path: |
+            out/v2/v2_final.mp4
+            out/v2/v2_report.json
+          retention-days: 3

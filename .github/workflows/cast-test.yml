@@ -209,9 +209,12 @@ jobs:
           [ -d out/qa ] || exit 0
           cp out/ref_?.jpg out/cast.json out/library.jpg out/qa/ 2>/dev/null || true
           rm -rf /tmp/qa && cp -r out/qa /tmp/qa; cp out/plan.json out/image_check.json out/needs_human.json out/plan_check.txt /tmp/qa/ 2>/dev/null || true
-          git config user.name "roz-bot"; git config user.email "roz-bot@users.noreply.github.com"
-          git checkout -q --orphan qa-tmp && git rm -rf -q . && cp /tmp/qa/* . && git add -A
-          git commit -q -m "QA of run ${{ github.run_id }}" && git push -q -f origin qa-tmp:qa-reports && echo "published to branch qa-reports" || echo "could not publish"
+          # own small index: the project files stay untouched (before 27 Dec 2026 this step deleted them and V2 crashed) and only these few pictures are sent
+          export GIT_INDEX_FILE=/tmp/qa.index GIT_AUTHOR_NAME=roz-bot GIT_AUTHOR_EMAIL=roz-bot@users.noreply.github.com GIT_COMMITTER_NAME=roz-bot GIT_COMMITTER_EMAIL=roz-bot@users.noreply.github.com
+          rm -f /tmp/qa.index; G="git --git-dir=$GITHUB_WORKSPACE/.git"
+          (cd /tmp/qa && $G --work-tree=/tmp/qa add -A -f .)
+          C=$($G commit-tree "$($G write-tree)" -m "QA of run ${{ github.run_id }}")
+          $G push -q -f origin "$C:refs/heads/qa-reports" && echo "published" || echo "could not publish"
 
       - name: Keep the files for 3 days
         if: inputs.video && (always())
