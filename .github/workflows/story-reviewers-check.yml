@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - name: Verify offline controller
         run: |
-          python -m pip install pytest
+          python -m pip install pytest groq
           python -m pytest mystery/tests/test_story_studio.py mystery/tests/test_studio_run.py -q
       - name: Prepare subscription CLI if enabled
         if: vars.STUDIO_CLAUDE_ENABLED == 'yes'
@@ -39,7 +39,19 @@ jobs:
           export PATH="$RUNNER_TEMP/studio-cli/node_modules/.bin:$PATH"
           python -u - <<'PYTHON'
           import os
+          from mystery import studio_run
           from mystery.studio_run import review, snapshot
+          from groq import Groq, APIStatusError
+          original = studio_run.post
+          def sdk_post(url, headers, body):
+              if url != studio_run.GROQ:
+                  return original(url, headers, body)
+              try:
+                  with Groq(max_retries=0, timeout=60) as client:
+                      return client.chat.completions.create(**body).model_dump()
+              except APIStatusError as exc:
+                  raise Hold(f"Groq SDK HTTP {exc.status_code}") from None
+          studio_run.post = sdk_post
           from mystery.story_studio import RUBRIC, FOCUS, ORDER, Hold, Unavailable
           sample = '''दादी के बंद कमरे से हर रात सिलाई मशीन की आवाज़ आती थी।
           सुबह मकान बिकने वाला था। मीरा ने चाबी घुमाई। मशीन पर धूल थी, पर नीचे नीले धागे की एक लकीर थी।
