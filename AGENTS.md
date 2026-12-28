@@ -36,7 +36,7 @@ This repo makes a daily Hindi kids' cartoon Reel. The owner approves every post 
 
 ## Evening mystery serial (owner's rules, 2026-12-25)
 - Code: `mystery/`. Jobs: `.github/workflows/evening-reel.yml` (makes it, 5:30 PM India time) and `post-evening.yml` (posts it, 7:00 PM). Bot code: `deploy/worker-next.js`, commands `/evening on | off | now | skip`.
-- Every story is a serial of 4 or 5 parts. Every part must pass `python mystery/check.py story.json`: RETENTION-001 to 006 (hook, reveals, contrast, urgency, proof, clue, cliffhanger, at least 3 turning points), SCENE, SCARE and SAFE rules. A story that fails goes back to the writer and is never drawn.
+- The finished story decides the number of parts (owner, 29 Dec 2026; before: always 4 or 5). One part is a complete story. Every part must pass `python mystery/check.py story.json`: RETENTION-001 to 006 (hook, reveals, contrast, urgency, proof, clue, cliffhanger, at least 3 turning points), SCENE, SCARE and SAFE rules. A story that fails goes back to the writer and is never drawn.
 - Scary is wanted; blood, wounds, gore, suicide and abuse are never allowed.
 - The evening ending is `mystery/endcard.py` (red moon, next part, tomorrow 7 PM, follow). The Magical Night card stays for the morning stories only.
 - A part counts as told only after it was really posted (`evening-state` branch). A reel that fails `mystery/qa_evening.py` waits for the owner's tap.
@@ -57,3 +57,4 @@ This repo makes a daily Hindi kids' cartoon Reel. The owner approves every post 
 - Who wrote any version of a story never approves it. A "no" is final for that version: never ask another reviewer instead. A safety refusal is never sent to another writer.
 - Claude only reviews, only by subscription, only with a fresh usage reading. Never an Anthropic API key.
 - Unpublished stories never go into the repository, logs or readable artifacts. The studio has no way to publish; connecting it needs the owner's approval.
+- Never plan a number of episodes before the story is finished, never fill a story up to reach one. Change limits only in `episodes`, story types only in `story_types` of studio_rules.json.

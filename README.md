@@ -23,7 +23,7 @@ The owner reports viewers often leave within ten seconds. Test stronger openings
 
 ```text
 write (Gemini → Groq → Cloudflare) → code check → independent reviews → rewrite, at most 3 → approval of the WHOLE story
-→ 4–5 episodes, text unchanged → shot scripts (live scene rules) → faithfulness check → private reserve
+→ as many episodes as the story needs (1 to 8), text unchanged → shot scripts (live scene rules) → faithfulness check → private reserve
 ```
 
 | File | Job |
@@ -31,6 +31,7 @@ write (Gemini → Groq → Cloudflare) → code check → independent reviews �
 | [studio_rules.json](mystery/studio_rules.json), [studio_rules.py](mystery/studio_rules.py) | One place for the permanent rules, scoring, story types and limits. Loaded by writers, reviewers and code checks |
 | [studio_providers.py](mystery/studio_providers.py) | One door to all providers: retries, pauses, cooldowns, own daily allowance, refusals |
 | [studio_flow.py](mystery/studio_flow.py) | The story's steps. Saves after every step and continues at the failed one |
+| [studio_episodes.py](mystery/studio_episodes.py) | Decides the number of episodes from the finished story |
 | [studio_store.py](mystery/studio_store.py), [studio_schema.sql](mystery/studio_schema.sql) | Private archive and reserve. Cloudflare D1, or a local SQLite file with the same SQL |
 | [studio_report.py](mystery/studio_report.py) | Telegram summary, Markdown and JSON report, comparison of versions |
 | [studio.py](mystery/studio.py) | Commands: refill, report, health, queue, requests, ask, status, cleanup |
@@ -55,7 +56,22 @@ write (Gemini → Groq → Cloudflare) → code check → independent reviews �
 
 ### Story types
 
-Evening rotation, one step after each finished story: **Horror → Mystery → Suspense → Psychological twist → Interactive** (`genres` in studio_rules.json). Interactive stories hide fair clues and ask viewers to predict or judge in every episode; the story is always finished before, so no text may claim that comments control it. **Emotional** stories (relationships, sacrifice, regret, unexpected kindness) belong to the morning: Sunday, Monday and Wednesday in `GENRES` of worker-next.js, on this branch only until the bot is deployed.
+Evening rotation, one step after each finished story (not after each episode): **Horror → Mystery → Suspense → Psychological twist → Interactive** (`story_types` in studio_rules.json, slot evening). Interactive stories hide fair clues and ask viewers to predict or judge in every episode; the story is always finished before, so no text may claim that comments control it. **Emotional** stories (relationships, sacrifice, regret, unexpected kindness) belong to the morning: Sunday, Monday and Wednesday in `GENRES` of worker-next.js, on this branch only until the bot is deployed.
+
+### Dynamic episodes (29 Dec 2026)
+
+The writer never hears about episodes. After approval ONE AI answer marks the natural scenes: where they start, what is new, which questions open and close, what proves it. Python does the rest ([studio_episodes.py](mystery/studio_episodes.py)):
+
+- It tries every possible cut and takes the cheapest: each episode costs 10 points, an ending without curiosity, a very uneven length, an episode that answers nothing and a series longer than five cost extra. So the fewest good episodes win.
+- An episode is only allowed with its own new reveal, contrast, urgency and proof, 95 to 235 story words (205 is comfortable) and, unless it is the last, an open question. The proof must be found word for word in the text. A repeated reveal does not count.
+- Weak scenes are merged into strong ones. If no cut is good, the story goes back to the writer with the reason (for example "only 2 new reveals for 690 words") and is reviewed again. Nothing is ever filled up.
+- The central question must be answered. Horror and psychological stories may leave one small extra question open (`open_ending`).
+- One episode means a complete story: no "Part", no "next episode". The last episode never has a cliffhanger.
+- Safeguards in `episodes` of studio_rules.json: at most 8 episodes, story 110 to 1,100 words. Seconds are estimates (2.4 words a second); a measured value can be stored as `words_per_second` in the table meta.
+- No new table: plan and checks are saved in the story record. Stories with four or five parts made earlier work unchanged. The live writer, the live queue, the checks and the evening workflow on this branch also accept 1 to 6 or 8 parts.
+- Ghost shots are now only demanded in horror (`scares` of the story type); scripts without that field keep the old rule.
+
+**A new story type** is one entry in `story_types`: brief, slot (evening or morning), hook, emotional_goal, pacing, reveals, ending, boundary, ask, scares, open_ending, safety. Rotation, prompts and checks read it from there.
 
 ### Life of a story
 
@@ -76,7 +92,11 @@ Without steps 1–3 a run keeps its archive in a temporary file, sends the full 
 
 ### Running it
 
-A push that changes `.github/studio.request` on this branch starts [one private run](.github/workflows/story-studio-run.yml). `after: horror` in that file means the next story is a mystery. Logs show only steps, provider names and scores. A copy of the report is stored for one day, encrypted for the developer's key. The studio does not work from 4:15 to 7:15 AM and 5:15 to 7:15 PM India time unless `--anyway` is given.
+A push that changes `.github/studio.request` on this branch starts [one private run](.github/workflows/story-studio-run.yml). `after: horror` in that file means the next story is a mystery. Logs show only steps, provider names and scores. The report goes only to the owner's Telegram chat. The studio does not work from 4:15 to 7:15 AM and 5:15 to 7:15 PM India time unless `--anyway` is given.
+
+### Live test evidence, 29 Dec 2026
+
+[Run 1](https://github.com/404manveer/rozekkahani-studio/actions/runs/52377676667) (mystery, before dynamic episodes): Gemini wrote, Groq gave 19/100 and Cloudflare 88/100; after two rewrites Cloudflare approved with 88 (Groq's two answers were unusable, Claude was skipped by the usage protection). The first scene script went from 23 to 21 to 1 rule problem and was then **held**, so no episode reached the reserve. Gemini timed out seven times, answered 503 four times and reached its daily limit once. Fixed afterwards: mistakes 57, 58, 60.
 
 ### Going live and rolling back
 
@@ -148,7 +168,7 @@ Run `python -m pytest mystery/tests/test_usage_sync.py -q` to test with simulate
 Run from the repository root. The first command uses fakes and needs no AI keys.
 
 ```sh
-python -m pytest mystery/tests/test_studio_flow.py mystery/tests/test_story_studio.py mystery/tests/test_studio_run.py -q
+python -m pytest mystery/tests/test_studio_flow.py mystery/tests/test_studio_episodes.py mystery/tests/test_story_studio.py mystery/tests/test_studio_run.py -q
 python -m pytest mystery/tests -q
 node tests/test_worker_evening.mjs
 node --no-warnings tests/test_worker_studio.mjs     # Node 22
