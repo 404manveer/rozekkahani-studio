@@ -1,1 +1,192 @@
-{}
+{
+ "about": "Ways to finish a serial with a real payoff.",
+ "items": [
+  {
+   "id": "END_001",
+   "kind": "ending",
+   "name": "Answer with an object",
+   "category": "ending",
+   "genres": [
+    "mystery",
+    "emotional"
+   ],
+   "perspective": "any",
+   "structure": [
+    "the last question",
+    "an object everybody knows",
+    "no explanation needed"
+   ],
+   "example_hi": "उसने जेब से वही बटन निकाला। सब समझ गए।",
+   "avoid": "the object was not shown before",
+   "engine": "supported",
+   "tags": [
+    "object",
+    "evidence",
+    "payoff"
+   ]
+  },
+  {
+   "id": "END_002",
+   "kind": "ending",
+   "name": "The hero pays the price",
+   "category": "ending",
+   "genres": [
+    "suspense",
+    "emotional"
+   ],
+   "perspective": "any",
+   "structure": [
+    "the solution costs something",
+    "the hero knows it",
+    "does it anyway"
+   ],
+   "example_hi": "सच बता दिया। और अपना ही घर चला गया।",
+   "avoid": "the price is forgotten",
+   "engine": "supported",
+   "tags": [
+    "sacrifice",
+    "decision"
+   ]
+  },
+  {
+   "id": "END_003",
+   "kind": "ending",
+   "name": "The quiet repair",
+   "category": "ending",
+   "genres": [
+    "emotional"
+   ],
+   "perspective": "any",
+   "structure": [
+    "the damage",
+    "one small act",
+    "silence"
+   ],
+   "example_hi": "उसने कुछ नहीं कहा। बस दो कप चाय रखी।",
+   "avoid": "the conflict was not serious",
+   "engine": "supported",
+   "tags": [
+    "family",
+    "reconciliation"
+   ]
+  },
+  {
+   "id": "END_004",
+   "kind": "ending",
+   "name": "Fear becomes care",
+   "category": "ending",
+   "genres": [
+    "horror",
+    "emotional"
+   ],
+   "perspective": "any",
+   "structure": [
+    "the frightening sign returns",
+    "now it is understood",
+    "somebody answers it"
+   ],
+   "example_hi": "अब दीया वे ख़ुद जलाते हैं। उसके लिए।",
+   "avoid": "nothing scary is left at all",
+   "engine": "supported",
+   "tags": [
+    "ghost",
+    "lamp",
+    "callback"
+   ]
+  },
+  {
+   "id": "END_005",
+   "kind": "ending",
+   "name": "One last fair chill",
+   "category": "ending",
+   "genres": [
+    "horror",
+    "psychological"
+   ],
+   "perspective": "any",
+   "structure": [
+    "everything is answered",
+    "one small leftover",
+    "it fits the rules"
+   ],
+   "example_hi": "सब निशान मिट गए। बस एक गीला पैर रह गया, अंदर की ओर।",
+   "avoid": "it reopens the solved mystery",
+   "engine": "minor",
+   "tags": [
+    "chill",
+    "trace"
+   ]
+  },
+  {
+   "id": "END_006",
+   "kind": "ending",
+   "name": "The first line returns",
+   "category": "ending",
+   "genres": [
+    "mystery",
+    "psychological",
+    "emotional"
+   ],
+   "perspective": "any",
+   "structure": [
+    "the opening sentence",
+    "the same words",
+    "a new meaning"
+   ],
+   "example_hi": "चाबी किसके पास थी? शुरू से मेरे पास।",
+   "avoid": "the first line was weak",
+   "engine": "supported",
+   "tags": [
+    "callback",
+    "circular"
+   ]
+  },
+  {
+   "id": "END_007",
+   "kind": "ending",
+   "name": "The guess is judged",
+   "category": "ending",
+   "genres": [
+    "interactive",
+    "mystery"
+   ],
+   "perspective": "any",
+   "structure": [
+    "remind of both answers",
+    "show the deciding clue",
+    "let viewers compare"
+   ],
+   "example_hi": "नीला धागा पहले ही दिखा था। क्या आपने देखा?",
+   "avoid": "the clue was unfair",
+   "engine": "supported",
+   "tags": [
+    "interactive",
+    "clue",
+    "prediction"
+   ]
+  },
+  {
+   "id": "END_008",
+   "kind": "ending",
+   "name": "The door stays open",
+   "category": "ending",
+   "genres": [
+    "suspense",
+    "emotional"
+   ],
+   "perspective": "any",
+   "structure": [
+    "the main question is closed",
+    "the hero chooses a direction",
+    "life goes on"
+   ],
+   "example_hi": "उसने दरवाज़ा बंद नहीं किया। पहली बार।",
+   "avoid": "the main question is still open",
+   "engine": "supported",
+   "tags": [
+    "hope",
+    "choice"
+   ]
+  }
+ ]
+}

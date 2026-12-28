@@ -1,0 +1,247 @@
+{
+ "about": "Ways to build and hold tension.",
+ "items": [
+  {
+   "id": "SUS_001",
+   "kind": "suspense",
+   "name": "The approaching sound",
+   "category": "suspense",
+   "genres": [
+    "horror",
+    "suspense"
+   ],
+   "perspective": "any",
+   "structure": [
+    "far away",
+    "nearer, with one detail",
+    "silence"
+   ],
+   "example_hi": "लाठी की ठक-ठक गली में थी। फिर सीढ़ी पर। फिर चुप।",
+   "avoid": "there is no person behind the sound",
+   "engine": "supported",
+   "tags": [
+    "sound",
+    "approach",
+    "night",
+    "small-cast"
+   ]
+  },
+  {
+   "id": "SUS_002",
+   "kind": "suspense",
+   "name": "Hiding in plain sight",
+   "category": "suspense",
+   "genres": [
+    "suspense",
+    "mystery"
+   ],
+   "perspective": "any",
+   "structure": [
+    "the searched thing lies openly",
+    "the searcher looks past it",
+    "the hero must talk on"
+   ],
+   "example_hi": "चिट्ठी मेज़ पर ही थी। दरोग़ा ने उसी पर चाय रखी।",
+   "avoid": "the searcher looks foolish",
+   "engine": "supported",
+   "tags": [
+    "object",
+    "dialogue",
+    "small-cast",
+    "evidence"
+   ]
+  },
+  {
+   "id": "SUS_003",
+   "kind": "suspense",
+   "name": "The slow answer",
+   "category": "suspense",
+   "genres": [
+    "suspense",
+    "psychological"
+   ],
+   "perspective": "any",
+   "structure": [
+    "a simple question",
+    "an answer to another question",
+    "the missing word"
+   ],
+   "example_hi": "घर में और कौन है? उसने कहा, आज ठंड बहुत है।",
+   "avoid": "every answer is slow",
+   "engine": "supported",
+   "tags": [
+    "dialogue",
+    "secret",
+    "small-cast"
+   ]
+  },
+  {
+   "id": "SUS_004",
+   "kind": "suspense",
+   "name": "Two places at once",
+   "category": "suspense",
+   "genres": [
+    "suspense",
+    "horror"
+   ],
+   "perspective": "any",
+   "structure": [
+    "the hero moves away from the danger",
+    "somebody loved moves towards it",
+    "they cannot speak"
+   ],
+   "example_hi": "राजू जंगल में ढूँढ रहा था। छोटी उसी कमरे का दरवाज़ा खोल रही थी।",
+   "avoid": "viewers lose track of the places",
+   "engine": "supported",
+   "tags": [
+    "parallel",
+    "danger",
+    "irony"
+   ]
+  },
+  {
+   "id": "SUS_005",
+   "kind": "suspense",
+   "name": "The safe place fails",
+   "category": "suspense",
+   "genres": [
+    "horror",
+    "suspense"
+   ],
+   "perspective": "any",
+   "structure": [
+    "name the safe place",
+    "reach it",
+    "something is already inside"
+   ],
+   "example_hi": "दादी के कमरे में कोई नहीं आता। आज उनकी खाट गर्म थी।",
+   "avoid": "it is used twice",
+   "engine": "supported",
+   "tags": [
+    "room",
+    "house",
+    "safe",
+    "reversal"
+   ]
+  },
+  {
+   "id": "SUS_006",
+   "kind": "suspense",
+   "name": "The shrinking light",
+   "category": "suspense",
+   "genres": [
+    "horror"
+   ],
+   "perspective": "any",
+   "structure": [
+    "one light",
+    "it gets weaker with every step",
+    "a choice what to look at"
+   ],
+   "example_hi": "तेल बस एक कमरे जितना बचा था। कमरे दो थे।",
+   "avoid": "the light changes without a reason",
+   "engine": "minor",
+   "tags": [
+    "lamp",
+    "dark",
+    "deadline",
+    "choice"
+   ]
+  },
+  {
+   "id": "SUS_007",
+   "kind": "suspense",
+   "name": "The helper who hesitates",
+   "category": "suspense",
+   "genres": [
+    "suspense",
+    "mystery"
+   ],
+   "perspective": "any",
+   "structure": [
+    "help is there",
+    "a short pause",
+    "the pause has a reason"
+   ],
+   "example_hi": "उसने रस्सी पकड़ी। फिर छोड़ने से पहले मेरा नाम पूछा।",
+   "avoid": "the helper is a clear villain",
+   "engine": "supported",
+   "tags": [
+    "trust",
+    "helper",
+    "small-cast"
+   ]
+  },
+  {
+   "id": "SUS_008",
+   "kind": "suspense",
+   "name": "The question nobody asks",
+   "category": "suspense",
+   "genres": [
+    "mystery",
+    "psychological"
+   ],
+   "perspective": "any",
+   "structure": [
+    "everybody talks around it",
+    "the hero says it aloud",
+    "the room changes"
+   ],
+   "example_hi": "सब रो रहे थे। किसी ने नहीं पूछा, दरवाज़ा खुला किसने था।",
+   "avoid": "narration explains the silence",
+   "engine": "supported",
+   "tags": [
+    "dialogue",
+    "family",
+    "secret"
+   ]
+  },
+  {
+   "id": "SUS_009",
+   "kind": "suspense",
+   "name": "The borrowed minute",
+   "category": "suspense",
+   "genres": [
+    "suspense"
+   ],
+   "perspective": "any",
+   "structure": [
+    "the hero wins a little time by a lie",
+    "the lie needs a second lie",
+    "the time ends"
+   ],
+   "example_hi": "मैंने कहा चाबी मेरे पास है। अब उसे दिखानी थी।",
+   "avoid": "the lie has no cost",
+   "engine": "supported",
+   "tags": [
+    "lie",
+    "deadline",
+    "first-person"
+   ]
+  },
+  {
+   "id": "SUS_010",
+   "kind": "suspense",
+   "name": "Evidence disappears",
+   "category": "suspense",
+   "genres": [
+    "mystery",
+    "suspense"
+   ],
+   "perspective": "any",
+   "structure": [
+    "show it clearly",
+    "return to it",
+    "only its trace is left"
+   ],
+   "example_hi": "निशान वहीं था। पानी अभी सूखा भी नहीं था।",
+   "avoid": "viewers never saw it before",
+   "engine": "supported",
+   "tags": [
+    "evidence",
+    "trace",
+    "object"
+   ]
+  }
+ ]
+}

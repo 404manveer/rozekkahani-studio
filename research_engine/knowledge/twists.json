@@ -1,0 +1,249 @@
+{
+ "about": "Turns that are surprising and provable. Every twist needs two earlier clues.",
+ "items": [
+  {
+   "id": "TWI_001",
+   "kind": "twist",
+   "name": "The threat was the protector",
+   "category": "twist",
+   "genres": [
+    "horror",
+    "suspense"
+   ],
+   "perspective": "any",
+   "structure": [
+    "it blocks the way",
+    "every blocked way was deadly",
+    "the hero understands"
+   ],
+   "example_hi": "वह साया रास्ता नहीं रोकता था। वह गड्ढा दिखाता था।",
+   "avoid": "used in the last two serials",
+   "engine": "supported",
+   "tags": [
+    "ghost",
+    "protector",
+    "reversal"
+   ]
+  },
+  {
+   "id": "TWI_002",
+   "kind": "twist",
+   "name": "The victim planned it",
+   "category": "twist",
+   "genres": [
+    "mystery",
+    "suspense"
+   ],
+   "perspective": "any",
+   "structure": [
+    "a loss",
+    "small preparations before the loss",
+    "the true aim"
+   ],
+   "example_hi": "घर उसी ने ख़ाली किया था, जिसे सब लुटा समझते थे।",
+   "avoid": "the plan needs luck",
+   "engine": "supported",
+   "tags": [
+    "plan",
+    "victim",
+    "detective",
+    "evidence"
+   ]
+  },
+  {
+   "id": "TWI_003",
+   "kind": "twist",
+   "name": "The narrator caused it",
+   "category": "twist",
+   "genres": [
+    "psychological",
+    "mystery"
+   ],
+   "perspective": "any",
+   "structure": [
+    "the narrator searches the guilty one",
+    "the traces fit the narrator",
+    "acceptance"
+   ],
+   "example_hi": "जिन पैरों के पीछे मैं चला, वे मेरे ही थे।",
+   "avoid": "no trace was visible before",
+   "engine": "supported",
+   "tags": [
+    "unreliable",
+    "guilt",
+    "first-person",
+    "evidence"
+   ]
+  },
+  {
+   "id": "TWI_004",
+   "kind": "twist",
+   "name": "Two events are one",
+   "category": "twist",
+   "genres": [
+    "mystery"
+   ],
+   "perspective": "any",
+   "structure": [
+    "event one",
+    "an unrelated event two",
+    "one object belongs to both"
+   ],
+   "example_hi": "आग और शादी एक ही रात थी। अँगूठी दोनों में थी।",
+   "avoid": "dates are needed to follow",
+   "engine": "supported",
+   "tags": [
+    "time",
+    "object",
+    "detective",
+    "evidence"
+   ]
+  },
+  {
+   "id": "TWI_005",
+   "kind": "twist",
+   "name": "The clue read backwards",
+   "category": "twist",
+   "genres": [
+    "mystery",
+    "interactive"
+   ],
+   "perspective": "any",
+   "structure": [
+    "everybody reads the clue one way",
+    "the hero turns it round",
+    "the opposite is true"
+   ],
+   "example_hi": "निशान अंदर आने के नहीं, उल्टे चलकर बाहर जाने के थे।",
+   "avoid": "it depends on spelling",
+   "engine": "supported",
+   "tags": [
+    "evidence",
+    "clue",
+    "footprints",
+    "detective"
+   ]
+  },
+  {
+   "id": "TWI_006",
+   "kind": "twist",
+   "name": "The helper opened the door",
+   "category": "twist",
+   "genres": [
+    "suspense",
+    "mystery"
+   ],
+   "perspective": "any",
+   "structure": [
+    "constant help",
+    "help always came first",
+    "who told them?"
+   ],
+   "example_hi": "मदद हर बार पहले पहुँच जाती थी। ख़बर देने से भी पहले।",
+   "avoid": "the helper has no reason",
+   "engine": "supported",
+   "tags": [
+    "helper",
+    "trust",
+    "betrayal"
+   ]
+  },
+  {
+   "id": "TWI_007",
+   "kind": "twist",
+   "name": "The wrong person was saved",
+   "category": "twist",
+   "genres": [
+    "suspense",
+    "emotional"
+   ],
+   "perspective": "any",
+   "structure": [
+    "a rescue",
+    "the saved one is silent",
+    "the other one had stepped back"
+   ],
+   "example_hi": "उसने हाथ छोड़ा नहीं था। छुड़ाया था, ताकि मैं बचूँ।",
+   "avoid": "it becomes cruel",
+   "engine": "supported",
+   "tags": [
+    "sacrifice",
+    "rescue",
+    "regret"
+   ]
+  },
+  {
+   "id": "TWI_008",
+   "kind": "twist",
+   "name": "The past is still going on",
+   "category": "twist",
+   "genres": [
+    "horror",
+    "psychological"
+   ],
+   "perspective": "any",
+   "structure": [
+    "an old story is told",
+    "a detail happens today",
+    "the story has no end yet"
+   ],
+   "example_hi": "दादी जो किस्सा सुना रही थीं, वह आज रात का था।",
+   "avoid": "the rules of time change",
+   "engine": "supported",
+   "tags": [
+    "time",
+    "grandmother",
+    "story"
+   ]
+  },
+  {
+   "id": "TWI_009",
+   "kind": "twist",
+   "name": "The enemy kept a promise",
+   "category": "twist",
+   "genres": [
+    "emotional",
+    "mystery"
+   ],
+   "perspective": "any",
+   "structure": [
+    "a cold enemy",
+    "strange acts",
+    "a promise to somebody loved"
+   ],
+   "example_hi": "वह रोज़ हमारा दरवाज़ा जाँचता था। पिताजी से वादा जो था।",
+   "avoid": "it is told only in words",
+   "engine": "supported",
+   "tags": [
+    "enemy",
+    "promise",
+    "father",
+    "kindness"
+   ]
+  },
+  {
+   "id": "TWI_010",
+   "kind": "twist",
+   "name": "The empty box was the message",
+   "category": "twist",
+   "genres": [
+    "mystery",
+    "emotional"
+   ],
+   "perspective": "any",
+   "structure": [
+    "a long search",
+    "nothing inside",
+    "the emptiness means something"
+   ],
+   "example_hi": "संदूक ख़ाली था। मतलब ज़ेवर पहले ही लौट चुके थे।",
+   "avoid": "viewers feel cheated",
+   "engine": "supported",
+   "tags": [
+    "object",
+    "search",
+    "evidence"
+   ]
+  }
+ ]
+}

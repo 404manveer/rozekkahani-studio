@@ -1,0 +1,981 @@
+{
+ "about": "Opening techniques. The Hindi lines are our own examples of the technique, not lines to reuse.",
+ "items": [
+  {
+   "id": "HOOK_001",
+   "kind": "hook",
+   "name": "Impossible contradiction",
+   "category": "opening",
+   "genres": [
+    "horror",
+    "mystery",
+    "suspense"
+   ],
+   "perspective": "any",
+   "structure": [
+    "state a fact everybody believes",
+    "show evidence against it",
+    "leave the question open",
+    "delay the explanation"
+   ],
+   "emotions": [
+    "curiosity",
+    "fear"
+   ],
+   "example_hi": "घर दस साल से बंद था। चूल्हा अब भी गर्म था।",
+   "first_picture": "a hand near a glowing stove in a dusty room",
+   "avoid": "the explanation would be a trick of words",
+   "engine": "minor",
+   "tags": [
+    "contradiction",
+    "object",
+    "evidence",
+    "small-cast"
+   ]
+  },
+  {
+   "id": "HOOK_002",
+   "kind": "hook",
+   "name": "Unexpected evidence",
+   "category": "opening",
+   "genres": [
+    "mystery",
+    "suspense",
+    "interactive"
+   ],
+   "perspective": "any",
+   "structure": [
+    "show one physical trace",
+    "say why it cannot be there",
+    "name who it points to"
+   ],
+   "emotions": [
+    "curiosity",
+    "suspicion"
+   ],
+   "example_hi": "चोर कुछ नहीं ले गया। वह एक चाबी छोड़ गया।",
+   "first_picture": "a key lying in the middle of an untouched room",
+   "avoid": "the trace is never used again",
+   "engine": "supported",
+   "tags": [
+    "evidence",
+    "object",
+    "clue",
+    "detective"
+   ]
+  },
+  {
+   "id": "HOOK_003",
+   "kind": "hook",
+   "name": "Future knowledge",
+   "category": "opening",
+   "genres": [
+    "mystery",
+    "psychological",
+    "suspense"
+   ],
+   "perspective": "first",
+   "structure": [
+    "somebody knows what has not happened yet",
+    "one detail already came true",
+    "the next one concerns the hero"
+   ],
+   "emotions": [
+    "dread",
+    "curiosity"
+   ],
+   "example_hi": "चिट्ठी में कल की तारीख थी, और मेरा नाम।",
+   "first_picture": "a letter held under a lamp",
+   "avoid": "it can only be solved by magic",
+   "engine": "supported",
+   "tags": [
+    "time",
+    "letter",
+    "personal",
+    "small-cast"
+   ]
+  },
+  {
+   "id": "HOOK_004",
+   "kind": "hook",
+   "name": "Immediate danger",
+   "category": "opening",
+   "genres": [
+    "horror",
+    "suspense"
+   ],
+   "perspective": "any",
+   "structure": [
+    "start in the middle of the danger",
+    "show the clock",
+    "show what is lost if it runs out"
+   ],
+   "emotions": [
+    "fear",
+    "urgency"
+   ],
+   "example_hi": "कुएँ का पानी चढ़ रहा था। रस्सी ऊपर कट चुकी थी।",
+   "first_picture": "looking up from the bottom of a well",
+   "avoid": "there is no reason why the hero is there",
+   "engine": "supported",
+   "tags": [
+    "danger",
+    "clock",
+    "survival"
+   ]
+  },
+  {
+   "id": "HOOK_005",
+   "kind": "hook",
+   "name": "Forgotten memory",
+   "category": "opening",
+   "genres": [
+    "psychological",
+    "emotional",
+    "mystery"
+   ],
+   "perspective": "first",
+   "structure": [
+    "the hero does something without knowing why",
+    "a stranger remembers it",
+    "the memory is missing"
+   ],
+   "emotions": [
+    "unease",
+    "curiosity"
+   ],
+   "example_hi": "सबने कहा मैं यहाँ पहले आ चुका हूँ। मुझे याद नहीं।",
+   "first_picture": "villagers greeting a confused man in a lane",
+   "avoid": "memory loss is only used to hide a plot hole",
+   "engine": "supported",
+   "tags": [
+    "memory",
+    "perception",
+    "unreliable",
+    "first-person"
+   ]
+  },
+  {
+   "id": "HOOK_006",
+   "kind": "hook",
+   "name": "Hidden identity",
+   "category": "opening",
+   "genres": [
+    "mystery",
+    "suspense",
+    "psychological"
+   ],
+   "perspective": "any",
+   "structure": [
+    "a familiar person",
+    "one habit is wrong",
+    "only the hero notices"
+   ],
+   "emotions": [
+    "suspicion",
+    "fear"
+   ],
+   "example_hi": "माँ बाएँ हाथ से चाय बनाती है। आज दायाँ हाथ था।",
+   "first_picture": "close-up of a hand stirring tea",
+   "avoid": "the double has no reason to be there",
+   "engine": "minor",
+   "tags": [
+    "identity",
+    "family",
+    "habit"
+   ]
+  },
+  {
+   "id": "HOOK_007",
+   "kind": "hook",
+   "name": "Unusual rule",
+   "category": "opening",
+   "genres": [
+    "horror",
+    "suspense",
+    "interactive"
+   ],
+   "perspective": "any",
+   "structure": [
+    "state one strange rule calmly",
+    "show that everybody obeys",
+    "break it"
+   ],
+   "emotions": [
+    "curiosity",
+    "dread"
+   ],
+   "example_hi": "इस गाँव में शाम के बाद कोई नाम नहीं पुकारता।",
+   "first_picture": "a lane where people signal silently with lamps",
+   "avoid": "the rule is never explained",
+   "engine": "supported",
+   "tags": [
+    "rule",
+    "village",
+    "folklore"
+   ]
+  },
+  {
+   "id": "HOOK_008",
+   "kind": "hook",
+   "name": "Personal dilemma",
+   "category": "opening",
+   "genres": [
+    "suspense",
+    "emotional",
+    "interactive"
+   ],
+   "perspective": "first",
+   "structure": [
+    "two people need the same thing",
+    "there is only one",
+    "the choice is due now"
+   ],
+   "emotions": [
+    "tension",
+    "empathy"
+   ],
+   "example_hi": "दवा एक थी। भाई भी मेरा, और वह बच्चा भी मेरा।",
+   "first_picture": "one small packet between two waiting people",
+   "avoid": "one choice is obviously right",
+   "engine": "supported",
+   "tags": [
+    "choice",
+    "family",
+    "moral",
+    "decision"
+   ]
+  },
+  {
+   "id": "HOOK_009",
+   "kind": "hook",
+   "name": "Mysterious phone call",
+   "category": "opening",
+   "genres": [
+    "horror",
+    "mystery",
+    "suspense"
+   ],
+   "perspective": "first",
+   "structure": [
+    "a call from an impossible number",
+    "the voice knows one private detail",
+    "it asks for something small"
+   ],
+   "emotions": [
+    "fear",
+    "curiosity"
+   ],
+   "example_hi": "फ़ोन पर मेरी ही आवाज़ थी। उसने कहा, दरवाज़ा मत खोलना।",
+   "first_picture": "a glowing phone on a bed in the dark",
+   "avoid": "the call is the only idea of the story",
+   "engine": "new_feature",
+   "tags": [
+    "phone",
+    "voice",
+    "warning",
+    "night"
+   ]
+  },
+  {
+   "id": "HOOK_010",
+   "kind": "hook",
+   "name": "Unexpected visitor",
+   "category": "opening",
+   "genres": [
+    "horror",
+    "mystery",
+    "emotional"
+   ],
+   "perspective": "any",
+   "structure": [
+    "a knock at a wrong hour",
+    "the visitor knows the house",
+    "somebody in the house is afraid"
+   ],
+   "emotions": [
+    "suspense",
+    "curiosity"
+   ],
+   "example_hi": "मेहमान ने बिना पूछे वही संदूक खोला, जो हम छिपाते थे।",
+   "first_picture": "a stranger kneeling at an old chest",
+   "avoid": "the visitor explains everything at once",
+   "engine": "supported",
+   "tags": [
+    "visitor",
+    "house",
+    "secret",
+    "door"
+   ]
+  },
+  {
+   "id": "HOOK_011",
+   "kind": "hook",
+   "name": "Missing person",
+   "category": "opening",
+   "genres": [
+    "mystery",
+    "suspense",
+    "emotional"
+   ],
+   "perspective": "any",
+   "structure": [
+    "somebody was here a moment ago",
+    "a warm trace remains",
+    "others deny that the person existed"
+   ],
+   "emotions": [
+    "worry",
+    "curiosity"
+   ],
+   "example_hi": "थाली गर्म थी, चप्पल बाहर थी। राधा कहीं नहीं थी।",
+   "first_picture": "a steaming plate and one pair of slippers",
+   "avoid": "there are no traces to follow",
+   "engine": "minor",
+   "tags": [
+    "missing",
+    "trace",
+    "family",
+    "search"
+   ]
+  },
+  {
+   "id": "HOOK_012",
+   "kind": "hook",
+   "name": "Time inconsistency",
+   "category": "opening",
+   "genres": [
+    "mystery",
+    "psychological",
+    "suspense"
+   ],
+   "perspective": "any",
+   "structure": [
+    "two clocks or two witnesses disagree",
+    "both are right",
+    "the gap hides the event"
+   ],
+   "emotions": [
+    "confusion",
+    "curiosity"
+   ],
+   "example_hi": "दोनों ने उसे नौ बजे देखा। दो अलग गाँवों में।",
+   "first_picture": "two people pointing in opposite directions",
+   "avoid": "viewers need numbers to follow it",
+   "engine": "supported",
+   "tags": [
+    "time",
+    "witness",
+    "alibi",
+    "detective"
+   ]
+  },
+  {
+   "id": "HOOK_013",
+   "kind": "hook",
+   "name": "Impossible photograph",
+   "category": "opening",
+   "genres": [
+    "horror",
+    "mystery",
+    "psychological"
+   ],
+   "perspective": "first",
+   "structure": [
+    "an old picture",
+    "someone in it cannot be there",
+    "the person stands in the room"
+   ],
+   "emotions": [
+    "fear",
+    "curiosity"
+   ],
+   "example_hi": "साठ साल पुरानी तस्वीर में मेरी बेटी खड़ी थी।",
+   "first_picture": "an old photo next to the same living face",
+   "avoid": "it was already used in the last serial",
+   "engine": "supported",
+   "tags": [
+    "photo",
+    "family",
+    "past",
+    "evidence"
+   ]
+  },
+  {
+   "id": "HOOK_014",
+   "kind": "hook",
+   "name": "Strange instruction",
+   "category": "opening",
+   "genres": [
+    "horror",
+    "mystery",
+    "interactive"
+   ],
+   "perspective": "any",
+   "structure": [
+    "somebody leaves an exact order",
+    "the order sounds harmless",
+    "not following it has a price"
+   ],
+   "emotions": [
+    "curiosity",
+    "dread"
+   ],
+   "example_hi": "दादा का आख़िरी संदेश था, सातवीं सीढ़ी पर पैर मत रखना।",
+   "first_picture": "a foot stopping above a stair",
+   "avoid": "the order is random and has no reason",
+   "engine": "minor",
+   "tags": [
+    "instruction",
+    "letter",
+    "grandfather",
+    "object"
+   ]
+  },
+  {
+   "id": "HOOK_015",
+   "kind": "hook",
+   "name": "Unexpected warning",
+   "category": "opening",
+   "genres": [
+    "horror",
+    "suspense"
+   ],
+   "perspective": "first",
+   "structure": [
+    "the warning comes from the person one fears",
+    "it is meant kindly",
+    "the hero trusts the wrong side"
+   ],
+   "emotions": [
+    "fear",
+    "doubt"
+   ],
+   "example_hi": "भूत ने उँगली होंठों पर रखी, और मेरे पीछे देखा।",
+   "first_picture": "a pale figure with a finger on its lips",
+   "avoid": "the warner is only there to scare",
+   "engine": "supported",
+   "tags": [
+    "warning",
+    "ghost",
+    "reversal",
+    "trust"
+   ]
+  },
+  {
+   "id": "HOOK_016",
+   "kind": "hook",
+   "name": "Audience challenge",
+   "category": "opening",
+   "genres": [
+    "mystery",
+    "interactive"
+   ],
+   "perspective": "second",
+   "structure": [
+    "show the scene completely",
+    "say that one thing is wrong",
+    "let the story go on before the answer"
+   ],
+   "emotions": [
+    "playfulness",
+    "curiosity"
+   ],
+   "example_hi": "इस कमरे में एक चीज़ झूठ बोल रही है। ढूँढो।",
+   "first_picture": "a calm wide shot of a room with one wrong detail",
+   "avoid": "the wrong detail is too small for a phone",
+   "engine": "supported",
+   "tags": [
+    "challenge",
+    "clue",
+    "detective",
+    "observation"
+   ]
+  },
+  {
+   "id": "HOOK_017",
+   "kind": "hook",
+   "name": "Secret confession",
+   "category": "opening",
+   "genres": [
+    "emotional",
+    "mystery",
+    "psychological"
+   ],
+   "perspective": "first",
+   "structure": [
+    "the narrator admits something",
+    "it is worse than expected",
+    "somebody innocent carried the blame"
+   ],
+   "emotions": [
+    "guilt",
+    "curiosity"
+   ],
+   "example_hi": "सज़ा मेरे भाई को मिली। चोरी मैंने की थी।",
+   "first_picture": "a man watching another being led away",
+   "avoid": "the confession ends the tension",
+   "engine": "supported",
+   "tags": [
+    "confession",
+    "guilt",
+    "brother",
+    "first-person"
+   ]
+  },
+  {
+   "id": "HOOK_018",
+   "kind": "hook",
+   "name": "Unexpected consequence",
+   "category": "opening",
+   "genres": [
+    "suspense",
+    "emotional",
+    "mystery"
+   ],
+   "perspective": "first",
+   "structure": [
+    "a small kind or careless act",
+    "a result far too big",
+    "one more step follows"
+   ],
+   "emotions": [
+    "surprise",
+    "worry"
+   ],
+   "example_hi": "मैंने बस एक दीया बुझाया था। सुबह पूरा गाँव ख़ाली था।",
+   "first_picture": "a hand putting out a lamp, then an empty lane",
+   "avoid": "cause and result are never connected",
+   "engine": "supported",
+   "tags": [
+    "consequence",
+    "cause",
+    "village"
+   ]
+  },
+  {
+   "id": "HOOK_019",
+   "kind": "hook",
+   "name": "Ordinary thing in the wrong place",
+   "category": "opening",
+   "genres": [
+    "mystery",
+    "horror"
+   ],
+   "perspective": "any",
+   "structure": [
+    "show a harmless object",
+    "place it where nobody could put it",
+    "someone recognises it"
+   ],
+   "emotions": [
+    "unease",
+    "curiosity"
+   ],
+   "example_hi": "बच्चे का जूता छत पर था। सीढ़ी थी ही नहीं।",
+   "first_picture": "a tiny shoe on a high roof edge",
+   "avoid": "nothing follows from the object",
+   "engine": "new_feature",
+   "tags": [
+    "object",
+    "place",
+    "evidence",
+    "child"
+   ]
+  },
+  {
+   "id": "HOOK_020",
+   "kind": "hook",
+   "name": "Countdown already running",
+   "category": "opening",
+   "genres": [
+    "suspense",
+    "interactive"
+   ],
+   "perspective": "any",
+   "structure": [
+    "the time is already short",
+    "only one person knows",
+    "the others laugh"
+   ],
+   "emotions": [
+    "urgency",
+    "helplessness"
+   ],
+   "example_hi": "पुल आठ बजे टूटेगा। अभी सात पचपन हुए हैं।",
+   "first_picture": "a man running against a cheerful wedding crowd",
+   "avoid": "the deadline moves when it is convenient",
+   "engine": "minor",
+   "tags": [
+    "clock",
+    "deadline",
+    "crowd"
+   ]
+  },
+  {
+   "id": "HOOK_021",
+   "kind": "hook",
+   "name": "Reaction to something unseen",
+   "category": "opening",
+   "genres": [
+    "horror",
+    "psychological"
+   ],
+   "perspective": "any",
+   "structure": [
+    "show only the face or the animal",
+    "others see nothing",
+    "the reaction comes closer"
+   ],
+   "emotions": [
+    "fear",
+    "anticipation"
+   ],
+   "example_hi": "कुत्ता रोज़ ख़ाली कुर्सी को देखकर पूँछ हिलाता था।",
+   "first_picture": "an empty chair and somebody staring at it",
+   "avoid": "the unseen thing is never paid off",
+   "engine": "new_feature",
+   "tags": [
+    "reaction",
+    "unseen",
+    "animal",
+    "empty"
+   ]
+  },
+  {
+   "id": "HOOK_022",
+   "kind": "hook",
+   "name": "The liar speaks first",
+   "category": "opening",
+   "genres": [
+    "psychological",
+    "mystery"
+   ],
+   "perspective": "first",
+   "structure": [
+    "the narrator says something believable",
+    "the picture shows the opposite",
+    "the narrator does not notice"
+   ],
+   "emotions": [
+    "distrust",
+    "curiosity"
+   ],
+   "example_hi": "मैं उस रात घर पर था। तब ये कीचड़ किसका था?",
+   "first_picture": "muddy shoes beside a calm man",
+   "avoid": "viewers cannot tell that the lie is intended",
+   "engine": "supported",
+   "tags": [
+    "unreliable",
+    "lie",
+    "perception",
+    "first-person"
+   ]
+  },
+  {
+   "id": "HOOK_023",
+   "kind": "hook",
+   "name": "One too many",
+   "category": "opening",
+   "genres": [
+    "horror",
+    "mystery",
+    "interactive"
+   ],
+   "perspective": "first",
+   "structure": [
+    "count the people",
+    "the number is wrong",
+    "nobody wants to be the extra one"
+   ],
+   "emotions": [
+    "fear",
+    "curiosity"
+   ],
+   "example_hi": "हम चार निकले थे। अँधेरे में पाँच साए चल रहे थे।",
+   "first_picture": "a row of walking shadows on a lane wall",
+   "avoid": "there are too many characters to tell apart",
+   "engine": "minor",
+   "tags": [
+    "count",
+    "shadow",
+    "group",
+    "forest"
+   ]
+  },
+  {
+   "id": "HOOK_024",
+   "kind": "hook",
+   "name": "Sound from an empty place",
+   "category": "opening",
+   "genres": [
+    "horror",
+    "mystery"
+   ],
+   "perspective": "first",
+   "structure": [
+    "a familiar sound",
+    "from a place where nobody can be",
+    "it answers"
+   ],
+   "emotions": [
+    "fear",
+    "curiosity"
+   ],
+   "example_hi": "मैंने कुएँ में आवाज़ दी। जवाब मेरे पीछे से आया।",
+   "first_picture": "someone leaning over a well",
+   "avoid": "the sound is only an effect",
+   "engine": "supported",
+   "tags": [
+    "sound",
+    "well",
+    "echo",
+    "dark"
+   ]
+  },
+  {
+   "id": "HOOK_025",
+   "kind": "hook",
+   "name": "The child who knows",
+   "category": "opening",
+   "genres": [
+    "horror",
+    "mystery",
+    "emotional"
+   ],
+   "perspective": "any",
+   "structure": [
+    "a child says a simple sentence",
+    "adults go silent",
+    "the child cannot know it"
+   ],
+   "emotions": [
+    "unease",
+    "tenderness"
+   ],
+   "example_hi": "गुड़िया ने उस चाचा को नमस्ते की, जिन्हें हमने कभी बताया नहीं।",
+   "first_picture": "a girl greeting an empty doorway",
+   "avoid": "the child is put in cruel danger",
+   "engine": "supported",
+   "tags": [
+    "child",
+    "secret",
+    "family"
+   ]
+  },
+  {
+   "id": "HOOK_026",
+   "kind": "hook",
+   "name": "The late letter",
+   "category": "opening",
+   "genres": [
+    "emotional",
+    "mystery"
+   ],
+   "perspective": "any",
+   "structure": [
+    "a message arrives years too late",
+    "one line changes the past",
+    "there is still time to act"
+   ],
+   "emotions": [
+    "regret",
+    "hope"
+   ],
+   "example_hi": "बाबूजी की चिट्ठी आई। वे बारह साल पहले चले गए थे।",
+   "first_picture": "trembling hands opening a yellow envelope",
+   "avoid": "it only explains and nobody acts",
+   "engine": "supported",
+   "tags": [
+    "letter",
+    "regret",
+    "father",
+    "past"
+   ]
+  },
+  {
+   "id": "HOOK_027",
+   "kind": "hook",
+   "name": "Refusing something good",
+   "category": "opening",
+   "genres": [
+    "emotional",
+    "mystery"
+   ],
+   "perspective": "any",
+   "structure": [
+    "a poor person refuses a gift",
+    "the reason is silent",
+    "the giver becomes afraid"
+   ],
+   "emotions": [
+    "curiosity",
+    "respect"
+   ],
+   "example_hi": "उसने पूरे साल का अनाज लौटा दिया। बस एक बोरी देखकर।",
+   "first_picture": "a man stepping back from a pile of sacks",
+   "avoid": "the refusal is only pride",
+   "engine": "minor",
+   "tags": [
+    "refusal",
+    "poverty",
+    "kindness",
+    "secret"
+   ]
+  },
+  {
+   "id": "HOOK_028",
+   "kind": "hook",
+   "name": "The wrong name",
+   "category": "opening",
+   "genres": [
+    "psychological",
+    "horror",
+    "mystery"
+   ],
+   "perspective": "first",
+   "structure": [
+    "somebody calls the hero by another name",
+    "the hero answers without wanting to",
+    "a memory opens"
+   ],
+   "emotions": [
+    "unease",
+    "curiosity"
+   ],
+   "example_hi": "उसने मुझे मोहन कहा। और मैं पलट गया।",
+   "first_picture": "a man turning around in an empty lane",
+   "avoid": "nobody ever uses the name again",
+   "engine": "supported",
+   "tags": [
+    "name",
+    "identity",
+    "memory",
+    "first-person"
+   ]
+  },
+  {
+   "id": "HOOK_029",
+   "kind": "hook",
+   "name": "The locked place opens itself",
+   "category": "opening",
+   "genres": [
+    "horror",
+    "mystery"
+   ],
+   "perspective": "any",
+   "structure": [
+    "a place closed for years",
+    "opened from inside",
+    "something is missing or added"
+   ],
+   "emotions": [
+    "fear",
+    "curiosity"
+   ],
+   "example_hi": "ताला बाहर से बंद था। दरवाज़ा अंदर से खुला।",
+   "first_picture": "a door slowly opening with the lock still on",
+   "avoid": "it only leads to a jump scare",
+   "engine": "supported",
+   "tags": [
+    "door",
+    "lock",
+    "room",
+    "house"
+   ]
+  },
+  {
+   "id": "HOOK_030",
+   "kind": "hook",
+   "name": "The repeated pattern",
+   "category": "opening",
+   "genres": [
+    "mystery",
+    "horror",
+    "suspense"
+   ],
+   "perspective": "any",
+   "structure": [
+    "the same small event for the third time",
+    "always before the same loss",
+    "tonight it happened again"
+   ],
+   "emotions": [
+    "dread",
+    "anticipation"
+   ],
+   "example_hi": "जब तीन घंटियाँ बजीं, एक दुकान जली। आज दो बज चुकीं।",
+   "first_picture": "people frozen under an old village bell",
+   "avoid": "viewers do not learn the first two events quickly",
+   "engine": "minor",
+   "tags": [
+    "pattern",
+    "repetition",
+    "deadline",
+    "village"
+   ]
+  },
+  {
+   "id": "HOOK_031",
+   "kind": "hook",
+   "name": "Kindness with a condition",
+   "category": "opening",
+   "genres": [
+    "emotional",
+    "suspense",
+    "psychological"
+   ],
+   "perspective": "any",
+   "structure": [
+    "help comes at the perfect moment",
+    "with one odd condition",
+    "the hero agrees too fast"
+   ],
+   "emotions": [
+    "relief",
+    "suspicion"
+   ],
+   "example_hi": "उसने कर्ज़ चुका दिया। शर्त बस यह थी, सवाल मत पूछना।",
+   "first_picture": "two hands meeting over a small box",
+   "avoid": "the helper is simply evil",
+   "engine": "supported",
+   "tags": [
+    "help",
+    "condition",
+    "debt",
+    "moral"
+   ]
+  },
+  {
+   "id": "HOOK_032",
+   "kind": "hook",
+   "name": "The trusted one breaks a habit",
+   "category": "opening",
+   "genres": [
+    "suspense",
+    "mystery",
+    "emotional"
+   ],
+   "perspective": "any",
+   "structure": [
+    "a person who never fails",
+    "fails today",
+    "and hides why"
+   ],
+   "emotions": [
+    "worry",
+    "suspicion"
+   ],
+   "example_hi": "काकी बीस साल से दीया जलाती थीं। आज उन्होंने बुझा दिया।",
+   "first_picture": "an old woman blowing out a lamp and looking around",
+   "avoid": "the habit was not shown clearly",
+   "engine": "supported",
+   "tags": [
+    "habit",
+    "trust",
+    "old-woman",
+    "lamp"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,886 @@
+{
+ "about": "How attention and feeling work in a story. These are working ideas; 'proven' needs our own numbers.",
+ "items": [
+  {
+   "id": "PSY_001",
+   "kind": "psychology",
+   "name": "Curiosity gap",
+   "category": "attention",
+   "explanation": "Viewers know enough to ask a precise question, but not the answer.",
+   "structure": [
+    "give one concrete fact",
+    "leave out exactly one piece",
+    "answer it with a new question"
+   ],
+   "why": "A precise gap is harder to leave than a vague one.",
+   "genres": [
+    "horror",
+    "mystery",
+    "suspense",
+    "psychological",
+    "interactive",
+    "emotional"
+   ],
+   "perspective": "any",
+   "use": "the first two sentences and before every episode end",
+   "avoid": "the missing piece is obvious or random",
+   "mistakes": [
+    "hiding who the hero is",
+    "asking three questions at once"
+   ],
+   "example_hi": "चाबी उसकी जेब में थी, और ताला उसका नहीं था।",
+   "related": [
+    "PSY_002",
+    "PSY_009"
+   ],
+   "engine": "supported",
+   "tags": [
+    "curiosity",
+    "question",
+    "opening"
+   ]
+  },
+  {
+   "id": "PSY_002",
+   "kind": "psychology",
+   "name": "Open loop",
+   "category": "attention",
+   "explanation": "An unfinished action or question stays in mind until it is closed.",
+   "structure": [
+    "start an action",
+    "interrupt it for a reason",
+    "close it later with a cost"
+   ],
+   "why": "Unfinished things are remembered and wait for their end.",
+   "genres": [
+    "horror",
+    "mystery",
+    "suspense",
+    "psychological",
+    "interactive",
+    "emotional"
+   ],
+   "perspective": "any",
+   "use": "to connect episodes",
+   "avoid": "more than two loops are open at once",
+   "mistakes": [
+    "never closing the loop"
+   ],
+   "example_hi": "उसने कहा, लौटकर बताऊँगी। लौटी तो वह बोल नहीं रही थी।",
+   "related": [
+    "PSY_001",
+    "PSY_016"
+   ],
+   "engine": "supported",
+   "tags": [
+    "cliffhanger",
+    "series",
+    "question"
+   ]
+  },
+  {
+   "id": "PSY_003",
+   "kind": "psychology",
+   "name": "Pattern interruption",
+   "category": "attention",
+   "explanation": "A rhythm the viewer has learned suddenly breaks.",
+   "structure": [
+    "repeat twice",
+    "break it the third time",
+    "show who caused the break"
+   ],
+   "why": "Change is noticed before content is understood.",
+   "genres": [
+    "horror",
+    "suspense",
+    "interactive"
+   ],
+   "perspective": "any",
+   "use": "in the middle, when attention drops",
+   "avoid": "everything changes all the time",
+   "mistakes": [
+    "using only a loud sound"
+   ],
+   "example_hi": "दो बार दरवाज़ा बजा। तीसरी बार खिड़की।",
+   "related": [
+    "PSY_017"
+   ],
+   "engine": "supported",
+   "tags": [
+    "rhythm",
+    "middle",
+    "surprise"
+   ]
+  },
+  {
+   "id": "PSY_004",
+   "kind": "psychology",
+   "name": "Unexpected contradiction",
+   "category": "attention",
+   "explanation": "Two true things that cannot both be true.",
+   "structure": [
+    "fact one",
+    "fact two",
+    "someone is sure of both"
+   ],
+   "why": "The mind tries to repair the picture.",
+   "genres": [
+    "mystery",
+    "horror",
+    "psychological"
+   ],
+   "perspective": "any",
+   "use": "for the central mystery",
+   "avoid": "the solution is that somebody misspoke",
+   "mistakes": [
+    "explaining it at once"
+   ],
+   "example_hi": "वह रोज़ दुकान से लौटता था। दुकान जल चुकी थी।",
+   "related": [
+    "PSY_024",
+    "PSY_001"
+   ],
+   "engine": "supported",
+   "tags": [
+    "contradiction",
+    "mystery",
+    "evidence"
+   ]
+  },
+  {
+   "id": "PSY_005",
+   "kind": "psychology",
+   "name": "Information asymmetry",
+   "category": "suspense",
+   "explanation": "One person knows more than another, and the difference matters.",
+   "structure": [
+    "show who knows",
+    "show who does not",
+    "let them meet"
+   ],
+   "why": "Viewers want the gap between the two to close.",
+   "genres": [
+    "suspense",
+    "mystery"
+   ],
+   "perspective": "any",
+   "use": "dialogue scenes with a small cast",
+   "avoid": "nobody can lose anything by not knowing",
+   "mistakes": [
+    "telling it in narration only"
+   ],
+   "example_hi": "राजू जानता था। माँ मुस्कुराकर वही खाना परोस रही थी।",
+   "related": [
+    "PSY_010"
+   ],
+   "engine": "supported",
+   "tags": [
+    "small-cast",
+    "dialogue",
+    "secret"
+   ]
+  },
+  {
+   "id": "PSY_006",
+   "kind": "psychology",
+   "name": "Emotional attachment",
+   "category": "emotion",
+   "explanation": "Viewers care because the hero cares for somebody first.",
+   "structure": [
+    "show a small caring act",
+    "put the cared-for at risk",
+    "make the hero pay"
+   ],
+   "why": "Care shown in action is believed.",
+   "genres": [
+    "horror",
+    "mystery",
+    "suspense",
+    "psychological",
+    "interactive",
+    "emotional"
+   ],
+   "perspective": "any",
+   "use": "before the first danger",
+   "avoid": "the caring is only described",
+   "mistakes": [
+    "a sad past told in one long sentence"
+   ],
+   "example_hi": "उसने अपनी चादर दादी को दी, फिर ख़ुद काँपता रहा।",
+   "related": [
+    "PSY_025"
+   ],
+   "engine": "supported",
+   "tags": [
+    "family",
+    "care",
+    "action"
+   ]
+  },
+  {
+   "id": "PSY_007",
+   "kind": "psychology",
+   "name": "Personal identification",
+   "category": "emotion",
+   "explanation": "The hero has a problem viewers know from home.",
+   "structure": [
+    "an everyday wish",
+    "an everyday obstacle",
+    "one unusual consequence"
+   ],
+   "why": "People watch their own life with a twist.",
+   "genres": [
+    "horror",
+    "mystery",
+    "suspense",
+    "psychological",
+    "interactive",
+    "emotional"
+   ],
+   "perspective": "any",
+   "use": "for the first episode",
+   "avoid": "the hero is perfect",
+   "mistakes": [
+    "making the hero rich, brave and wise"
+   ],
+   "example_hi": "बस किराये के बीस रुपये कम थे। वहीं से सब शुरू हुआ।",
+   "related": [
+    "PSY_021"
+   ],
+   "engine": "supported",
+   "tags": [
+    "everyday",
+    "relatable"
+   ]
+  },
+  {
+   "id": "PSY_008",
+   "kind": "psychology",
+   "name": "False resolution",
+   "category": "structure",
+   "explanation": "The problem seems solved, and the solution opens the real one.",
+   "structure": [
+    "solve it believably",
+    "let everybody relax",
+    "show the leftover piece"
+   ],
+   "why": "Relief makes the next surprise stronger.",
+   "genres": [
+    "mystery",
+    "suspense",
+    "horror"
+   ],
+   "perspective": "any",
+   "use": "about two thirds into the story",
+   "avoid": "the first solution was stupid",
+   "mistakes": [
+    "making viewers feel cheated"
+   ],
+   "example_hi": "चोर पकड़ा गया। फिर रात को वही आवाज़ आई।",
+   "related": [
+    "PSY_017",
+    "PSY_019"
+   ],
+   "engine": "supported",
+   "tags": [
+    "middle",
+    "twist",
+    "reversal"
+   ]
+  },
+  {
+   "id": "PSY_009",
+   "kind": "psychology",
+   "name": "Delayed explanation",
+   "category": "attention",
+   "explanation": "The reason comes only after viewers have needed it.",
+   "structure": [
+    "show the odd act",
+    "show its effect",
+    "give the reason last"
+   ],
+   "why": "An explanation is interesting only after the question.",
+   "genres": [
+    "horror",
+    "mystery",
+    "suspense",
+    "psychological",
+    "interactive",
+    "emotional"
+   ],
+   "perspective": "any",
+   "use": "always instead of introductions",
+   "avoid": "safety or plot would be unclear",
+   "mistakes": [
+    "delaying things that do not matter"
+   ],
+   "example_hi": "उसने पहले सारे दीये बुझाए। वजह सुबह दिखी।",
+   "related": [
+    "PSY_001"
+   ],
+   "engine": "supported",
+   "tags": [
+    "explanation",
+    "filler",
+    "opening"
+   ]
+  },
+  {
+   "id": "PSY_010",
+   "kind": "psychology",
+   "name": "Dramatic irony",
+   "category": "suspense",
+   "explanation": "Viewers see the danger before the hero does.",
+   "structure": [
+    "show the danger to viewers",
+    "let the hero come closer",
+    "delay the meeting"
+   ],
+   "why": "Knowing and not being able to help creates tension.",
+   "genres": [
+    "suspense",
+    "horror"
+   ],
+   "perspective": "any",
+   "use": "when surprise alone would be over in a second",
+   "avoid": "the hero looks stupid for not noticing",
+   "mistakes": [
+    "repeating the danger shot"
+   ],
+   "example_hi": "रघु ने परदा नहीं देखा। हमने देखा, परदा साँस ले रहा था।",
+   "related": [
+    "PSY_005",
+    "PSY_011"
+   ],
+   "engine": "minor",
+   "tags": [
+    "danger",
+    "visible",
+    "hero"
+   ]
+  },
+  {
+   "id": "PSY_011",
+   "kind": "psychology",
+   "name": "Time pressure",
+   "category": "suspense",
+   "explanation": "A clear end of time with a clear loss.",
+   "structure": [
+    "name the time",
+    "name the loss",
+    "make each step cost time"
+   ],
+   "why": "A limit turns every action into a decision.",
+   "genres": [
+    "suspense",
+    "horror",
+    "mystery"
+   ],
+   "perspective": "any",
+   "use": "from the first quarter on",
+   "avoid": "the limit has no reason",
+   "mistakes": [
+    "forgetting the clock in the middle"
+   ],
+   "example_hi": "सुबह की बस से पहले सच न मिला, तो घर बिक जाएगा।",
+   "related": [
+    "PSY_019"
+   ],
+   "engine": "supported",
+   "tags": [
+    "deadline",
+    "urgency"
+   ]
+  },
+  {
+   "id": "PSY_012",
+   "kind": "psychology",
+   "name": "Fear of the unknown",
+   "category": "fear",
+   "explanation": "The threat is felt by its effects and stays unseen.",
+   "structure": [
+    "one effect",
+    "a closer effect",
+    "only then a shape"
+   ],
+   "why": "Imagination builds a personal fear.",
+   "genres": [
+    "horror"
+   ],
+   "perspective": "any",
+   "use": "in the first half of horror stories",
+   "avoid": "viewers wait too long without any progress",
+   "mistakes": [
+    "showing the ghost at once"
+   ],
+   "example_hi": "घास दब रही थी। वहाँ कोई नहीं था।",
+   "related": [
+    "PSY_024"
+   ],
+   "engine": "minor",
+   "tags": [
+    "unseen",
+    "dark",
+    "shape"
+   ]
+  },
+  {
+   "id": "PSY_013",
+   "kind": "psychology",
+   "name": "Moral dilemma",
+   "category": "decision",
+   "explanation": "Two right things, and only one can be done.",
+   "structure": [
+    "value one",
+    "value two",
+    "a price on both sides"
+   ],
+   "why": "Viewers choose silently and stay to compare.",
+   "genres": [
+    "interactive",
+    "emotional",
+    "suspense"
+   ],
+   "perspective": "any",
+   "use": "before the climax",
+   "avoid": "one choice is clearly wrong",
+   "mistakes": [
+    "punishing one choice with a lecture"
+   ],
+   "example_hi": "सच बोलूँ तो दोस्त जेल, चुप रहूँ तो बेगुनाह।",
+   "related": [
+    "PSY_020"
+   ],
+   "engine": "supported",
+   "tags": [
+    "choice",
+    "moral",
+    "decision"
+   ]
+  },
+  {
+   "id": "PSY_014",
+   "kind": "psychology",
+   "name": "Hidden evidence",
+   "category": "fair play",
+   "explanation": "The answer was visible before it became important.",
+   "structure": [
+    "show it in passing",
+    "distract honestly",
+    "return to it"
+   ],
+   "why": "Finding it feels like the viewer's own success.",
+   "genres": [
+    "mystery",
+    "interactive",
+    "psychological"
+   ],
+   "perspective": "any",
+   "use": "in the first quarter",
+   "avoid": "it is too small to be seen on a phone",
+   "mistakes": [
+    "showing it only at the end"
+   ],
+   "example_hi": "उसकी बाँह पर वही नीला धागा शुरू से बँधा था।",
+   "related": [
+    "PSY_018",
+    "PSY_016"
+   ],
+   "engine": "supported",
+   "tags": [
+    "clue",
+    "object",
+    "detective",
+    "evidence"
+   ]
+  },
+  {
+   "id": "PSY_015",
+   "kind": "psychology",
+   "name": "Unreliable narrator",
+   "category": "perception",
+   "explanation": "The storyteller believes or hides something false.",
+   "structure": [
+    "a trustworthy voice",
+    "small details that do not fit",
+    "the voice notices last"
+   ],
+   "why": "Viewers replay everything they heard.",
+   "genres": [
+    "psychological",
+    "mystery"
+   ],
+   "perspective": "first",
+   "use": "first-person stories",
+   "avoid": "the details were not visible earlier",
+   "mistakes": [
+    "it was only a dream"
+   ],
+   "example_hi": "मैंने दरवाज़ा बंद किया था। हर बार मैं यही कहता हूँ।",
+   "related": [
+    "PSY_014"
+   ],
+   "engine": "supported",
+   "tags": [
+    "unreliable",
+    "memory",
+    "perception"
+   ]
+  },
+  {
+   "id": "PSY_016",
+   "kind": "psychology",
+   "name": "Callback",
+   "category": "structure",
+   "explanation": "An early line or object returns with a new meaning.",
+   "structure": [
+    "place it lightly",
+    "let time pass",
+    "return it when it hurts or heals"
+   ],
+   "why": "Recognition is a reward for watching.",
+   "genres": [
+    "horror",
+    "mystery",
+    "suspense",
+    "psychological",
+    "interactive",
+    "emotional"
+   ],
+   "perspective": "any",
+   "use": "for the final minute",
+   "avoid": "it needs a long reminder",
+   "mistakes": [
+    "repeating it in every episode"
+   ],
+   "example_hi": "पहले दिन की वही सीटी, इस बार बचाने के लिए।",
+   "related": [
+    "PSY_014",
+    "PSY_025"
+   ],
+   "engine": "supported",
+   "tags": [
+    "payoff",
+    "ending",
+    "object"
+   ]
+  },
+  {
+   "id": "PSY_017",
+   "kind": "psychology",
+   "name": "Reversal",
+   "category": "structure",
+   "explanation": "The situation turns into its opposite because of a known fact.",
+   "structure": [
+    "a clear belief",
+    "one fact turned around",
+    "new roles"
+   ],
+   "why": "It gives new information and contrast at once.",
+   "genres": [
+    "mystery",
+    "suspense",
+    "horror",
+    "psychological"
+   ],
+   "perspective": "any",
+   "use": "at the middle and at the end",
+   "avoid": "it needs a new character",
+   "mistakes": [
+    "twisting without a clue"
+   ],
+   "example_hi": "जिससे हम भाग रहे थे, वही हमें रोक रहा था।",
+   "related": [
+    "PSY_008",
+    "PSY_023"
+   ],
+   "engine": "supported",
+   "tags": [
+    "twist",
+    "contrast"
+   ]
+  },
+  {
+   "id": "PSY_018",
+   "kind": "psychology",
+   "name": "Foreshadowing",
+   "category": "fair play",
+   "explanation": "A small early sign prepares a later event.",
+   "structure": [
+    "a harmless sign",
+    "a second, stronger sign",
+    "the event"
+   ],
+   "why": "The ending feels surprising and inevitable.",
+   "genres": [
+    "horror",
+    "mystery",
+    "suspense",
+    "psychological",
+    "interactive",
+    "emotional"
+   ],
+   "perspective": "any",
+   "use": "whenever the ending is hard to believe",
+   "avoid": "the sign gives everything away",
+   "mistakes": [
+    "signs that lead nowhere"
+   ],
+   "example_hi": "दादी ने पहले ही रस्सी छत पर रखवा दी थी।",
+   "related": [
+    "PSY_014"
+   ],
+   "engine": "supported",
+   "tags": [
+    "clue",
+    "preparation"
+   ]
+  },
+  {
+   "id": "PSY_019",
+   "kind": "psychology",
+   "name": "Escalating consequences",
+   "category": "suspense",
+   "explanation": "Every attempt makes the problem bigger or closer.",
+   "structure": [
+    "a small loss",
+    "a personal loss",
+    "a loss that cannot be repaired"
+   ],
+   "why": "Tension needs growth, not repetition.",
+   "genres": [
+    "suspense",
+    "horror",
+    "mystery"
+   ],
+   "perspective": "any",
+   "use": "through all episodes",
+   "avoid": "the steps are equally big",
+   "mistakes": [
+    "the same scare again"
+   ],
+   "example_hi": "पहले लालटेन गई। फिर रास्ता। फिर छोटी की आवाज़।",
+   "related": [
+    "PSY_011"
+   ],
+   "engine": "supported",
+   "tags": [
+    "middle",
+    "growth"
+   ]
+  },
+  {
+   "id": "PSY_020",
+   "kind": "psychology",
+   "name": "Audience prediction",
+   "category": "interaction",
+   "explanation": "Viewers are given enough to make a real guess.",
+   "structure": [
+    "two believable answers",
+    "one clue for each",
+    "let time for a guess"
+   ],
+   "why": "A guess makes people wait for the result.",
+   "genres": [
+    "interactive",
+    "mystery"
+   ],
+   "perspective": "any",
+   "use": "at the end of an episode",
+   "avoid": "nobody could know",
+   "mistakes": [
+    "saying that comments decide the story"
+   ],
+   "example_hi": "दो लोगों के पास चाबी थी। झूठ किसने बोला?",
+   "related": [
+    "PSY_014",
+    "PSY_013"
+   ],
+   "engine": "supported",
+   "tags": [
+    "question",
+    "guess",
+    "comment"
+   ]
+  },
+  {
+   "id": "PSY_021",
+   "kind": "psychology",
+   "name": "Relatable everyday situation",
+   "category": "emotion",
+   "explanation": "The strange thing enters through something ordinary.",
+   "structure": [
+    "a daily routine",
+    "one wrong detail",
+    "the routine becomes impossible"
+   ],
+   "why": "What happens at home could happen to me.",
+   "genres": [
+    "horror",
+    "mystery",
+    "suspense",
+    "psychological",
+    "interactive",
+    "emotional"
+   ],
+   "perspective": "any",
+   "use": "for openings",
+   "avoid": "the routine takes longer than one sentence",
+   "mistakes": [
+    "explaining the routine"
+   ],
+   "example_hi": "रोज़ की तरह दूध वाला आया। आज कल का दूध लाया।",
+   "related": [
+    "PSY_007",
+    "PSY_003"
+   ],
+   "engine": "supported",
+   "tags": [
+    "everyday",
+    "opening",
+    "home"
+   ]
+  },
+  {
+   "id": "PSY_022",
+   "kind": "psychology",
+   "name": "Unexpected character behaviour",
+   "category": "character",
+   "explanation": "Somebody acts against their known nature, for a reason.",
+   "structure": [
+    "show the nature",
+    "break it",
+    "reveal the reason"
+   ],
+   "why": "People watch people, and exceptions most of all.",
+   "genres": [
+    "mystery",
+    "emotional",
+    "psychological"
+   ],
+   "perspective": "any",
+   "use": "with a cast of two or three",
+   "avoid": "the reason never comes",
+   "mistakes": [
+    "random madness"
+   ],
+   "example_hi": "कंजूस सेठ ने अपना छाता उसे दे दिया, और भीगता रहा।",
+   "related": [
+    "PSY_006",
+    "PSY_017"
+   ],
+   "engine": "supported",
+   "tags": [
+    "small-cast",
+    "motive",
+    "character"
+   ]
+  },
+  {
+   "id": "PSY_023",
+   "kind": "psychology",
+   "name": "Identity reversal",
+   "category": "twist",
+   "explanation": "Someone is not who all believed.",
+   "structure": [
+    "a role",
+    "two details that do not fit",
+    "the true role explains the past"
+   ],
+   "why": "It changes the meaning of every earlier scene.",
+   "genres": [
+    "mystery",
+    "psychological",
+    "horror"
+   ],
+   "perspective": "any",
+   "use": "once per serial",
+   "avoid": "a stranger is suddenly important",
+   "mistakes": [
+    "the same trick in the next serial"
+   ],
+   "example_hi": "चौकीदार घर की नहीं, हमारी रखवाली कर रहा था।",
+   "related": [
+    "PSY_017"
+   ],
+   "engine": "supported",
+   "tags": [
+    "identity",
+    "twist"
+   ]
+  },
+  {
+   "id": "PSY_024",
+   "kind": "psychology",
+   "name": "Impossible evidence",
+   "category": "proof",
+   "explanation": "A physical trace exists that nobody could have left.",
+   "structure": [
+    "show the trace",
+    "close the simple explanations",
+    "follow it"
+   ],
+   "why": "It proves that the danger is real.",
+   "genres": [
+    "horror",
+    "mystery"
+   ],
+   "perspective": "any",
+   "use": "for proof in the middle of the story",
+   "avoid": "ghosts are the only explanation in a mystery",
+   "mistakes": [
+    "describing it without showing"
+   ],
+   "example_hi": "गीले पैरों के निशान दीवार पर ऊपर जा रहे थे।",
+   "related": [
+    "PSY_004",
+    "PSY_012"
+   ],
+   "engine": "minor",
+   "tags": [
+    "evidence",
+    "proof",
+    "trace",
+    "object"
+   ]
+  },
+  {
+   "id": "PSY_025",
+   "kind": "psychology",
+   "name": "Emotional payoff",
+   "category": "ending",
+   "explanation": "A feeling prepared early is finally answered.",
+   "structure": [
+    "a wish or a wound",
+    "a cost",
+    "the answer in one act"
+   ],
+   "why": "A story is remembered by how it ends.",
+   "genres": [
+    "horror",
+    "mystery",
+    "suspense",
+    "psychological",
+    "interactive",
+    "emotional"
+   ],
+   "perspective": "any",
+   "use": "in the finale",
+   "avoid": "it was not prepared",
+   "mistakes": [
+    "a moral lesson instead of an act"
+   ],
+   "example_hi": "बेटे ने बिना कुछ कहे पिता की चप्पल सीधी कर दी।",
+   "related": [
+    "PSY_006",
+    "PSY_016"
+   ],
+   "engine": "supported",
+   "tags": [
+    "ending",
+    "finale",
+    "emotion"
+   ]
+  }
+ ]
+}
