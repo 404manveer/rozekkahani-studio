@@ -1,0 +1,66 @@
+name: Evening reviewer connectivity check
+on:
+  push:
+    branches: [experiment/evening-story-studio]
+    paths: [.github/workflows/story-reviewers-check.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: evening-studio-check
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.ref == 'refs/heads/experiment/evening-story-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify offline controller
+        run: |
+          python -m pip install pytest
+          python -m pytest mystery/tests/test_story_studio.py mystery/tests/test_studio_run.py -q
+      - name: Prepare subscription CLI if enabled
+        if: vars.STUDIO_CLAUDE_ENABLED == 'yes'
+        continue-on-error: true
+        run: npm install --prefix "$RUNNER_TEMP/studio-cli" @anthropic-ai/claude-code@2.1.316
+      - name: Verify configured reviewers on one fixed Hindi example
+        env:
+          STUDIO_FREE_ONLY_CONFIRMED: 'yes'
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ vars.STUDIO_CLAUDE_ENABLED == 'yes' && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
+          STUDIO_USAGE_JSON: ${{ vars.STUDIO_USAGE_JSON }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -eu
+          export PATH="$RUNNER_TEMP/studio-cli/node_modules/.bin:$PATH"
+          python -u - <<'PYTHON'
+          import os
+          from mystery.studio_run import review, snapshot
+          from mystery.story_studio import RUBRIC, FOCUS, ORDER, Hold, Unavailable
+          sample = '''दादी के बंद कमरे से हर रात सिलाई मशीन की आवाज़ आती थी।
+          सुबह मकान बिकने वाला था। मीरा ने चाबी घुमाई। मशीन पर धूल थी, पर नीचे नीले धागे की एक लकीर थी।
+          धागा दीवार के नीचे से पड़ोस की दुकान तक गया। वहाँ उसका छोटा भाई दादी की पुरानी मशीन की रिकॉर्डिंग सुनते हुए सिलाई सीख रहा था।
+          उसने नीले धागे से दादी की आखिरी अधूरी रजाई पूरी कर दी थी। मीरा ने रजाई ओढ़ी। आज पहली बार वो आवाज़ उसे डरावनी नहीं लगी।'''
+          configured = dict(claude=os.getenv("CLAUDE_CODE_OAUTH_TOKEN") and snapshot().allows_claude(),
+                            groq=os.getenv("GROQ_API_KEY"), cloudflare=os.getenv("CF_ACCOUNT_ID") and os.getenv("CF_API_TOKEN"))
+          failures = []
+          for name in ORDER:
+              if not configured[name]:
+                  print(name, "skipped: missing credential or stale/high usage")
+                  failures.append(name)
+                  continue
+              try:
+                  vote = review(name, RUBRIC + chr(10) + FOCUS[name], sample, ())
+                  if type(vote.approved) is not bool or not isinstance(vote.feedback, str) or not vote.feedback.strip():
+                      raise Hold("Invalid decision")
+                  print("Reviewer verdict", name, "approve" if vote.approved else "revise")
+              except Exception as exc:
+                  print(name, "failed", str(exc) if isinstance(exc, (Hold, Unavailable)) else type(exc).__name__)
+                  failures.append(name)
+          if failures:
+              raise SystemExit("Incomplete checks: " + ", ".join(failures))
+          PYTHON
