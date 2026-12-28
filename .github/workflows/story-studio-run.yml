@@ -3,7 +3,7 @@ name: Evening Story Studio private run
 # It has no page, Instagram or YouTube keys and never writes to the repository or the live queue.
 on:
   push:
-    branches: [experiment/evening-story-studio]
+    branches: [experiment/evening-story-studio, experiment/dynamic-episodes, experiment/story-research-engine]
     paths: [.github/studio.request]
 permissions:
   contents: read
@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   story:
-    if: github.ref == 'refs/heads/experiment/evening-story-studio'
+    if: startsWith(github.ref, 'refs/heads/experiment/')
     runs-on: ubuntu-latest
     timeout-minutes: 170
     env:
@@ -37,7 +37,7 @@ jobs:
         env: {STUDIO_D1_ID: '', GEMINI_API_KEY: '', GROQ_API_KEY: '', CF_ACCOUNT_ID: '', CF_API_TOKEN: '', BOT_TOKEN: '', OWNER_CHAT_ID: '', STUDIO_D1_TOKEN: ''}
         run: |
           python -m pip install -q pytest groq==1.7.0
-          python -m pytest mystery/tests/test_studio_flow.py mystery/tests/test_story_studio.py mystery/tests/test_studio_run.py -q
+          python -m pytest mystery/tests/test_studio_flow.py mystery/tests/test_studio_episodes.py mystery/tests/test_story_studio.py mystery/tests/test_studio_run.py -q
       - name: Prepare subscription CLI if enabled
         if: vars.STUDIO_CLAUDE_ENABLED == 'yes'
         continue-on-error: true
