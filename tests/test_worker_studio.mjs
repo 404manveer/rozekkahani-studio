@@ -29,7 +29,7 @@ await say(`/storydraft ${ready.id}`); assert(last().text.startsWith("First draft
 if (more) { await tap(more.callback_data); assert(last().text.includes("(2/")); }
 await say(`/storycompare ${ready.id}`); assert(last().text.includes("Draft 1 → draft 2"));
 await tap(`st:file:${ready.id}:${ready.version}`); assert(files[0][0] === "1" && files[0][1].includes("## Scores") && files[0][1].includes("## Episodes"));
-await say("/storyqueue"); assert(last().text.includes("4 of 7 evenings")); await say("/storyhealth"); assert(last().text.includes("Next genre")); await say("/storyusage"); assert(last().text.includes("not available"));
+await say("/storyqueue"); assert(last().text.includes("3 of 7 evenings")); await say("/storyhealth"); assert(last().text.includes("Next genre")); await say("/storyusage"); assert(last().text.includes("not available"));
 await say("/storyreview nonsense"); assert(last().text.includes("not a story ID")); await say("/storyreview hor-000000-aaaaaa"); assert(last().text.includes("do not know")); await say("/storywhat"); assert(last().text.includes("/storyreview"));
 // deciding: once, with a question before anything destructive, and never past a critical problem
 await say(`/storyapprove ${broken.id}`); assert(last().text.includes("cannot skip")); assert.equal(wishes().length, 0);
