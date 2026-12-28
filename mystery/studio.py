@@ -72,7 +72,7 @@ def note_state(store, now):
     store.set("last_run", str(int(now)), now)
 
 
-def refill(store, ai, *, new=1, known=(), clock=time.time, notify=tell, say=lambda text: telegram("sendMessage", {"text": text}), want=None):
+def refill(store, ai, *, new=1, known=(), clock=time.time, notify=tell, say=lambda text: telegram("sendMessage", {"text": text}), want=None, research=None):
     """Answers the owner, continues what is open, then writes new stories until the reserve is full. Only one job at a time."""
     me, now = secrets.token_hex(6), clock()
     if not store.lease("studio", me, now, LEASE):
@@ -81,7 +81,7 @@ def refill(store, ai, *, new=1, known=(), clock=time.time, notify=tell, say=lamb
     want = want or R.RULES["reserve"]["evenings"]
     try:
         note_state(store, now)
-        studio = flow.Studio(store, ai, clock=clock, known=known)
+        studio = flow.Studio(store, ai, clock=clock, known=known, research=research)
         for row in store.requests():
             if row["action"] in ("posted", "notposted"):
                 story, part = row["story_id"], int(row["note"] or 0)
@@ -151,7 +151,12 @@ def main(argv=None):
     if a.command == "refill":
         if a.after and not store.last_genre():
             store.set("last_live_genre", a.after, now)
-        return refill(store, Providers(store), new=max(0, min(a.new, 2)), known=known_ideas(a.live_state))
+        research = None
+        if os.getenv("STORY_RESEARCH") == "on":            # experiment, off by default
+            from research_engine.ideas import Research
+            from research_engine.store import connect as research_store
+            research = Research(research_store(time.time))
+        return refill(store, Providers(store), new=max(0, min(a.new, 2)), known=known_ideas(a.live_state), research=research)
     if a.command == "health":
         print(health(store, now))
     elif a.command == "queue":

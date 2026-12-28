@@ -122,8 +122,8 @@ def develop(write, reviewers, split, *, last_completed=None, usage=None, panel=F
                         if panel else objections[0][1])
             continue
         parts = tuple(split(draft))
-        if len(parts) not in (4, 5):
-            raise Hold("Evening series requires four or five parts")
+        if not 1 <= len(parts) <= 8:
+            raise Hold("A story has one to eight parts")
         reveals = []
         for part in parts:
             if not isinstance(part, dict) or not isinstance(part.get("reveal"), str):

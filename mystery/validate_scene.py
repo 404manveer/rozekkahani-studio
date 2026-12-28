@@ -57,10 +57,11 @@ def check(st):
     if len({s.get("scene",{}).get("set") for s in sh})<2: f("SCENE-004","use at least 2 different places")
     if acts<len(sh)*.4: f("SCENE-005","too little movement: at least 40% as many actions as shots")
     se=st.get("series") or {}
-    if scares<3: f("SCARE-001","at least 3 shots must show something scary (ghost, eyes, shadow, lit window)")
+    need=st.get("scares_needed",3)                          # Story Studio: only its horror stories need scares; every other script keeps the old rule
+    if scares<need: f("SCARE-001",f"at least {need} shots must show something scary (ghost, eyes, shadow, lit window)")
     n=sum(bool(s.get("scene",{}).get("scare")) for s in sh)
     if n>2: f("SCARE-001","at most 2 jump scares, or they stop working")
-    if se.get("part",0)<se.get("of",0) and sh and not sh[-1].get("scene",{}).get("scare"): f("SCARE-001","the cliffhanger shot needs \"scare\": true")
+    if need and se.get("part",0)<se.get("of",0) and sh and not sh[-1].get("scene",{}).get("scare"): f("SCARE-001","the cliffhanger shot needs \"scare\": true")
     txt=" ".join(s.get("narration","") for s in sh)+" "+st.get("title","")+" "+st.get("caption","")
     for w in UNSAFE:
         if w.lower() in txt.lower(): f("SAFE-001",f"remove '{w}': scary is fine, blood, self-harm and gore are not")

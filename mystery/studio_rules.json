@@ -1,59 +1,168 @@
 {
-  "version": 1,
-  "approval_threshold": 85,
-  "max_revisions": 3,
-  "weights": {"hook": 15, "curiosity": 15, "originality": 15, "logic": 10, "unpredictability": 10, "emotion": 10, "pacing": 10, "ending": 10, "interaction": 5},
-  "critical_kinds": ["safety", "plot_hole", "misleading_hook", "unsupported_ending"],
-  "principles": {
-    "new_reveal": "NEW REVEAL: the audience discovers meaningful new information.",
-    "contrast": "CONTRAST: something challenges what the audience expected.",
-    "urgency": "URGENCY: a meaningful consequence follows if the character fails to act.",
-    "proof": "PROOF: evidence is shown by an object or an action, not explained by the narrator."
+ "version": 1,
+ "approval_threshold": 85,
+ "max_revisions": 3,
+ "weights": {
+  "hook": 15,
+  "curiosity": 15,
+  "originality": 15,
+  "logic": 10,
+  "unpredictability": 10,
+  "emotion": 10,
+  "pacing": 10,
+  "ending": 10,
+  "interaction": 5
+ },
+ "critical_kinds": ["safety", "plot_hole", "misleading_hook", "unsupported_ending"],
+ "principles": {
+  "new_reveal": "NEW REVEAL: the audience discovers meaningful new information.",
+  "contrast": "CONTRAST: something challenges what the audience expected.",
+  "urgency": "URGENCY: there is a meaningful reason to act now and to keep watching; something is lost otherwise.",
+  "proof": "PROOF: evidence is shown by an object or an action, not explained by the narrator."
+ },
+ "opening": ["Start inside an interesting situation: no greeting, no introduction, no 'once upon a time'.", "The first line has at most 12 words and raises one concrete question.", "Within the first ten seconds (about 25 spoken words) show one physical clue and what the hero personally stands to lose.", "The hook must be honest: what it promises really happens in the story."],
+ "language": ["Natural spoken Hindi in Devanagari, as people talk at home. No bookish or translated phrases.", "Short, emotional dialogue in quotes. No unnecessary explanation of what was just shown.", "Avoid words that are hard to say aloud. Correct grammar and gender."],
+ "structure": [
+  "The story is as long as its idea needs, no longer. One strong incident may need only 130 words; a mystery with many clues needs more. Never think about episodes while writing.",
+  "Every scene brings information, action, emotion, evidence or a consequence. Cut everything else.",
+  "Every event happens because of an earlier one. No coincidences, no new facts in the last minute.",
+  "The ending answers the central question with evidence the audience has already seen.",
+  "No moral lesson, no meaningless jump scare, no forced twist, no stretching.",
+  "Never an old plot with new names.",
+  "Remove every sentence that repeats what was already said, shown or felt."
+ ],
+ "safety": ["Scary is wanted. Never blood, wounds, gore, weapons used on people, suicide, abuse, alcohol, religion, caste or real people.", "Original only: no retelling of films, books or known tales."],
+ "focus": {
+  "claude": "You are the LEAD EDITOR. Weigh most: originality, emotional connection, curiosity, the opening hook, unpredictability, motivation, entertainment value and the final payoff.",
+  "groq": "You are the LOGIC AND MYSTERY SPECIALIST. Weigh most: plot holes, the timeline, contradicting events, character decisions, clues, predictable twists, and whether earlier evidence supports the ending.",
+  "cloudflare": "You are the HINDI AUDIENCE REVIEWER. Read it aloud. Weigh most: natural spoken Hindi, hard pronunciation, robotic or translated dialogue, the first ten seconds, boring narration, relatable situations and unnecessary explanations."
+ },
+ "limits": {
+  "min_words": 110,
+  "max_words": 1100,
+  "opening_words": 12,
+  "min_dialogue_lines": 3
+ },
+ "banned_openings": ["एक बार की बात", "एक समय की बात", "बहुत समय पहले", "बहुत पुरानी बात", "एक था राजा", "नमस्ते", "दोस्तों", "आज की कहानी", "once upon"],
+ "worn_phrases": ["रोंगटे खड़े", "दिल दहला", "सन्नाटा छा गया", "पैरों तले ज़मीन", "पैरों तले जमीन", "खून जम", "साँसें थम", "सांसें थम", "अचानक से", "तभी अचानक", "किसी ने सोचा भी नहीं"],
+ "moral_phrases": ["इस कहानी से हमें", "हमें यह सीख", "हमें ये सीख", "शिक्षा मिलती", "सीख मिलती है", "नैतिक शिक्षा"],
+ "bait": ["लाइक करें", "लाइक करो", "शेयर करें", "शेयर करो", "सब्सक्राइब", "फॉलो करें", "फ़ॉलो करें", "टैग करें", "like करें", "share करें", "subscribe"],
+ "false_control": ["कमेंट तय", "कमेंट से तय", "आपके कमेंट से", "आपका कमेंट तय", "वोट से", "वोट करें", "आप तय करेंगे", "आप चुनेंगे", "अगला भाग आप", "अंत आप"],
+ "question_examples": ["अगर आप उसकी जगह होते, तो क्या करते?", "आपके हिसाब से असली अपराधी कौन है?", "कहानी में एक सुराग छिपा था। क्या आपने उसे देखा?", "अगर आपके पास सिर्फ एक मौका होता, तो आप किसे बचाते?"],
+ "reserve": {
+  "evenings": 7,
+  "max_new_stories_per_run": 2,
+  "stale_publish_hours": 6
+ },
+ "retention_days": {
+  "rejected": 45,
+  "published": 180,
+  "paused": 30,
+  "usage": 120
+ },
+ "story_types": {
+  "horror": {
+   "brief": "HORROR: a threat that seems impossible, dread that grows, and a human secret behind it.",
+   "slot": "evening",
+   "hook": "A sign that something is here that cannot be here.",
+   "emotional_goal": "Dread first, then unexpected pity or relief.",
+   "pacing": "Slow steps, short sentences, silence before the worst moment.",
+   "reveals": "Each sign comes closer; the human reason comes last.",
+   "ending": "The threat is understood; one small fair chill may stay.",
+   "boundary": "an unsettling discovery the hero cannot undo",
+   "ask": "natural",
+   "scares": 3,
+   "open_ending": true,
+   "safety": "Fear by sound, dark and faces; nobody is hurt on screen."
   },
-  "opening": [
-    "Start inside an interesting situation: no greeting, no introduction, no 'once upon a time'.",
-    "The first line has at most 12 words and raises one concrete question.",
-    "Within the first ten seconds (about 25 spoken words) show one physical clue and what the hero personally stands to lose.",
-    "The hook must be honest: what it promises really happens in the story."
-  ],
-  "language": [
-    "Natural spoken Hindi in Devanagari, as people talk at home. No bookish or translated phrases.",
-    "Short, emotional dialogue in quotes. No unnecessary explanation of what was just shown.",
-    "Avoid words that are hard to say aloud. Correct grammar and gender."
-  ],
-  "structure": [
-    "Every scene brings information, action, emotion, evidence or a consequence. Cut everything else.",
-    "Every event happens because of an earlier one. No coincidences, no new facts in the last minute.",
-    "The ending answers the central question with evidence the audience has already seen.",
-    "No moral lesson, no meaningless jump scare, no forced twist, no stretching.",
-    "Never an old plot with new names."
-  ],
-  "safety": [
-    "Scary is wanted. Never blood, wounds, gore, weapons used on people, suicide, abuse, alcohol, religion, caste or real people.",
-    "Original only: no retelling of films, books or known tales."
-  ],
-  "focus": {
-    "claude": "You are the LEAD EDITOR. Weigh most: originality, emotional connection, curiosity, the opening hook, unpredictability, motivation, entertainment value and the final payoff.",
-    "groq": "You are the LOGIC AND MYSTERY SPECIALIST. Weigh most: plot holes, the timeline, contradicting events, character decisions, clues, predictable twists, and whether earlier evidence supports the ending.",
-    "cloudflare": "You are the HINDI AUDIENCE REVIEWER. Read it aloud. Weigh most: natural spoken Hindi, hard pronunciation, robotic or translated dialogue, the first ten seconds, boring narration, relatable situations and unnecessary explanations."
+  "mystery": {
+   "brief": "MYSTERY: one puzzling question, suspects with reasons, fair clues, and an answer that surprises but was provable.",
+   "slot": "evening",
+   "hook": "A fact that contradicts another fact.",
+   "emotional_goal": "Curiosity and the joy of guessing.",
+   "pacing": "One clue per scene, no clue repeated.",
+   "reveals": "Every reveal moves suspicion to somebody else.",
+   "ending": "The answer is proved by something already seen.",
+   "boundary": "evidence that contradicts what everybody believed",
+   "ask": "natural",
+   "scares": 0,
+   "open_ending": false,
+   "safety": "No accusation of real groups or jobs."
   },
-  "limits": {"min_words": 450, "max_words": 680, "opening_words": 12, "min_dialogue_lines": 6, "min_part_words": 70, "max_part_words": 220},
-  "banned_openings": ["एक बार की बात", "एक समय की बात", "बहुत समय पहले", "बहुत पुरानी बात", "एक था राजा", "नमस्ते", "दोस्तों", "आज की कहानी", "once upon"],
-  "worn_phrases": ["रोंगटे खड़े", "दिल दहला", "सन्नाटा छा गया", "पैरों तले ज़मीन", "पैरों तले जमीन", "खून जम", "साँसें थम", "सांसें थम", "अचानक से", "तभी अचानक", "किसी ने सोचा भी नहीं"],
-  "moral_phrases": ["इस कहानी से हमें", "हमें यह सीख", "हमें ये सीख", "शिक्षा मिलती", "सीख मिलती है", "नैतिक शिक्षा"],
-  "bait": ["लाइक करें", "लाइक करो", "शेयर करें", "शेयर करो", "सब्सक्राइब", "फॉलो करें", "फ़ॉलो करें", "टैग करें", "like करें", "share करें", "subscribe"],
-  "false_control": ["कमेंट तय", "कमेंट से तय", "आपके कमेंट से", "आपका कमेंट तय", "वोट से", "वोट करें", "आप तय करेंगे", "आप चुनेंगे", "अगला भाग आप", "अंत आप"],
-  "question_examples": ["अगर आप उसकी जगह होते, तो क्या करते?", "आपके हिसाब से असली अपराधी कौन है?", "कहानी में एक सुराग छिपा था। क्या आपने उसे देखा?", "अगर आपके पास सिर्फ एक मौका होता, तो आप किसे बचाते?"],
-  "genres": ["horror", "mystery", "suspense", "psychological", "interactive"],
-  "always_ask": ["interactive"],
-  "genre_brief": {
-    "horror": "HORROR: a threat that seems impossible, dread that grows, and a human secret behind it.",
-    "mystery": "MYSTERY: one puzzling question, suspects with reasons, fair clues, and an answer that surprises but was provable.",
-    "suspense": "SUSPENSE: the audience knows the danger before the hero does, time runs out, and one hard decision settles it.",
-    "psychological": "PSYCHOLOGICAL TWIST: memory, perception or an unreliable storyteller. The hero believes something about the past or about what they see; small physical details do not fit; the truth turns the first scene around. Play fair: the audience can see every detail that does not fit before the truth comes. Explain it by memory, guilt, fear, a trick or a hidden favour. Never 'it was only a dream', never make fun of illness.",
-    "interactive": "INTERACTIVE STORY: made for guessing along. In every quarter of the story stands one fair clue that attentive viewers can see before the hero does, two believable explanations compete, and the hero must take one real decision that viewers would argue about. The story itself is finished and answers everything; viewers predict and judge, they do not control it.",
-    "emotional": "EMOTIONAL STORY: relationships, sacrifice, regret or unexpected kindness. Two people who matter to each other, something left unsaid, one act that costs something, and an object that proves the love. Feelings are shown by what people do, never announced. Hopeful at the end, never a lecture."
+  "suspense": {
+   "brief": "SUSPENSE: the audience knows the danger before the hero does, time runs out, and one hard decision settles it.",
+   "slot": "evening",
+   "hook": "The audience sees the danger before the hero does.",
+   "emotional_goal": "Tension and care for one person.",
+   "pacing": "Time gets shorter in every scene.",
+   "reveals": "Each reveal costs time or closes a way out.",
+   "ending": "One hard decision ends it.",
+   "boundary": "a decision with the clock almost at zero",
+   "ask": "natural",
+   "scares": 0,
+   "open_ending": false,
+   "safety": "The danger is never a guide for doing harm."
   },
-  "reserve": {"evenings": 7, "max_new_stories_per_run": 1, "stale_publish_hours": 6},
-  "retention_days": {"rejected": 45, "published": 180, "paused": 30, "usage": 120}
+  "psychological": {
+   "brief": "PSYCHOLOGICAL TWIST: memory, perception or an unreliable storyteller. The hero believes something about the past or about what they see; small physical details do not fit; the truth turns the first scene around. Play fair: the audience can see every detail that does not fit before the truth comes. Explain it by memory, guilt, fear, a trick or a hidden favour. Never 'it was only a dream', never make fun of illness.",
+   "slot": "evening",
+   "hook": "A detail that the storyteller cannot explain.",
+   "emotional_goal": "Unease, then a clear and kind understanding.",
+   "pacing": "Calm on the surface, one wrong detail in every scene.",
+   "reveals": "What we saw first gets another meaning.",
+   "ending": "The first scene is explained by the last.",
+   "boundary": "a memory or picture that suddenly does not fit",
+   "ask": "natural",
+   "scares": 0,
+   "open_ending": true,
+   "safety": "Never make fun of illness, never call somebody mad."
+  },
+  "interactive": {
+   "brief": "INTERACTIVE STORY: made for guessing along. In every quarter of the story stands one fair clue that attentive viewers can see before the hero does, two believable explanations compete, and the hero must take one real decision that viewers would argue about. The story itself is finished and answers everything; viewers predict and judge, they do not control it.",
+   "slot": "evening",
+   "hook": "A clear scene with one thing that is wrong.",
+   "emotional_goal": "The pleasure of having noticed it.",
+   "pacing": "Give viewers time to think after every clue.",
+   "reveals": "Each reveal confirms or destroys one possible answer.",
+   "ending": "The deciding clue is shown again and fits.",
+   "boundary": "two believable answers and one new clue",
+   "ask": "always",
+   "scares": 0,
+   "open_ending": false,
+   "safety": "The story is finished; comments never decide it."
+  },
+  "emotional": {
+   "brief": "EMOTIONAL STORY: relationships, sacrifice, regret or unexpected kindness. Two people who matter to each other, something left unsaid, one act that costs something, and an object that proves the love. Feelings are shown by what people do, never announced. Hopeful at the end, never a lecture.",
+   "slot": "morning",
+   "hook": "A small act that nobody understands yet.",
+   "emotional_goal": "Tenderness, regret, hope.",
+   "pacing": "Quiet, with one strong moment.",
+   "reveals": "The reason behind an act changes how we see a person.",
+   "ending": "Something is repaired by an action.",
+   "boundary": "a difficult decision between two people",
+   "ask": "natural",
+   "scares": 0,
+   "open_ending": false,
+   "safety": "No cruelty and no lecture."
+  }
+ },
+ "episodes": {
+  "_": "How the finished story becomes episodes. One reel holds 15 to 20 shots and 105 to 175 spoken words (validate_scene.py).",
+  "max": 8,
+  "min_words": 95,
+  "good_words": 150,
+  "full_words": 205,
+  "max_words": 235,
+  "words_per_second": 2.4,
+  "spoken_max": 165,
+  "cost": {
+   "episode": 10,
+   "tired_from": 5,
+   "tired": 4,
+   "length": 25,
+   "weak_end": 3,
+   "tight": 15,
+   "nothing_answered": 2
+  }
+ }
 }

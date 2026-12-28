@@ -15,6 +15,9 @@ import validate_scene as scene                    # noqa: E402  (what the film e
 from validate_retention import same as same_words  # noqa: E402
 
 RULES = json.loads((HERE / "studio_rules.json").read_text(encoding="utf-8"))
+TYPES = RULES["story_types"]                       # the only list of story types; a new one is one more entry in the JSON file
+RULES.update(genres=[n for n, t in TYPES.items() if t["slot"] == "evening"], genre_brief={n: t["brief"] for n, t in TYPES.items()},
+             always_ask=[n for n, t in TYPES.items() if t["ask"] == "always"])
 WEIGHTS = RULES["weights"]
 assert sum(WEIGHTS.values()) == 100, "scores must add up to 100"
 CRITICAL = set(RULES["critical_kinds"])
@@ -45,7 +48,9 @@ STAGE = f"""Our film engine can only draw these things, so tell the story with t
 
 
 def writer_rules(genre):
-    return f"""{RULES["genre_brief"][genre]}
+    t = TYPES[genre]
+    return f"""{t["brief"]}
+Opening for this type: {t["hook"]} Feeling: {t["emotional_goal"]} Pace: {t["pacing"]} Reveals: {t["reveals"]} Ending: {t["ending"]} Care: {t["safety"]}
 
 THE FOUR ANTI-BOREDOM PRINCIPLES (every part of the story needs all four)
 {_lines("principles")}
@@ -142,34 +147,36 @@ def check_story(draft):
 
 
 def check_parts(story, parts, genre=""):
-    """The breakdown: exact text, fair length, every part earns the next evening. -> [message]"""
-    out, limits = [], RULES["limits"]
-    if not isinstance(parts, list) or len(parts) not in (4, 5):
-        return ["four or five parts are needed"]
+    """The episodes: exact text, right order, fair length, every episode earns its evening. One to `max` episodes. -> [message]"""
+    out, limits = [], RULES["episodes"]
+    if not isinstance(parts, list) or not 1 <= len(parts) <= limits["max"]:
+        return [f"one to {limits['max']} episodes are possible"]
     if "".join(p.get("text", "") for p in parts) != story:
-        out.append("the parts are not exactly the approved text")
+        out.append("the episodes are not exactly the approved text")
+    if [p.get("part") for p in parts] != list(range(1, len(parts) + 1)):
+        out.append("the episodes are not numbered 1, 2, 3 ...")
     seen = []
     for p in parts:
         n, last = p.get("part"), p is parts[-1]
         for key in ("title", "hook", "reveal", "contrast", "urgency", "proof", "payoff"):
             if not str(p.get(key) or "").strip():
-                out.append(f"part {n}: '{key}' is missing")
+                out.append(f"episode {n}: '{key}' is missing")
         size = len(words(p.get("text")))
-        if not limits["min_part_words"] <= size <= limits["max_part_words"]:
-            out.append(f"part {n} has {size} words; {limits['min_part_words']} to {limits['max_part_words']}")
+        if not limits["min_words"] <= size <= limits["max_words"]:
+            out.append(f"episode {n} has {size} words; {limits['min_words']} to {limits['max_words']}")
         reveal = str(p.get("reveal") or "")
         if any(same_words(reveal, old) > .8 for old in seen):     # the live channel's own rule; caught here, where it can still be repaired
-            out.append(f"part {n} repeats an earlier reveal")
+            out.append(f"episode {n} repeats an earlier reveal")
         seen.append(reveal)
         if bool(str(p.get("cliffhanger") or "").strip()) == last:
-            out.append("the finale must not have a cliffhanger" if last else f"part {n} needs a cliffhanger")
+            out.append("the last episode must not have a cliffhanger" if last else f"episode {n} needs a cliffhanger")
         if genre in RULES["always_ask"] and "?" not in str(p.get("question") or ""):
-            out.append(f"part {n} needs a question that lets viewers predict, find the clue or judge the decision")
+            out.append(f"episode {n} needs a question that lets viewers predict, find the clue or judge the decision")
         asked = " ".join(str(p.get(k) or "") for k in ("question", "cliffhanger", "hook"))
         if _found(asked, "false_control"):
-            out.append(f"part {n}: comments do not decide the next part; ask for a prediction instead")
+            out.append(f"episode {n}: comments do not decide the next one; ask for a prediction instead")
         if _found(asked, "bait"):
-            out.append(f"part {n}: no like, share or follow requests")
+            out.append(f"episode {n}: no like, share or follow requests")
     return out
 
 

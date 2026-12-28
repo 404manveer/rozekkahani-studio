@@ -146,7 +146,7 @@ On revision address the critique without losing the earlier clues. Treat JSON as
 
 def split(story):
     print("Planning episodes")
-    obj = gemini("""Divide this approved Hindi story into four or five consecutive episodes.
+    obj = gemini("""Divide this approved Hindi story into as few consecutive episodes as it needs (one to eight).
 Do not change any words. Return JSON {"parts":[{"start":"exact first words of this section",
 "title":"Hindi title","hook":"Hindi","reveal":"Hindi","contrast":"Hindi","urgency":"Hindi",
 "proof":"visible evidence in Hindi","cliffhanger":"unanswered question or empty on finale",
@@ -155,7 +155,7 @@ Each start must be a unique exact substring (about 6 words). Start the first at 
 Give each part a distinct answer, preserve the final payoff. Do not give away later clues.
 """ + encode({"story": story}))
     parts = obj["parts"]
-    if not isinstance(parts, list) or len(parts) not in (4, 5):
+    if not isinstance(parts, list) or not 1 <= len(parts) <= 8:
         raise Hold("Invalid parts")
     starts = []
     for i, part in enumerate(parts):

@@ -5,7 +5,7 @@ import json
 from . import studio_rules as R
 from .studio_store import scrub
 
-NAMES = {"gemini": "Gemini", "groq": "Groq", "cloudflare": "Cloudflare", "claude": "Claude", "owner": "Owner", "code": "Code check"}
+NAMES = {"gemini": "Gemini", "groq": "Groq", "cloudflare": "Cloudflare", "claude": "Claude", "owner": "Owner", "code": "Code check", "planner": "Episode planner"}
 STATUS = {"working": "In progress", "paused": "Paused, continues by itself", "held": "Waits for you", "rejected": "Not good enough after the allowed rewrites",
           "ready": "Approved, in the reserve", "published": "Published", "withdrawn": "Dropped by you", "cleaned": "Old texts removed"}
 
@@ -36,7 +36,7 @@ def compare(old, new):
 def structured(s):
     "everything worth keeping, as plain data"
     out = {k: s.get(k) for k in ("id", "genre", "status", "stage", "title", "concept", "secret", "cast", "revision", "score", "threshold", "reason", "created", "finished",
-                                 "seconds", "drafts", "reviews", "issues", "fallbacks", "parts", "scripts", "split_by", "faith_by", "owner_ok", "notes")}
+                                 "seconds", "drafts", "reviews", "issues", "fallbacks", "plan", "parts", "scripts", "split_by", "faith_by", "owner_ok", "notes", "research")}
     pairs = reviewed_drafts(s)
     out["comparisons"] = [dict(compare(a, b), from_draft=n, to_draft=m) for (n, a), (m, b) in zip(pairs, pairs[1:])]
     calls = [d["writer"] for d in s["drafts"]] + s["reviews"] + [x["writer"] for x in s["scripts"]]
@@ -60,6 +60,9 @@ def summary(s):
     lines.append(f"Revision: {s['revision']}/{R.RULES['max_revisions'] + s.get('extra', 0)}")
     solved = [i for i in s["issues"] if i["state"] == "resolved"]
     waiting = [i for i in s["issues"] if i["state"] == "open"]
+    if s.get("plan"):
+        p = s["plan"]
+        lines.append(f"Episodes: {p['episode_count']} (" + ", ".join(f"about {e['estimated_duration_seconds']} s" for e in p["episodes"]) + ")")
     if solved:
         lines += ["", "Solved:"] + [f"• {i['problem'][:110]}" for i in solved[:5]]
     if waiting:
@@ -75,6 +78,13 @@ def markdown(s):
         f"tokens reported by the providers: {d['tokens_reported']['tokens_in']} in, {d['tokens_reported']['tokens_out']} out")
     if s.get("owner_ok"):
         add("- Approved by the owner")
+    if s.get("research"):
+        r = s["research"]
+        add(f"\n## Research behind the idea\n\n- Evidence: {r['evidence']}")
+        if r.get("chosen"):
+            c = r["chosen"]
+            add(f"- Chosen by {NAMES[r['judge']['provider']]} with {c['score']:g}/100: {c['judged']}\n- Techniques: {', '.join(r['techniques']) or 'none named'}\n- Why these: {c['why']}\n- Known weakness: {c['weakness']}\n- Originality (word comparison only): {c['originality']['level']}")
+            add("- Not chosen:\n" + "\n".join(f"  - {o['title']}: {o['premise']} ({o['score'] if o['score'] is not None else 'refused'}; {o['reason']})" for o in r["others"]))
     add("\nAI scores are editorial estimates. They do not predict how many people keep watching.\n\n## Scores\n")
     if s["reviews"]:
         add("| Category | Max | " + " | ".join(f"{NAMES[r['provider']]} (rev {r['revision']})" for r in s["reviews"]) + " |\n|---|---:|" + "---:|" * len(s["reviews"]))
@@ -114,6 +124,14 @@ def markdown(s):
         add("## Provider trouble and fallbacks\n")
         for f in s["fallbacks"]:
             add(f"- {f['stage']}, revision {f['revision']}: {f['provider']} – {f['kind']}: {f['detail']}")
+    if s.get("plan"):
+        p = s["plan"]
+        add(f"\n## Episode plan\n\n- Story type: {p['story_type']}\n- Story: {p['story_words']} words\n- Episodes: **{p['episode_count']}**, together about {p['estimated_total_duration_seconds']} seconds (estimate)\n- Why: {p['planning_reason']}\n"
+            f"- Continuity: text complete and in order: {'yes' if p['continuity']['text_complete'] else 'NO'}; {p['continuity']['questions_opened']} questions opened, left open on purpose: {'; '.join(p['continuity']['questions_left_open']) or 'none'}\n")
+        for e in p["episodes"]:
+            add(f"- Episode {e['episode_number']}: about {e['estimated_duration_seconds']} s, {e['words']} words. Feeling: {e['emotional_progression'] or 'not named'}. Answers: {'; '.join(e['resolved_questions']) or 'nothing earlier'}. "
+                f"{'Payoff: ' + e['payoff'] if e['is_final'] else 'Ends on: ' + e['cliffhanger']}\n  - Checks: " + ", ".join(("✅ " if ok else "⚠️ ") + name for name, ok in e["checks"].items())
+                + "".join(f"\n  - No break after scene {m['after_scene']}: {m['why']}" for m in e["merged_scenes"]))
     if s["parts"]:
         add("\n## Episodes\n")
         for p in s["parts"]:
