@@ -1,6 +1,5 @@
 {
  "queue": [
-  "haveli_3",
   "haveli_4"
  ],
  "plan": {
@@ -2892,6 +2891,7 @@
  ],
  "posted": [
   "haveli:1",
-  "haveli:2"
+  "haveli:2",
+  "haveli:3"
  ]
 }
