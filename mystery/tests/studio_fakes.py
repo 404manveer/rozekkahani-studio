@@ -62,6 +62,17 @@ def analysis(user, episodes=None):
     return dict(scenes=rows)
 
 
+PREMISES = ["A postman finds his own handwriting on a letter sent forty years ago", "A girl hears her missing brother counting inside a locked grain store", "A night guard must open one of two gates before the bridge floods",
+            "A tailor measures a customer whose shadow belongs to somebody else", "A bus driver carries one passenger who never appears on any ticket", "A clockmaker repairs a watch that rings only beside buried secrets",
+            "A schoolteacher sees tomorrow's attendance already written in chalk", "A fisherman nets a wooden box carrying his daughter's lost bangle", "A widow receives bread every morning from a closed bakery", "Two sisters inherit a well that answers only one name",
+            "A photographer develops a roll nobody remembers shooting", "A shepherd counts the same extra goat every new moon", "A cook tastes a recipe her mother burned years ago", "A clerk stamps a passport for someone drowned", "A drummer hears applause inside an empty theatre"]
+
+
+def concept(n):
+    return dict(title=f"विचार {n}", premise=PREMISES[n % len(PREMISES)], main_character="a careful man", motivation="protect the family", opening_hook="चाबी किसके हाथ में थी?", central_question="who?", stakes="the house", reveals=["a", "b", "c"],
+                proof="a key", twist="the friend protected him", resolution="the truth is told", techniques=["HOOK_002", "PSY_014", "NOPE_999"], why="they fit a small cast", weakness="slow middle", feasibility="room, key, lamp")
+
+
 REVEALS = ["चाबी दोस्त के पास थी", "लालटेन पर माँ का निशान है", "दादी ने संदूक बदला", "असली मालिक गुड़िया निकली", "चिट्ठी चाचा ने छिपाई", "घंटी पुल से बजती थी", "रस्सी पहले ही कटी मिली",
            "किताब में नक्शा छिपा था", "चौकीदार भाई का दोस्त था", "कुएँ में सीढ़ी मौजूद है", "मेहमान ने नाम बदला", "जूता पड़ोसी का निकला", "डाकिया सब जानता था", "दीया सूरज ने जलाया", "छत वाला कमरा खाली", "अँगूठी नकली साबित हुई",
            "मुखिया ने झूठ बोला", "तस्वीर उलटी टँगी थी", "घड़ी जानबूझकर रोकी", "बाबा ज़िंदा लौट आए"]
@@ -103,7 +114,7 @@ class World:
         return self.studio
 
     def send(self, provider, model, system, user, room, warmth, schema):
-        stage = ("write" if "head writer" in system else "split" if "story analyst" in system else "shots" if "shot script" in system
+        stage = ("ideas" if "You invent original story ideas" in system else "judge" if "You choose the strongest idea" in system else "write" if "head writer" in system else "split" if "story analyst" in system else "shots" if "shot script" in system
                  else "faith" if "You compare" in system else "review")
         self.calls.append((provider, stage, system, user, model))
         todo = self.plan.get((provider, stage), self.plan.get(provider, []))
@@ -130,6 +141,11 @@ class World:
             v = part["shots"][5]["voices"][0]
             v["text"] = v["text"].rstrip("।") + " " + word + "।"
             return part
+        if stage == "ideas":
+            self.idea_round = getattr(self, "idea_round", -1) + 1
+            return dict(concepts=[concept(i + 5 * self.idea_round) for i in range(5)])
+        if stage == "judge":
+            return dict(ideas=[dict(number=i, hook=20, originality=20, logic=15, emotion=10, drawable=10 + (i == 3), reason="clear stakes") for i in range(1, user.count('"premise"') + 1)])
         if stage == "faith":
             return dict(faithful=True, problems=[])
         return review(checked=[(i["id"], True) for i in json.loads(user)["raised_before"]])
