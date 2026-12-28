@@ -1,0 +1,76 @@
+name: Evening Story Studio private run
+# Experiment. Writes and reviews stories, stores them privately and reports to the owner's Telegram chat.
+# It has no page, Instagram or YouTube keys and never writes to the repository or the live queue.
+on:
+  push:
+    branches: [experiment/evening-story-studio]
+    paths: [.github/studio.request]
+permissions:
+  contents: read
+concurrency:
+  group: evening-studio-check
+  cancel-in-progress: false
+jobs:
+  story:
+    if: github.ref == 'refs/heads/experiment/evening-story-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    env:
+      STUDIO_FREE_ONLY_CONFIRMED: 'yes'
+      STUDIO_RUN_SECONDS: '2400'
+      STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+      STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      OWNER_CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Offline tests first
+        env: {STUDIO_D1_ID: '', GEMINI_API_KEY: '', GROQ_API_KEY: '', CF_ACCOUNT_ID: '', CF_API_TOKEN: '', BOT_TOKEN: '', OWNER_CHAT_ID: '', STUDIO_D1_TOKEN: ''}
+        run: |
+          python -m pip install -q pytest groq==1.7.0
+          python -m pytest mystery/tests/test_studio_flow.py mystery/tests/test_story_studio.py mystery/tests/test_studio_run.py -q
+      - name: Prepare subscription CLI if enabled
+        if: vars.STUDIO_CLAUDE_ENABLED == 'yes'
+        continue-on-error: true
+        run: npm install --prefix "$RUNNER_TEMP/studio-cli" @anthropic-ai/claude-code@2.1.316
+      - name: Earlier stories of the live channel (read only)
+        run: curl -fsS "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/evening-state/state.json" -o "$RUNNER_TEMP/live.json" || echo "not available"
+      - name: Write, review and prepare
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ vars.STUDIO_CLAUDE_ENABLED == 'yes' && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
+          STUDIO_USAGE_JSON: ${{ vars.STUDIO_USAGE_JSON }}
+          STUDIO_DB: ${{ runner.temp }}/studio.private.db
+        run: |
+          set -u
+          export PATH="$RUNNER_TEMP/studio-cli/node_modules/.bin:$PATH"
+          AFTER=$(sed -n 's/^after: *//p' .github/studio.request)
+          for round in 1 2 3; do
+            python -u -m mystery.studio refill --new $([ $round = 1 ] && echo 1 || echo 0) --live-state "$RUNNER_TEMP/live.json" ${AFTER:+--after $AFTER} || exit 1
+            code=0; python -m mystery.studio status || code=$?
+            [ $code = 3 ] || break
+            [ $round = 3 ] || { echo "Paused; the saved story continues later in this job"; sleep $((1800 * round + 60)); }
+          done
+          python -m mystery.studio health | grep -v '^[a-z]\{3\}-'
+          if [ $code = 3 ]; then python -m mystery.studio tell; fi
+          # For the developer's own check: only readable with a private key that is not in this repository
+          mkdir -p "$RUNNER_TEMP/box" "$RUNNER_TEMP/out"
+          python -m mystery.studio report --dir "$RUNNER_TEMP/box"
+          tar -C "$RUNNER_TEMP/box" -cz . | openssl cms -encrypt -binary -aes-256-cbc -outform DER -out "$RUNNER_TEMP/out/report.cms" .github/studio-reader.pem
+          rm -rf "$RUNNER_TEMP/box" "$STUDIO_DB"
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: encrypted-report
+          path: ${{ runner.temp }}/out/report.cms
+          retention-days: 1
+          if-no-files-found: ignore

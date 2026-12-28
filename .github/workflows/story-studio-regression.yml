@@ -2,7 +2,7 @@ name: Story Studio offline regression
 on:
   push:
     branches: [experiment/evening-story-studio]
-    paths: [.github/workflows/story-studio-regression.yml, mystery/studio_run.py, mystery/story_studio.py, mystery/tests/test_studio_run.py, mystery/tests/test_story_studio.py]
+    paths: [.github/workflows/story-studio-regression.yml, 'mystery/studio*', mystery/story_studio.py, 'mystery/tests/**', deploy/worker-next.js, 'tests/**']
 permissions:
   contents: read
 jobs:
@@ -16,8 +16,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Worker regression
-        run: node tests/test_worker_evening.mjs
+        run: |
+          node tests/test_worker_evening.mjs
+          node --no-warnings tests/test_worker_studio.mjs
       - name: Install test dependencies
         run: |
           sudo apt-get update -qq
