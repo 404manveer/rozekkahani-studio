@@ -58,7 +58,7 @@ Reviewer order is **Claude Code Sonnet → Groq GPT-OSS 120B → Cloudflare Llam
 - Use only free-tier projects with billing disabled. STUDIO_FREE_ONLY_CONFIRMED is an operator assertion, not a billing API. The runner cannot inspect paid settings. Do not enable extra usage.
 - GitHub secrets used by the experiment are GEMINI_API_KEY, CF_ACCOUNT_ID and CF_API_TOKEN. GROQ_API_KEY is optional. Store secrets only in Actions settings. Never put credentials in prompts, issues or Git.
 - For Claude, use the official Claude Code CLI with a subscription token from `claude setup-token`. Save it as the CLAUDE_CODE_OAUTH_TOKEN secret. Set the repository variable STUDIO_CLAUDE_ENABLED to yes after disabling paid extra usage. The child process receives a temporary home, no tools, one turn and no Anthropic API key.
-- Supply fresh Claude Code status-line data. Locally, set STUDIO_USAGE_FILE to a private absolute path and pipe status-line JSON to `python -m mystery.studio_run --capture-usage` from the repo root. This stores weekly and session percentages, collection time and earliest reset only. For Actions, sync only that small JSON to STUDIO_USAGE_JSON (repository variable). No automatic sync is provided. Missing, expired or older-than-15-minute readings skip Claude. This protects coding capacity but can leave fallback reviewers handling unattended jobs.
+- Supply fresh Claude Code status-line data. Locally, set STUDIO_USAGE_FILE to a private absolute path and pipe status-line JSON to `python -m mystery.studio_run --capture-usage` from the repo root. This stores weekly and session percentages, collection time and earliest reset only. For Actions, sync only that small JSON to STUDIO_USAGE_JSON (repository variable). Use the optional local helper below to sync automatically. Missing, expired or older-than-15-minute readings skip Claude. This protects coding capacity but can leave fallback reviewers handling unattended jobs.
 - A push changing this workflow on the experiment branch runs offline tests followed by one private mystery trial. No posting or scheduled trigger. The output is deleted on exit and only stages, reviewer names, counts and sanitized status appear in the logs. Manual dispatch depends on workflow availability on the default branch.
 - Local command after setting the free-only credentials and STUDIO_FREE_ONLY_CONFIRMED=yes is `python -m mystery.studio_run --last-completed horror --output /tmp/evening.private.json`. Choose a new private path outside Git. The runner refuses overwrite. Exit 0 means plan ready, 2 means a held result, 1 means a provider or validation failure. Keep unpublished drafts private.
 
@@ -71,6 +71,21 @@ Reviewer order is **Claude Code Sonnet → Groq GPT-OSS 120B → Cloudflare Llam
 - [Full regression run](https://github.com/404manveer/rozekkahani-studio/actions/runs/52155452309) passed 73 evening tests (including the 32 isolated tests), 120 general tests, Worker checks and asset validation.
 - [Offline regression workflow](.github/workflows/story-studio-regression.yml) runs the full evening and general test suites, Worker checks and asset validation without provider credentials. It stages the same QA script the production engine uses.
 
+### Optional automatic usage sync on the coding computer
+
+Run from this experiment branch with Python 3.10+ and GitHub CLI installed. Use the same Claude Pro account as the repository token. Check that gh is signed into the correct account with permission to set Actions variables.
+
+```sh
+gh auth status
+python mystery/usage_sync.py --install
+```
+
+Restart Claude Code and use it normally. Its first response may supply both usage windows. Look for “Studio synced”. The global status-line helper runs across projects, including work sessions. It sends only the five-hour and weekly percentages, capture time and earliest reset to STUDIO_USAGE_JSON on 404manveer/rozekkahani-studio. Repository variables are not private secrets. Unchanged readings are throttled for five minutes. Inactive Claude sessions do not refresh. Actions reads the latest variable at run start. Stale data skips Claude. Sync does not trigger a review.
+
+The installer backs up existing settings and refuses to replace a custom status line. If already customized, pipe a copy of the status-line JSON into the helper with no arguments alongside your existing command. To uninstall, run `python mystery/usage_sync.py --remove` with the same Python interpreter and restart Claude Code. Delete the GitHub variable separately or let the snapshot expire.
+
+Run `python -m pytest mystery/tests/test_usage_sync.py -q` to test with simulated GitHub CLI responses. Local installation and live subscription calls still require owner verification.
+
 ### Enabling Claude as first reviewer
 
 1. With paid extra usage disabled, run `claude setup-token` on your own machine. Store its output as a GitHub Actions secret named `CLAUDE_CODE_OAUTH_TOKEN`. Never send the token in chat. No Anthropic API key is required.
@@ -80,7 +95,7 @@ Reviewer order is **Claude Code Sonnet → Groq GPT-OSS 120B → Cloudflare Llam
 
 ## Remaining work before production
 
-1. Verify reviewer quality and account limits with real credentials for each provider. Automate fresh usage snapshots before relying on Claude unattended.
+1. Verify reviewer quality and account limits with real credentials for each provider. Validate the usage sync on the owner’s coding machine before relying on unattended Claude reviews.
 2. Persist approved text, revision history and genre state separately from live publishing. Add resume, duplicate prevention, Telegram holds and a seven-day reserve target. Keep existing queued stories intact.
 3. Connect approved plans to the existing episode writer, preserve evidence and ending across parts, and run the existing story checks. Test whether animated actions match narration.
 4. Compare a private sample with the old version. Review the actual video and get owner approval before changing production. Leaving this module disconnected keeps the current workflow intact.
