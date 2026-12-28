@@ -96,6 +96,7 @@ export default {
 
 async function handleText(env, chatId, text) {
   if (/^\/story[a-z]+(\s|$)/i.test(text)) return studioText(env, chatId, text);
+  if (/^\/research[a-z]*(\s|$)/i.test(text)) return researchText(env, chatId, text);
   // Autopilot on/off: /autopilot on  |  /autopilot off  |  /autopilot
   const ap = text.match(/^\/autopilot(?:\s+(on|off))?\s*$/i);
   if (ap) {
@@ -278,6 +279,7 @@ function isDuplicate(title, history) {
 async function handleButton(env, cq) {
   const chatId = cq.message.chat.id;
   if ((cq.data || "").startsWith("st:")) return studioButton(env, cq);
+  if ((cq.data || "").startsWith("rs:")) return researchButton(env, cq);
   const [action, id, runId] = (cq.data || "").split(":");
 
   // Stop the loading spinner, and remove the buttons (prevents double taps)
@@ -532,7 +534,7 @@ function sendHelp(env, chatId) {
     "/en <idea>  → English story from your idea\n" +
     "/autopilot on | off  → auto-approve & auto-post after 5 min\n" +
     "/evening on | off | now | skip  → the 7 PM mystery serial\n" +
-    (env.STUDIO_DB ? "/storyreview  → test stories, scores and decisions (/storyqueue, /storyhealth, /storyusage)\n" : "") + "\n" +
+    (env.STUDIO_DB ? "/storyreview  → test stories, scores and decisions (/storyqueue, /storyhealth, /storyusage)\n/research  → save a reel you liked and learn from it\n" : "") + "\n" +
     "The morning story is made at 5 AM and posted at 7 AM 🌅");
 }
 
@@ -1002,6 +1004,176 @@ async function stUsage(env, chatId) {
   } catch { /* no reading yet */ }
   return sendMessage(env, chatId, "📊 What the studio itself used today (UTC day)\n" + (rows.map(r => `${r.provider}: ${r.calls} calls, ${Number(r.tokens_in) + Number(r.tokens_out)} tokens${r.provider === "cloudflare" ? `, about ${Math.round(r.neurons)} neurons` : ""}`).join("\n") || "nothing yet")
     + `\n\nClaude plan: ${claude}\nHow much free allowance Gemini, Groq and Cloudflare have left in total: not available (they do not tell us).`);
+}
+
+/* ---------------- Story research (experiment) ----------------
+   Same private D1 binding STUDIO_DB. The bot only stores links, ratings and wishes and shows what is there; it opens no link and asks no AI. */
+
+const RS_ID = /^R[0-9a-f]{12}$/;
+const RS_FOCUS = ["Storytelling", "Opening hook", "Suspense", "Narration", "Animation", "Camera", "Lighting", "Ending", "Everything"];
+const RS_SCORES = ["interest", "hook", "story", "narration", "animation", "ending"], RS_YESNO = ["next_episode", "watch_again", "would_share"], RS_WORDS = ["favourite", "boring", "stopped_because", "stayed_because", "technique", "notes"];
+const rsNow = () => Math.floor(Date.now() / 1000);
+const rsHash = async (text, n = 12) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, n);
+
+// the same rules as research_engine/urls.py; both are tested with research_engine/tests/links.json
+function rsLink(link) {
+  const hosts = { "youtube.com": "youtube", "m.youtube.com": "youtube", "youtu.be": "youtube", "instagram.com": "instagram", "facebook.com": "facebook", "m.facebook.com": "facebook", "web.facebook.com": "facebook", "fb.watch": "facebook" };
+  link = String(link || "").trim();
+  if (link.length > 500 || !/^[\x21-\x7e]+$/.test(link) || /[<>"'\\]/.test(link)) return null;
+  let u; try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(link) ? link : "https://" + link); } catch { return null; }
+  const host = u.hostname.replace(/^www\./, ""), path = u.pathname.replace(/\/+$/, ""), v = u.searchParams.get("v") || "";
+  if (!["https:", "http:"].includes(u.protocol) || u.username || u.password || !["", "80", "443"].includes(u.port) || !Object.hasOwn(hosts, host)) return null;
+  let m;
+  if (hosts[host] === "youtube") {
+    m = host === "youtu.be" ? path.match(/^\/([\w-]{11})$/) : path.match(/^\/(?:shorts|live|embed)\/([\w-]{11})$/);
+    const code = m ? m[1] : path === "/watch" ? v : "";
+    return /^[\w-]{11}$/.test(code) ? ["youtube", "https://www.youtube.com/watch?v=" + code] : null;
+  }
+  if (hosts[host] === "instagram") return (m = path.match(/^(?:\/[\w.]{1,30})?\/(?:reel|reels|p|tv)\/([\w-]{5,40})$/)) && m[1] !== "audio" ? ["instagram", `https://www.instagram.com/reel/${m[1]}/`] : null;
+  if (host === "fb.watch") return /^\/[\w-]{5,40}$/.test(path) ? ["facebook", `https://fb.watch${path}/`] : null;
+  m = path.match(/^\/reel\/(\d{5,25})$/) || path.match(/^\/[\w.-]+\/videos\/(?:[\w.-]+\/)?(\d{5,25})$/);
+  const code = m ? m[1] : ["/watch", "/video.php"].includes(path) ? v : "";
+  if (/^\d{5,25}$/.test(code)) return ["facebook", `https://www.facebook.com/reel/${code}`];
+  return (m = path.match(/^\/share\/([rv])\/([\w-]{5,40})$/)) ? ["facebook", `https://www.facebook.com/share/${m[1]}/${m[2]}/`] : null;
+}
+
+const rsJob = async (env, kind, ref, payload) => stRun(env, "INSERT OR IGNORE INTO research_jobs (id,kind,ref_id,payload,at) VALUES (?,?,?,?,?)", "J" + await rsHash(`${kind}|${ref}|${payload}`), kind, ref, payload, rsNow());
+const rsRate = async (env, id, name, score, text = "") => stRun(env, "INSERT INTO research_feedback (ref_id,name,score,text,at) VALUES (?,?,?,?,?) ON CONFLICT(ref_id,name) DO UPDATE SET score=excluded.score,text=excluded.text,at=excluded.at", id, name, score, text.slice(0, 600), rsNow());
+
+async function rsPages(env, chatId, name, rows, page, head) {
+  const size = 8, pages = Math.max(1, Math.ceil(rows.length / size)), n = Math.min(Math.max(0, page), pages - 1);
+  const go = (text, k) => ({ text, callback_data: `rs:${name}:x:${k}` }), nav = [n > 0 && go("⬅️ Back", n - 1), n < pages - 1 && go("Next ➡️", n + 1)].filter(Boolean);
+  return sendMessage(env, chatId, `${head}\n\n${rows.slice(n * size, (n + 1) * size).join("\n") || "Nothing yet."}${pages > 1 ? `\n\n(${n + 1}/${pages})` : ""}`.slice(0, 4000), { disable_web_page_preview: true, ...(nav.length ? { reply_markup: { inline_keyboard: [nav] } } : {}) });
+}
+
+async function rsShow(env, chatId, name, page = 0, words = "") {
+  if (name === "library" || name === "hook" || name === "search") {
+    const w = words.toLowerCase().split(/[^\p{L}\p{M}\p{N}-]+/u).filter(x => x.length > 2).slice(0, 6);
+    const where = [name === "hook" ? "kind='hook'" : "1=1", "status<>'retired'"].concat(w.length ? ["(" + w.map(() => "instr(search,?)>0 OR instr(lower(name),?)>0").join(" OR ") + ")"] : []).join(" AND ");
+    const rows = await stAll(env, `SELECT id,name,status,data,search FROM research_techniques WHERE ${where} ORDER BY id LIMIT 200`, ...w.flatMap(x => [x, x]));
+    const hits = r => w.filter(x => (r.search + " " + r.name.toLowerCase()).includes(x)).length;
+    rows.sort((a, b) => hits(b) - hits(a));
+    const list = rows.map(r => { const d = JSON.parse(r.data); return `• ${r.name} [${r.status}]: ${d.structure.join(" → ")}${name === "library" ? "" : `\n   Example: ${d.example_hi}`}`; });
+    return rsPages(env, chatId, name === "library" ? "library" : name, w.length ? list.slice(0, 8) : list, page, name === "hook" ? "🎣 Openings" : name === "search" ? `🔎 ${words.slice(0, 80)}` : "📚 Techniques");
+  }
+  if (name === "pending") {
+    const rows = await stAll(env, "SELECT id,status,url,ref_key,access FROM research_refs WHERE status IN ('submitted','blocked','analysed') ORDER BY updated DESC LIMIT 100");
+    const ready = rows.filter(r => r.status === "analysed").slice(0, 5);
+    await rsPages(env, chatId, "pending", rows.map(r => `• ${r.id} ${r.status === "analysed" ? "analysed, waits for your OK" : "waits for analysis"}\n   ${r.url || r.ref_key}`), page, "⏳ Waiting references");
+    if (ready.length && !page) await sendMessage(env, chatId, "Approve the finished analyses?", { reply_markup: { inline_keyboard: ready.map(r => [{ text: `✅ ${r.id}`, callback_data: `rs:approve:${r.id}:0` }, { text: "❌ Reject", callback_data: `rs:reject:${r.id}:0` }]) } });
+    return;
+  }
+  if (name === "trend") {
+    const since = rsNow() - 30 * 86400;
+    const rows = await stAll(env, "SELECT t.name,COUNT(*) AS n FROM research_ref_techniques x JOIN research_refs r ON r.id=x.ref_id JOIN research_techniques t ON t.id=x.technique_id WHERE r.status IN ('approved','analysed') AND r.updated>=? GROUP BY t.id ORDER BY n DESC LIMIT 10", since);
+    const [c] = await stAll(env, "SELECT COUNT(*) AS n FROM research_refs WHERE status IN ('approved','analysed') AND updated>=?", since);
+    return sendMessage(env, chatId, `📈 Seen in our research, last 30 days (${c.n} references)\n\n${rows.map(r => `• ${r.name}: ${r.n}`).join("\n") || "Nothing yet."}\n\nThis is only what we looked at, not what is popular everywhere.`);
+  }
+  if (name === "stats") {
+    const one = async sql => (await stAll(env, sql))[0].n;
+    return sendMessage(env, chatId, `📊 Research\n\nReferences: ${await one("SELECT COUNT(*) AS n FROM research_refs")} (${await one("SELECT COUNT(*) AS n FROM research_refs WHERE status='approved'")} approved)\nTechniques: ${await one("SELECT COUNT(*) AS n FROM research_techniques")}\nYour ratings: ${await one("SELECT COUNT(*) AS n FROM research_feedback")}\nOwn channel numbers: ${await one("SELECT COUNT(*) AS n FROM research_results")}\nOpen wishes: ${await one("SELECT COUNT(*) AS n FROM research_jobs WHERE state IN ('queued','working')")}`);
+  }
+  if (name === "suggest") {
+    const rows = await stAll(env, "SELECT title,genre,status,score,data FROM research_concepts WHERE status IN ('proposed','chosen','check') ORDER BY at DESC LIMIT 40");
+    return rsPages(env, chatId, "suggest", rows.map(r => { const d = JSON.parse(r.data); return `• ${r.title} (${r.genre}, ${r.status === "chosen" ? "used" : r.status === "check" ? "check originality first" : "free"}${r.score ? `, ${r.score}/100` : ""})\n   ${d.premise}`; }), page, "💡 Story ideas from research-informed runs");
+  }
+  const kind = name === "weekly" ? "weekly" : "daily";
+  const [r] = await stAll(env, "SELECT period,markdown FROM research_reports WHERE kind=? ORDER BY period DESC LIMIT 1", kind);
+  if (kind === "daily" && !r) return rsShow(env, chatId, "stats");
+  return r ? sendLongMessage(env, chatId, r.markdown) : sendMessage(env, chatId, "There is no weekly report yet. It is written by the next research run.");
+}
+
+const rsAskFocus = (env, chatId, id, isNew) => sendMessage(env, chatId, `${isNew ? "🔎 Saved" : "🔎 I already know this one"} (${id}).\nWhat interests you in it?`, { reply_markup: { inline_keyboard: [0, 3, 6].map(i => RS_FOCUS.slice(i, i + 3).map((text, k) => ({ text, callback_data: `rs:focus:${id}:${i + k}` }))) } });
+
+async function researchText(env, chatId, text) {
+  if (!env.STUDIO_DB) return sendMessage(env, chatId, "🧪 The research library is not connected to this bot yet.");
+  const [, name, tail] = text.match(/^\/research([a-z]*)\s*([\s\S]*)$/i), cmd = name.toLowerCase(), rest = tail.trim();
+  try {
+    if (!cmd && !rest) {
+      const [open] = await stAll(env, "SELECT id FROM research_sessions WHERE status='open' AND started>? LIMIT 1", rsNow() - 43200);
+      const id = open?.id || `S${new Date(Date.now() + 19800000).toISOString().slice(0, 10).replaceAll("-", "")}-${await rsHash(String(Date.now()), 4)}`;
+      if (!open) { await stRun(env, "UPDATE research_sessions SET status='closed',ended=? WHERE status='open'", rsNow()); await stRun(env, "INSERT OR IGNORE INTO research_sessions (id,objective,started) VALUES (?,?,?)", id, "Started in Telegram", rsNow()); }
+      return await sendMessage(env, chatId, `🔎 Research session ${open ? "is open" : "started"}.\nSend: /research <link of a reel>\nThen rate it. More: /researchpending /researchhook /researchsearch /researchtoday /researchweekly /researchlibrary /researchtrend /researchstats /researchsuggest /researchfeedback /researchadd`);
+    }
+    if (!cmd) {
+      const found = rsLink(rest);
+      if (!found) return await sendMessage(env, chatId, "I can only save the link of ONE reel or short from YouTube, Instagram or Facebook.");
+      const id = "R" + await rsHash(found[1]);
+      const n = await stRun(env, "INSERT OR IGNORE INTO research_refs (id,ref_key,platform,url,created,updated,session_id) VALUES (?,?,?,?,?,?,(SELECT id FROM research_sessions WHERE status='open' LIMIT 1))", id, found[1], found[0], found[1], rsNow(), rsNow());
+      return await rsAskFocus(env, chatId, id, n === 1);
+    }
+    if (cmd === "add") {
+      if (rest.startsWith("{")) {
+        try { JSON.parse(rest); } catch { return await sendMessage(env, chatId, "This is not a complete research record. Long records: use the command line."); }
+        await rsJob(env, "import", "", rest);
+        return await sendMessage(env, chatId, "✅ Received. The next research run checks it and saves it.");
+      }
+      const [id, ...words] = rest.split(/\s+/), what = words.join(" ");
+      if (!RS_ID.test(id || "") || what.length < 8) return await sendMessage(env, chatId, "Like this: /researchadd R1234567890ab The first picture already shows the missing person.\nA transcript: /researchadd R1234567890ab transcript: ...");
+      if (!(await stAll(env, "SELECT 1 AS x FROM research_refs WHERE id=?", id)).length) return await sendMessage(env, chatId, "❌ I do not know this ID.");
+      const script = what.match(/^transcript:\s*([\s\S]+)/i);
+      await rsJob(env, script ? "transcript" : "observe", id, script ? script[1] : what);
+      return await sendMessage(env, chatId, script ? "✅ Received. The transcript is read once and then deleted." : "✅ Saved with your next research run.");
+    }
+    if (cmd === "feedback") {
+      const [id, ...pairs] = rest.split(/\s+/);
+      if (!id) {
+        const rows = await stAll(env, "SELECT id,url,ref_key FROM research_refs WHERE id NOT IN (SELECT ref_id FROM research_feedback WHERE name='interest') ORDER BY created DESC LIMIT 1");
+        return rows[0] ? await sendMessage(env, chatId, `How interesting was it for you?\n${rows[0].url || rows[0].ref_key}`, rsScale(rows[0].id)) : await sendMessage(env, chatId, "Everything is rated. 👍");
+      }
+      if (!RS_ID.test(id) || !(await stAll(env, "SELECT 1 AS x FROM research_refs WHERE id=?", id)).length) return await sendMessage(env, chatId, "❌ I do not know this ID.");
+      const rest2 = rest.slice(id.length).trim(), free = rest2.match(new RegExp(`(${RS_WORDS.join("|")})=([\\s\\S]+)$`));
+      let n = 0;
+      for (const p of (free ? rest2.slice(0, free.index) : rest2).split(/\s+/).filter(Boolean)) {
+        const [k, v] = p.split("="), num = Number(v);
+        if (RS_SCORES.includes(k) && v && num >= 0 && num <= 10) { await rsRate(env, id, k, num); n++; }
+        else if (RS_YESNO.includes(k) && /^(yes|no)$/i.test(v || "")) { await rsRate(env, id, k, /^yes$/i.test(v) ? 1 : 0); n++; }
+        else return await sendMessage(env, chatId, `I do not understand "${p.slice(0, 40)}". Example: /researchfeedback ${id} hook=9 story=6 next_episode=yes notes=The voice was too fast`);
+      }
+      if (free) { await rsRate(env, id, free[1], null, free[2].trim()); n++; }
+      return await sendMessage(env, chatId, n ? `✅ ${n} answer(s) saved.` : "How interesting was it for you?", n ? {} : rsScale(id));
+    }
+    if (["search", "hook"].includes(cmd)) return cmd === "search" && !rest ? await sendMessage(env, chatId, "Like this: /researchsearch evidence object") : await rsShow(env, chatId, cmd, 0, rest);
+    if (["today", "weekly", "library", "trend", "stats", "pending", "suggest"].includes(cmd)) return await rsShow(env, chatId, cmd);
+    return await sendMessage(env, chatId, "🔎 /research [link] · /researchadd · /researchtoday · /researchweekly · /researchlibrary · /researchhook · /researchtrend · /researchfeedback · /researchstats · /researchpending · /researchsearch · /researchsuggest");
+  } catch (err) {
+    console.log("Research command error:", err.name);
+    return sendMessage(env, chatId, "❌ The research store did not answer. Please try again.");
+  }
+}
+
+const rsScale = (id) => ({ reply_markup: { inline_keyboard: [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]].map(r => r.map(n => ({ text: String(n), callback_data: `rs:rate:${id}:${n}` }))) } });
+
+async function researchButton(env, cq) {
+  const chatId = cq.message?.chat?.id, [, action, id, value] = String(cq.data).split(":"), n = Number(value);
+  await tg(env, "answerCallbackQuery", { callback_query_id: cq.id });
+  if (!env.STUDIO_DB || String(chatId) !== String(env.OWNER_CHAT_ID) || !/^\d{1,4}$/.test(value || "")) return;
+  try {
+    if (["library", "hook", "pending", "suggest"].includes(action) && id === "x") return await rsShow(env, chatId, action, n);
+    if (!RS_ID.test(id || "")) return;
+    const [ref] = await stAll(env, "SELECT id,status FROM research_refs WHERE id=?", id);
+    if (!ref) return await sendMessage(env, chatId, "❌ I do not know this reference.");
+    await tg(env, "editMessageReplyMarkup", { chat_id: chatId, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } });
+    if (action === "focus" && RS_FOCUS[n]) {
+      await stRun(env, "UPDATE research_refs SET focus=?,updated=? WHERE id=?", RS_FOCUS[n].toLowerCase(), rsNow(), id);
+      return await sendMessage(env, chatId, `👍 ${RS_FOCUS[n]}. How interesting was it for you (1 to 10)?`, rsScale(id));
+    }
+    if (action === "rate" && n >= 1 && n <= 10) {
+      await rsRate(env, id, "interest", n);
+      return await sendMessage(env, chatId, `Saved: ${n}/10. Would you watch the next episode?`, { reply_markup: { inline_keyboard: [[{ text: "Yes", callback_data: `rs:next:${id}:1` }, { text: "No", callback_data: `rs:next:${id}:0` }]] } });
+    }
+    if (action === "next" && n <= 1) {
+      await rsRate(env, id, "next_episode", n);
+      return await sendMessage(env, chatId, `Thank you. I cannot watch the reel myself. For the analysis send a screen recording in the research chat with Claude or ChatGPT, or here:\n/researchadd ${id} transcript: ...\n/researchadd ${id} what you noticed`);
+    }
+    if (action === "approve" || action === "reject") {
+      const done = await stRun(env, "UPDATE research_refs SET status=?,updated=?,version=version+1 WHERE id=? AND status='analysed'", action === "approve" ? "approved" : "rejected", rsNow(), id);
+      return await sendMessage(env, chatId, done ? (action === "approve" ? "✅ Approved. It counts as evidence now." : "❌ Rejected. It is not used.") : `Not possible now: it is "${ref.status}".`);
+    }
+  } catch (err) {
+    console.log("Research button error:", err.name);
+    return sendMessage(env, chatId, "❌ The research store did not answer. Please try again.");
+  }
 }
 
 /* ---------------- GitHub (video studio) ---------------- */
