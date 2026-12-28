@@ -1,1 +1,15 @@
-{}
+{"good": [
+ ["https://youtube.com/shorts/abcDEF12_-3?feature=share", "https://www.youtube.com/watch?v=abcDEF12_-3"],
+ ["https://youtu.be/abcDEF12_-3?si=xyz", "https://www.youtube.com/watch?v=abcDEF12_-3"],
+ ["m.youtube.com/watch?t=5&v=abcDEF12_-3", "https://www.youtube.com/watch?v=abcDEF12_-3"],
+ ["https://www.instagram.com/reel/C0deAbc123/?igsh=xx", "https://www.instagram.com/reel/C0deAbc123/"],
+ ["https://instagram.com/some.name/reel/C0deAbc123", "https://www.instagram.com/reel/C0deAbc123/"],
+ ["https://www.instagram.com/p/C0deAbc123/", "https://www.instagram.com/reel/C0deAbc123/"],
+ ["https://www.facebook.com/reel/1234567890123?mibextid=1", "https://www.facebook.com/reel/1234567890123"],
+ ["https://m.facebook.com/watch/?v=1234567890123", "https://www.facebook.com/reel/1234567890123"],
+ ["https://www.facebook.com/SomePage/videos/a-title/1234567890123/", "https://www.facebook.com/reel/1234567890123"],
+ ["https://www.facebook.com/share/r/1AbCdEfGh/", "https://www.facebook.com/share/r/1AbCdEfGh/"],
+ ["https://fb.watch/aBcDe-1/", "https://fb.watch/aBcDe-1/"]],
+"bad": ["", "hello", "javascript:alert(1)", "file:///etc/passwd", "https://youtube.com.evil.example/shorts/abcDEF12_-3", "https://user:pass@youtube.com/shorts/abcDEF12_-3",
+ "https://www.youtube.com:8443/shorts/abcDEF12_-3", "http://127.0.0.1/reel/1234567890123", "https://www.youtube.com/@channel", "https://www.instagram.com/some.name/", "https://www.instagram.com/reels/audio/12345/",
+ "https://www.facebook.com/groups/12345", "https://tiktok.com/@a/video/1", "https://youtube.com/shorts/short", "https://yоutube.com/shorts/abcDEF12_-3", "https://youtube.com/shorts/abcDEF12_-3 <b>"]}
