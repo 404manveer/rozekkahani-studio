@@ -8,11 +8,12 @@ const EVENING_POST_UTC_MIN = 13 * 60 + 30;  // 7:00 PM India time: post it
 const AUTO_WAIT_MS = 5 * 60 * 1000;         // autopilot waits 5 minutes for you
 
 // One genre per weekday (India time), so the Page gets variety automatically
+const EMOTION = "Show the feelings through what people do and say, never announce them; one small object proves the love; hopeful at the end";
 const GENRES = [
-  { label: "Inspiring", brief: "an inspiring story about hard work, courage or kindness, with fictional everyday characters" }, // Sunday
-  { label: "Moral", brief: "a moral / life-lesson story for the whole family" },                                              // Monday
+  { label: "Emotional: kindness", brief: "an emotional story about unexpected kindness between everyday people, where the helper had a quiet reason. " + EMOTION }, // Sunday
+  { label: "Emotional: regret", brief: "an emotional story about a relationship and a regret (something left unsaid or undone) that one brave step can still repair. " + EMOTION }, // Monday
   { label: "Mystery", brief: "a light mystery or spooky story that is family-friendly (no gore, nothing too scary for kids)" }, // Tuesday
-  { label: "Emotional", brief: "an emotional story about family, friendship or sacrifice" },                                  // Wednesday
+  { label: "Emotional: sacrifice", brief: "an emotional story about family or friendship and a small secret sacrifice that is discovered late. " + EMOTION }, // Wednesday
   { label: "Village / folk", brief: "an ORIGINAL story set in Indian village life with a folk-tale feel (not a retelling of any famous tale)" }, // Thursday
   { label: "Funny", brief: "a funny, light-hearted story with a clever twist at the end" },                                    // Friday
   { label: "Kids adventure", brief: "a kids' adventure story with animals, nature or gentle magic" },                         // Saturday
@@ -94,6 +95,7 @@ export default {
 /* ---------------- Text messages ---------------- */
 
 async function handleText(env, chatId, text) {
+  if (/^\/story[a-z]+(\s|$)/i.test(text)) return studioText(env, chatId, text);
   // Autopilot on/off: /autopilot on  |  /autopilot off  |  /autopilot
   const ap = text.match(/^\/autopilot(?:\s+(on|off))?\s*$/i);
   if (ap) {
@@ -275,6 +277,7 @@ function isDuplicate(title, history) {
 
 async function handleButton(env, cq) {
   const chatId = cq.message.chat.id;
+  if ((cq.data || "").startsWith("st:")) return studioButton(env, cq);
   const [action, id, runId] = (cq.data || "").split(":");
 
   // Stop the loading spinner, and remove the buttons (prevents double taps)
@@ -528,7 +531,8 @@ function sendHelp(env, chatId) {
     "/hi <idea>  → Hindi story from your idea\n" +
     "/en <idea>  → English story from your idea\n" +
     "/autopilot on | off  → auto-approve & auto-post after 5 min\n" +
-    "/evening on | off | now | skip  → the 7 PM mystery serial\n\n" +
+    "/evening on | off | now | skip  → the 7 PM mystery serial\n" +
+    (env.STUDIO_DB ? "/storyreview  → test stories, scores and decisions (/storyqueue, /storyhealth, /storyusage)\n" : "") + "\n" +
     "The morning story is made at 5 AM and posted at 7 AM 🌅");
 }
 
@@ -826,6 +830,178 @@ async function sendLongMessage(env, chatId, text) {
   for (let i = 0; i < text.length; i += 4000) {
     await sendMessage(env, chatId, text.slice(i, i + 4000));
   }
+}
+
+/* ---------------- Evening Story Studio (experiment) ----------------
+   Reads the private D1 store and writes the owner's wishes into it; the studio job on GitHub carries them out.
+   Off until the binding STUDIO_DB exists. It cannot render or post anything. */
+
+const ST_PAGE = 3500;
+const ST_ID = /^[a-z]{3}-\d{6}-[0-9a-f]{6}$/;
+const ST_CONFIRM = {
+  reject: "Send this story back to the writer? Its episodes leave the reserve until the new version is approved.",
+  regenerate: "Drop this story completely and write a different idea? This cannot be undone.",
+};
+const stAll = async (env, sql, ...a) => (await env.STUDIO_DB.prepare(sql).bind(...a).all()).results || [];
+const stRun = async (env, sql, ...a) => (await env.STUDIO_DB.prepare(sql).bind(...a).run()).meta?.changes || 0;
+const stAgo = (at) => { const m = Math.max(0, Math.round((Date.now() / 1000 - at) / 60)); return m < 120 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
+
+async function stStory(env, id) {
+  const rows = id
+    ? await stAll(env, "SELECT id,status,stage,version,data FROM stories WHERE id=?", id)
+    : await stAll(env, "SELECT id,status,stage,version,data FROM stories WHERE status<>'cleaned' ORDER BY CASE WHEN status IN ('held','rejected') THEN 0 ELSE 1 END, updated DESC LIMIT 1");
+  return rows[0] ? { ...rows[0], version: Number(rows[0].version), data: JSON.parse(rows[0].data) } : null;
+}
+
+function stButtons(s) {
+  const b = (text, action) => ({ text, callback_data: `st:${action}:${s.id}:${s.version}` });
+  const read = [b("📖 First draft", "draft"), b("📗 Newest", "final"), b("🔀 Changes", "compare"), b("📄 Full report", "file")];
+  const act = [];
+  if (["held", "rejected"].includes(s.status)) act.push(b("✅ Approve", "approve"));
+  if (["held", "paused"].includes(s.status)) act.push(b("🔁 Retry", "retry"));
+  if (["held", "rejected", "ready", "paused"].includes(s.status)) act.push(b("↩️ Send back", "reject"), b("🗑️ New idea", "regenerate"));
+  return { reply_markup: { inline_keyboard: [read.slice(0, 2), read.slice(2), act.slice(0, 2), act.slice(2)].filter(r => r.length) } };
+}
+
+async function stText(env, s, kind) {
+  const d = s.data, drafts = d.drafts || [];
+  if (!drafts.length) return "No text has been written yet.";
+  if (kind === "draft") return `First draft by ${drafts[0].writer.provider}\n\n${drafts[0].story}`;
+  if (kind === "final") return `Version ${drafts.length} by ${drafts.at(-1).writer.provider} (status: ${s.status})\n\n${drafts.at(-1).story}` + (d.parts || []).map(p => `\n\n— Episode ${p.part}: ${p.title}\nReveal: ${p.reveal}\n${p.cliffhanger ? "Cliffhanger: " + p.cliffhanger : "Finale"}`).join("");
+  const [r] = await stAll(env, "SELECT markdown FROM reports WHERE story_id=?", s.id);
+  return r?.markdown.split("## What changed between the versions\n")[1]?.split("\n## ")[0].trim() || "Nothing to compare yet.";
+}
+
+async function stPage(env, chatId, s, kind, n) {
+  const text = await stText(env, s, kind), chars = [...text], pages = Math.max(1, Math.ceil(chars.length / ST_PAGE));
+  n = Math.min(Math.max(0, n), pages - 1);
+  const go = (label, k) => ({ text: label, callback_data: `st:${kind}:${s.id}:${s.version}:${k}` });
+  const row = [n > 0 && go("⬅️ Back", n - 1), n < pages - 1 && go("Next ➡️", n + 1)].filter(Boolean);
+  return sendMessage(env, chatId, chars.slice(n * ST_PAGE, (n + 1) * ST_PAGE).join("") + (pages > 1 ? `\n\n(${n + 1}/${pages})` : ""), { protect_content: true, ...(row.length ? { reply_markup: { inline_keyboard: [row] } } : {}) });
+}
+
+async function stFile(env, chatId, s) {
+  const [r] = await stAll(env, "SELECT markdown FROM reports WHERE story_id=?", s.id);
+  if (!r) return sendMessage(env, chatId, "There is no report yet.");
+  const form = new FormData();
+  form.append("chat_id", String(chatId));
+  form.append("caption", "Private story report. Not published.");
+  form.append("document", new Blob([r.markdown], { type: "text/markdown" }), `story_${s.id}.md`);
+  const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendDocument`, { method: "POST", body: form });
+  if (!res.ok) return sendMessage(env, chatId, "❌ Telegram did not accept the report file.");
+}
+
+// a critical problem can never be waved through; the studio job checks this again on its own
+const stBlocked = (s) => (s.data.issues || []).filter(i => i.state === "open" && (i.severity === "critical" || ["safety", "plot_hole", "misleading_hook", "unsupported_ending"].includes(i.kind))).map(i => i.problem).concat(s.data.hold === "safety" ? [s.data.reason] : []);
+
+async function stAsk(env, chatId, s, action, note = "") {
+  const allowed = { approve: ["held", "rejected"], retry: ["held", "paused"], reject: ["held", "rejected", "ready", "paused"], regenerate: ["held", "rejected", "ready", "paused"] }[action];
+  if (!allowed.includes(s.status)) return sendMessage(env, chatId, `Not possible now: the story is "${s.status}".`);
+  const stop = action === "approve" ? stBlocked(s) : [];
+  if (stop.length) return sendMessage(env, chatId, "⛔ Your approval cannot skip these checks:\n• " + stop.slice(0, 4).map(t => String(t).slice(0, 200)).join("\n• "));
+  const n = await stRun(env, "INSERT OR IGNORE INTO requests (id,story_id,action,note,at) VALUES (?,?,?,?,?)", `${s.id}:${action}:${s.version}`, s.id, action, String(note).slice(0, 500), Math.floor(Date.now() / 1000));
+  return sendMessage(env, chatId, n ? `✅ Noted: ${action} (${s.id}). The next studio run carries it out and answers here.` : "Already noted. It is done only once.");
+}
+
+const stConfirm = (env, chatId, s, action) => sendMessage(env, chatId, `⚠️ “${s.data.title || s.id}”\n${ST_CONFIRM[action]}`, { reply_markup: { inline_keyboard: [[
+  { text: "Yes, do it", callback_data: `st:${action}!:${s.id}:${s.version}` }, { text: "No", callback_data: `st:no:${s.id}:${s.version}` }]] } });
+
+async function studioText(env, chatId, text) {
+  if (!env.STUDIO_DB) return sendMessage(env, chatId, "🧪 The story studio is not connected to this bot yet.");
+  const [, name, rest] = text.match(/^\/story([a-z]+)\s*([\s\S]*)$/i), cmd = name.toLowerCase();
+  try {
+    if (cmd === "queue") return await stQueue(env, chatId);
+    if (cmd === "usage") return await stUsage(env, chatId);
+    if (cmd === "health") return await stHealth(env, chatId);
+    const kinds = { draft: "draft", final: "final", compare: "compare" };
+    if (cmd !== "review" && !kinds[cmd] && !["approve", "retry", "reject", "regenerate"].includes(cmd)) {
+      return await sendMessage(env, chatId, "🧪 Story studio\n/storyreview [ID]\n/storydraft · /storyfinal · /storycompare [ID]\n/storyqueue · /storyhealth · /storyusage\n/storyapprove · /storyretry [ID]\n/storyreject [ID] <your wish>\n/storyregenerate [ID]");
+    }
+    const first = rest.trim().split(/\s+/)[0] || "", hasId = ST_ID.test(first), note = hasId ? rest.trim().slice(first.length).trim() : rest.trim();
+    if (first && !hasId && cmd !== "reject") return await sendMessage(env, chatId, "That is not a story ID. Example: /story" + cmd + " hor-261229-1a2b3c");
+    const s = await stStory(env, hasId ? first : "");
+    if (!s) return await sendMessage(env, chatId, hasId ? "❌ I do not know this story ID." : "There are no stories yet.");
+    if (kinds[cmd]) return await stPage(env, chatId, s, cmd, 0);
+    if (cmd === "review") {
+      const [r] = await stAll(env, "SELECT summary FROM reports WHERE story_id=?", s.id);
+      return await sendMessage(env, chatId, r?.summary || `Story ${s.id}: ${s.status}`, { protect_content: true, ...stButtons(s) });
+    }
+    if (ST_CONFIRM[cmd]) {
+      if (note) await env.STORIES.put(`studio_note:${s.id}`, note.slice(0, 500), { expirationTtl: 3600 });
+      return await stConfirm(env, chatId, s, cmd);
+    }
+    return await stAsk(env, chatId, s, cmd);
+  } catch (err) {
+    console.log("Studio command error:", err.name);
+    return sendMessage(env, chatId, "❌ The story store did not answer. Please try again.");
+  }
+}
+
+async function studioButton(env, cq) {
+  const chatId = cq.message?.chat?.id;
+  const [, action, id, version, page] = String(cq.data).split(":");
+  await tg(env, "answerCallbackQuery", { callback_query_id: cq.id });
+  if (!env.STUDIO_DB || String(chatId) !== String(env.OWNER_CHAT_ID) || !ST_ID.test(id || "") || !/^\d{1,9}$/.test(version || "")) return;
+  try {
+    const clear = () => tg(env, "editMessageReplyMarkup", { chat_id: chatId, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } });
+    if (action === "no") { await clear(); return await sendMessage(env, chatId, "Nothing was changed."); }
+    if (action === "posted" || action === "notposted") {
+      await clear();
+      const open = await stAll(env, "SELECT since FROM episodes WHERE story_id=? AND part=? AND status IN ('publishing','unclear')", id, Number(version));
+      if (!open.length) return await sendMessage(env, chatId, "This episode is not waiting for an answer.");
+      const n = await stRun(env, "INSERT OR IGNORE INTO requests (id,story_id,action,note,at) VALUES (?,?,?,?,?)", `${id}:out:${version}:${open[0].since}`, id, action, version, Math.floor(Date.now() / 1000));
+      return await sendMessage(env, chatId, n ? "✅ Noted." : "Already noted.");
+    }
+    const s = await stStory(env, id);
+    if (!s) return await sendMessage(env, chatId, "❌ I do not know this story ID.");
+    if (["draft", "final", "compare"].includes(action)) return await stPage(env, chatId, s, action, Number(page) || 0);
+    if (action === "file") return await stFile(env, chatId, s);
+    const real = action.replace(/!$/, "");
+    if (!["approve", "retry", "reject", "regenerate"].includes(real)) return;
+    await clear();
+    if (s.version !== Number(version)) return await sendMessage(env, chatId, `This button is old; the story has changed. Send /storyreview ${id}`);
+    if (ST_CONFIRM[real] && !action.endsWith("!")) return await stConfirm(env, chatId, s, real);
+    const note = real === "reject" ? (await env.STORIES.get(`studio_note:${id}`)) || "" : "";
+    return await stAsk(env, chatId, s, real, note);
+  } catch (err) {
+    console.log("Studio button error:", err.name);
+    return sendMessage(env, chatId, "❌ The story store did not answer. Please try again.");
+  }
+}
+
+async function stQueue(env, chatId) {
+  const rows = await stAll(env, "SELECT e.story_id,e.part,e.status,e.title,s.title AS series,s.genre FROM episodes e JOIN stories s ON s.id=e.story_id WHERE s.status='ready' AND e.status<>'published' ORDER BY s.seq,e.part");
+  const icon = { ready: "✅", publishing: "📤", unclear: "❓" }, stock = rows.filter(r => r.status === "ready").length;
+  let text = `🌙 Reserve (test): ${stock} of 7 evenings\n`, last = "";
+  for (const r of rows.slice(0, 40)) {
+    if (r.story_id !== last) text += `\n${r.genre}: ${r.series} (${r.story_id})\n`;
+    last = r.story_id;
+    text += `${icon[r.status] || "•"} ${r.part}. ${r.title}\n`;
+  }
+  const lost = rows.filter(r => r.status === "unclear").slice(0, 5);
+  if (lost.length) text += "\n❓ = nobody knows if it was posted. Look at the Page first, then answer:";
+  const extra = lost.length ? { reply_markup: { inline_keyboard: lost.map(r => [{ text: `Part ${r.part} is posted`, callback_data: `st:posted:${r.story_id}:${r.part}` }, { text: "It is not posted", callback_data: `st:notposted:${r.story_id}:${r.part}` }]) } } : {};
+  return sendMessage(env, chatId, (rows.length ? text : text + "\nEmpty.") + "\nThe live 7 PM serial has its own queue and is not changed by this.", extra);
+}
+
+async function stHealth(env, chatId) {
+  const [h] = await stAll(env, "SELECT value,at FROM meta WHERE key='health'");
+  const counts = await stAll(env, "SELECT status,COUNT(*) AS n FROM stories GROUP BY status");
+  const wait = await stAll(env, "SELECT COUNT(*) AS n FROM requests WHERE done=0");
+  return sendMessage(env, chatId, ("🩺 Story studio\n" + (h ? `Last run ${stAgo(h.at)}:\n${h.value}` : "It has not run yet.") + `\n\nStories now: ${counts.map(c => `${c.n} ${c.status}`).join(", ") || "none"}\nYour open wishes: ${wait[0]?.n || 0}`).slice(0, 4000));
+}
+
+async function stUsage(env, chatId) {
+  const day = new Date(Date.now()).toISOString().slice(0, 10);
+  const rows = await stAll(env, "SELECT * FROM usage WHERE day=? ORDER BY provider", day);
+  const [c] = await stAll(env, "SELECT value FROM meta WHERE key='claude_usage'");
+  let claude = "not available";
+  try {
+    const u = JSON.parse(c.value), old = Date.now() / 1000 - u.at > 900;
+    if (u.weekly !== undefined) claude = `week ${u.weekly}% (limit 80%), five hours ${u.session}% (limit 70%), read ${stAgo(u.at)}${old ? ". Too old, so Claude is skipped" : ""}`;
+  } catch { /* no reading yet */ }
+  return sendMessage(env, chatId, "📊 What the studio itself used today (UTC day)\n" + (rows.map(r => `${r.provider}: ${r.calls} calls, ${Number(r.tokens_in) + Number(r.tokens_out)} tokens${r.provider === "cloudflare" ? `, about ${Math.round(r.neurons)} neurons` : ""}`).join("\n") || "nothing yet")
+    + `\n\nClaude plan: ${claude}\nHow much free allowance Gemini, Groq and Cloudflare have left in total: not available (they do not tell us).`);
 }
 
 /* ---------------- GitHub (video studio) ---------------- */
