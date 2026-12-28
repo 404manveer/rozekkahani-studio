@@ -19,6 +19,10 @@ The owner reports viewers often leave within ten seconds. Test stronger openings
 | Evening video | [Render job](.github/workflows/evening-reel.yml), mystery/engine.py, mystery/rig.py | Hindi speech and timing drive code-drawn scenes, acting, lighting and camera. Render with FFmpeg, run mystery/qa_evening.py and provide Telegram preview. Scheduled for 5:30 pm India time. |
 | Publishing | [Evening post job](.github/workflows/post-evening.yml) | Scheduled for 7 pm India time. Respect QA, owner controls and platform switches. Only confirmed posts advance state.json on evening-state. |
 
+## Story Research Engine (experiment)
+
+Learns techniques from reels the owner likes, his ratings and our own numbers, and briefs the writers with them. Off by default (`research: on` in .github/studio.request, or STORY_RESEARCH=on). Everything about it: [research_engine/README.md](research_engine/README.md), daily work: [DAILY_GUIDE.md](research_engine/DAILY_GUIDE.md), for agents: [skills/story-researcher](skills/story-researcher/SKILL.md). It shares the private database with the studio and cannot publish anything.
+
 ## Evening Story Studio V2 (experiment)
 
 ```text
@@ -83,7 +87,7 @@ working → paused (continues by itself) or held (needs a person) or rejected (r
 
 ### Private store: setup by the owner, once
 
-1. Cloudflare → D1: create `evening-studio-lab` (free plan).
+1. Cloudflare → D1: create `dadi-story-intelligence` (free plan; research uses the same database).
 2. Cloudflare → API tokens: create a token with only **D1 Edit** for this account. Save it in GitHub as the secret STUDIO_D1_TOKEN.
 3. GitHub → Actions variables: STUDIO_D1_ID = the database id.
 4. Later, for the bot commands: Worker settings → bindings → D1, name STUDIO_DB. Then deploy worker-next.js. This changes the live bot, so it needs approval.
@@ -171,7 +175,9 @@ Run from the repository root. The first command uses fakes and needs no AI keys.
 python -m pytest mystery/tests/test_studio_flow.py mystery/tests/test_studio_episodes.py mystery/tests/test_story_studio.py mystery/tests/test_studio_run.py -q
 python -m pytest mystery/tests -q
 node tests/test_worker_evening.mjs
+python -m pytest research_engine/tests -q
 node --no-warnings tests/test_worker_studio.mjs     # Node 22
+node --no-warnings tests/test_worker_research.mjs
 python -m pytest tests -q
 python -m assetlib.cli validate
 ```

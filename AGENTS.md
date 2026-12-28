@@ -58,3 +58,8 @@ This repo makes a daily Hindi kids' cartoon Reel. The owner approves every post 
 - Claude only reviews, only by subscription, only with a fresh usage reading. Never an Anthropic API key.
 - Unpublished stories never go into the repository, logs or readable artifacts. The studio has no way to publish; connecting it needs the owner's approval.
 - Never plan a number of episodes before the story is finished, never fill a story up to reach one. Change limits only in `episodes`, story types only in `story_types` of studio_rules.json.
+
+## Story research (experiment, 29 Dec 2026)
+- When the owner shares a reel to learn from, asks for research, or asks what we learned: read `skills/story-researcher/SKILL.md` first and use `python -m research_engine`.
+- Techniques yes, stories no. Never store transcripts, plots or private research in this public repository. Never invent observations, numbers or times; the import refuses them.
+- One good reel changes no permanent rule. `proven` needs our own numbers.
