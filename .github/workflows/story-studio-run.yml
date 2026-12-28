@@ -61,16 +61,5 @@ jobs:
           done
           python -m mystery.studio health | grep -v '^[a-z]\{3\}-'
           if [ $code = 3 ]; then python -m mystery.studio tell; fi
-          # For the developer's own check: only readable with a private key that is not in this repository
-          mkdir -p "$RUNNER_TEMP/box" "$RUNNER_TEMP/out"
-          python -m mystery.studio report --dir "$RUNNER_TEMP/box"
-          tar -C "$RUNNER_TEMP/box" -cz . | openssl cms -encrypt -binary -aes-256-cbc -outform DER -out "$RUNNER_TEMP/out/report.cms" .github/studio-reader.pem
-          rm -rf "$RUNNER_TEMP/box" "$STUDIO_DB"
+          rm -f "$STUDIO_DB"
           exit $code
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: encrypted-report
-          path: ${{ runner.temp }}/out/report.cms
-          retention-days: 1
-          if-no-files-found: ignore
