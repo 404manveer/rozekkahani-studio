@@ -40,4 +40,15 @@ jobs:
           set -eu
           export PATH="$RUNNER_TEMP/studio-cli/node_modules/.bin:$PATH"
           trap 'rm -f "$RUNNER_TEMP/story.private.json"' EXIT
-          python -u -m mystery.studio_run --last-completed horror --output "$RUNNER_TEMP/story.private.json"
+          status=0
+          python -u -m mystery.studio_run --last-completed horror --output "$RUNNER_TEMP/story.private.json" || status=$?
+          if test -f "$RUNNER_TEMP/story.private.json"; then
+            python - "$RUNNER_TEMP/story.private.json" <<'REPORT'
+          import json, sys
+          with open(sys.argv[1], encoding="utf8") as f:
+              report = json.load(f)
+          for review in report["reviews"]:
+              print("Reviewer verdict", review["provider"], "approve" if review["approved"] else "revise")
+          REPORT
+          fi
+          exit "$status"
