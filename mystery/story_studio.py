@@ -24,6 +24,34 @@ class Hold(Exception):
     """Keep the draft out of production pending human review."""
 
 
+# What exactly went wrong. The first group may use another provider, the second group needs a person.
+class Outage(Unavailable):
+    """Busy server, broken line or timeout. Try again later."""
+
+
+class Quota(Unavailable):
+    """The free allowance is used up. .daily tells whether it only comes back with a new day."""
+    def __init__(self, message="", retry_after=None, daily=False):
+        super().__init__(message)
+        self.retry_after, self.daily = retry_after, daily
+
+
+class Malformed(Unavailable):
+    """A writer's answer that cannot be used. A reviewer's broken answer never counts as a verdict."""
+
+
+class AuthFailed(Hold):
+    """Key missing, expired or without permission."""
+
+
+class BadConfig(Hold):
+    """Wrong model name, account or request."""
+
+
+class Refusal(Hold):
+    """The provider declined for safety. Never send the same text to somebody else to get around it."""
+
+
 @dataclass(frozen=True)
 class Usage:
     weekly: float

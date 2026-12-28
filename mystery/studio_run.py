@@ -11,7 +11,8 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from .story_studio import Decision, GENRES, Hold, Unavailable, Usage, develop, next_genre
+from .story_studio import (AuthFailed, BadConfig, Decision, GENRES, Hold, Malformed, Outage, Quota,
+                           Refusal, Unavailable, Usage, develop, next_genre)
 
 GROQ = "https://api.groq.com/openai/v1/chat/completions"
 CF = "https://api.cloudflare.com/client/v4/accounts/{}/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast"
@@ -21,6 +22,31 @@ GOOGLE = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateCon
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
+
+
+def classify(name, status, body="", retry_after=None):
+    """HTTP status + the provider's own words -> what really happened. The body is only read, never logged."""
+    low = (body or "").lower()
+    try:
+        wait = min(max(float(retry_after), 0), 86400)
+    except (TypeError, ValueError):
+        found = re.search(r'"retrydelay":\s*"([0-9.]+)s|try again in (?:([0-9]+)m)?([0-9.]+)s', low)
+        wait = float(found[1] or float(found[3]) + 60 * float(found[2] or 0)) if found else None
+    where = f"{name} HTTP {status}"
+    if status == 429:
+        if '"code":3040' in low.replace(" ", ""):
+            return Outage(where + " no capacity")
+        daily = bool(re.search(r"perday|per day|\btpd\b|\brpd\b|daily free allocation|\"code\":\s*3036", low))
+        return Quota(where + (" daily limit" if daily else ""), wait, daily)
+    if status == 413:
+        return Quota(where + " request too large for the free limit")
+    if status in (408, 425) or status >= 500:
+        return Outage(where)
+    if "json_validate_failed" in low:
+        return Malformed(where + " broken JSON")
+    if status in (401, 403) and not re.search(r'"code":\s*(5035|5018|3041|5016)', low) or "api key not valid" in low:
+        return AuthFailed(where)
+    return BadConfig(where)
 
 
 def post(url, headers, data):
@@ -33,21 +59,26 @@ def post(url, headers, data):
             with Groq(max_retries=0, timeout=60) as client:
                 return client.chat.completions.create(**data).model_dump()
         except APIConnectionError:
-            raise Unavailable("Groq connection failed") from None
+            raise Outage("Groq connection failed") from None
         except APIStatusError as exc:
-            if exc.status_code in (408, 429, 500, 502, 503, 504):
-                raise Unavailable(f"Groq HTTP {exc.status_code}") from None
-            raise Hold(f"Groq HTTP {exc.status_code}") from None
+            headers = getattr(getattr(exc, "response", None), "headers", None) or {}
+            raise classify("Groq", exc.status_code, json.dumps(getattr(exc, "body", None), default=str),
+                           headers.get("retry-after")) from None
     req = Request(url, json.dumps(data).encode(), {"Content-Type": "application/json", **headers})
     try:
         with build_opener(NoRedirect).open(req, timeout=90) as response:
             return json.load(response)
     except HTTPError as exc:
-        if exc.code in (408, 429, 500, 502, 503, 504):
-            raise Unavailable(f"HTTP {exc.code}") from None
-        raise Hold(f"Provider HTTP {exc.code}") from None
+        try:
+            body = exc.read(6000).decode("utf-8", "replace") if exc.fp else ""
+        except (OSError, ValueError, AttributeError):
+            body = ""
+        name = "Gemini" if "googleapis" in url else "Cloudflare"
+        raise classify(name, exc.code, body, (exc.headers or {}).get("retry-after")) from None
     except (URLError, TimeoutError, ConnectionError):
-        raise Unavailable() from None
+        raise Outage("connection failed or timed out") from None
+    except ValueError:
+        raise Outage("the server did not answer with JSON") from None
 
 
 def encode(data):
@@ -145,17 +176,25 @@ Give each part a distinct answer, preserve the final payoff. Do not give away la
     return parts
 
 
-def snapshot():
-    """Read only timestamps and percentages saved by the status-line helper."""
+def usage_state():
+    """The Claude reading and how far it can be trusted. state: ok | over | stale | missing"""
     try:
         raw = os.getenv("STUDIO_USAGE_JSON") or Path(os.environ["STUDIO_USAGE_FILE"]).read_text()
         data = json.loads(raw)
         now = time.time()
-        if 0 <= now - data["at"] <= 900 and now < data["expires"]:
-            return Usage(float(data["weekly"]), float(data["session"]))
+        reading = dict(weekly=float(data["weekly"]), session=float(data["session"]), at=float(data["at"]))
+        if not (0 <= now - data["at"] <= 900 and now < data["expires"]):
+            return dict(reading, state="stale")
+        fine = Usage(reading["weekly"], reading["session"]).allows_claude()
+        return dict(reading, state="ok" if fine else "over")
     except (KeyError, OSError, ValueError, TypeError, OverflowError):
-        pass
-    return Usage(100, 100)
+        return dict(state="missing")
+
+
+def snapshot():
+    """Read only timestamps and percentages saved by the status-line helper."""
+    seen = usage_state()
+    return Usage(seen["weekly"], seen["session"]) if seen["state"] in ("ok", "over") else Usage(100, 100)
 
 
 def save_snapshot():
@@ -167,6 +206,11 @@ def save_snapshot():
 
 
 def claude(prompt):
+    return claude_call(prompt)["result"]
+
+
+def claude_call(prompt):
+    """One turn on the Claude subscription (never an API key). -> the CLI's own JSON answer"""
     env = {k: os.environ[k] for k in ("PATH", "CLAUDE_CODE_OAUTH_TOKEN")}
     try:
         with tempfile.TemporaryDirectory() as work:
@@ -176,14 +220,18 @@ def claude(prompt):
                                   cwd=work, env=dict(env, HOME=work), timeout=120,
                                   input=prompt, capture_output=True, text=True)
     except (FileNotFoundError, subprocess.TimeoutExpired):
-        raise Unavailable() from None
+        raise Outage("Claude did not answer") from None
     obj = parse(proc.stdout) if proc.stdout.strip() else {}
     if proc.returncode or obj.get("is_error"):
-        if re.search(r"429|rate.limit|usage.limit|hit your limit|overloaded",
-                     proc.stderr + str(obj.get("result", "")), re.I):
-            raise Unavailable()
+        said = proc.stderr + str(obj.get("result", ""))
+        if re.search(r"429|rate.limit|usage.limit|hit your limit", said, re.I):
+            raise Quota("Claude usage limit")
+        if re.search(r"overloaded|\b5\d\d\b|timed? ?out|connection", said, re.I):
+            raise Outage("Claude busy")
+        if re.search(r"\b40[13]\b|oauth|invalid.{0,20}(token|key)|unauthori|please run /login", said, re.I):
+            raise AuthFailed("Claude login refused")
         raise Hold("Claude execution failed")
-    return obj["result"]
+    return obj
 
 
 def review(name, rubric, draft, history):
