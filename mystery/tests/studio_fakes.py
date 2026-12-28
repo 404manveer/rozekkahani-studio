@@ -20,9 +20,9 @@ IDEAS = [("A postman finds his own handwriting on a letter sent forty years ago"
          ("A fisherman nets a wooden box carrying his daughter's lost bangle", "fisherman box bangle")]
 
 
-def story(tag=0, version=0):
+def story(tag=0, version=0, lines_of=56):
     lines = [f"{WORDS[tag % 20]} की चाबी किसके हाथ में थी?"]
-    for i in range(56):
+    for i in range(lines_of):
         said = f'"{WORDS[(i + tag) % 20]} यहाँ मत आना {WORDS[(i * 3 + version) % 20]}!"' if i % 5 == 1 else f"{WORDS[(i * 7 + tag) % 20]} ने {WORDS[(i + 2 * tag) % 20]} के पास {WORDS[(i * 5 + version) % 20]} और {WORDS[(i * 11) % 20]} को देखा।"
         lines.append(said)
     return " ".join(lines)
@@ -43,14 +43,28 @@ def issue(problem="The lamp mark is never shown before the ending", kind="logic"
     return dict(kind=kind, severity=severity, quote="चाबी", problem=problem, fix="Show the mark in the second scene")
 
 
-def division(user):
-    n = sum(1 for line in user.splitlines() if line[:1].isdigit())
-    cut = [1, n // 4 + 1, n // 2 + 1, 3 * n // 4 + 1]
-    return dict(parts=[dict(start=c, title=f"भाग {i}", hook="चाबी किसकी थी?", reveal=REVEALS[i - 1], contrast="उल्टा निकला", urgency="सुबह से पहले", proof="लालटेन", payoff="एक जवाब",
-                            cliffhanger="" if i == 4 else "अंदर कौन था?", question="अगर आप उसकी जगह होते, तो क्या करते?") for i, c in enumerate(cut, 1)])
+def analysis(user, episodes=None):
+    "what a good story analyst would answer for the pretend stories: scenes of about 60 words with a discovery in each"
+    lines = [x.split(". ", 1)[1] for x in user.split("\nYour last analysis")[0].splitlines()]
+    sizes, starts, size = [len(R.words(x)) for x in lines], [1], 0
+    for i, n in enumerate(sizes, 1):
+        if size >= 58 and sum(sizes[i - 1:]) >= 40:
+            starts.append(i)
+            size = 0
+        size += n
+    rows = []
+    for i, a in enumerate(starts, 1):
+        last = i == len(starts)
+        first = R.words(lines[a - 1])
+        rows.append(dict(start=a, title=f"दृश्य {i}", reveal=REVEALS[(i - 1) % len(REVEALS)], contrast="उल्टा निकला", urgency="सुबह से पहले", proof="लालटेन", proof_words=lines[a - 1].split()[0], emotion=["fear", "doubt", "hope"][i % 3],
+                         opens=[] if last else [dict(id=f"Q{i}", text=f"सवाल {i}: अंदर कौन था?")], answers=[f"Q{n}" for n in range(1, i)] if last else [f"Q{i - 1}"] if i > 2 else [], pull=0 if last else 3, ask="अगर आप उसकी जगह होते, तो क्या करते?"))
+        assert first
+    return dict(scenes=rows)
 
 
-REVEALS = ["चाबी दोस्त के पास थी", "लालटेन पर माँ का निशान है", "दादी ने संदूक बदला", "असली मालिक गुड़िया निकली"]
+REVEALS = ["चाबी दोस्त के पास थी", "लालटेन पर माँ का निशान है", "दादी ने संदूक बदला", "असली मालिक गुड़िया निकली", "चिट्ठी चाचा ने छिपाई", "घंटी पुल से बजती थी", "रस्सी पहले ही कटी मिली",
+           "किताब में नक्शा छिपा था", "चौकीदार भाई का दोस्त था", "कुएँ में सीढ़ी मौजूद है", "मेहमान ने नाम बदला", "जूता पड़ोसी का निकला", "डाकिया सब जानता था", "दीया सूरज ने जलाया", "छत वाला कमरा खाली", "अँगूठी नकली साबित हुई",
+           "मुखिया ने झूठ बोला", "तस्वीर उलटी टँगी थी", "घड़ी जानबूझकर रोकी", "बाबा ज़िंदा लौट आए"]
 
 
 class Clock:
@@ -89,7 +103,7 @@ class World:
         return self.studio
 
     def send(self, provider, model, system, user, room, warmth, schema):
-        stage = ("write" if "head writer" in system else "split" if "episode editor" in system else "shots" if "shot script" in system
+        stage = ("write" if "head writer" in system else "split" if "story analyst" in system else "shots" if "shot script" in system
                  else "faith" if "You compare" in system else "review")
         self.calls.append((provider, stage, system, user, model))
         todo = self.plan.get((provider, stage), self.plan.get(provider, []))
@@ -106,10 +120,12 @@ class World:
             self.tag += 1
             return draft(self.tag - 1)
         if stage == "split":
-            return division(user)
+            return analysis(user)
         if stage == "shots":
-            part = copy.deepcopy(PART[json.loads(user.split("\nYOUR LAST DRAFT")[0])["part"] - 1])
-            number = json.loads(user.split("\nYOUR LAST DRAFT")[0])["part"]
+            asked = json.loads(user.split("\nYOUR LAST DRAFT")[0])
+            number, last = asked["part"], asked["part"] == asked["of"]
+            part = copy.deepcopy(PART[3] if last else PART[1 + number % 2])
+            part["caption"] = "किसने छिपाया था सच?\n#DadiKiKahani" if last else f"किसने छिपाया था सच? Part {number}/{asked['of']}\n#DadiKiKahani"
             word = f"{WORDS[(self.tag * 4 + number) % 20]} {WORDS[self.tag % 20]}"          # other words, so that every episode is different
             v = part["shots"][5]["voices"][0]
             v["text"] = v["text"].rstrip("।") + " " + word + "।"

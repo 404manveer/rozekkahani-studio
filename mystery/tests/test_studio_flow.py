@@ -9,6 +9,8 @@ from mystery.story_studio import AuthFailed, BadConfig, Hold, Malformed, Outage,
 from mystery.studio_store import Changed, SQLite, Store, connect, scrub
 from mystery.tests.studio_fakes import PART, World, draft, issue, review, story
 
+N = 3                                  # the pretend story of the fakes needs three episodes
+
 
 @pytest.fixture
 def w(monkeypatch, tmp_path):
@@ -22,7 +24,7 @@ def always(x):
 # ---------- the good path ----------
 def test_complete_story_with_all_three_first_reviews(w):
     s = w.run()
-    assert s["status"] == "ready" and w.store.stock() == 4
+    assert s["status"] == "ready" and w.store.stock() == N
     assert w.who("review") == ["claude", "groq", "cloudflare"] and w.who("write") == ["gemini"]
     assert s["drafts"][0]["writer"]["model"] == "gemini-3.5-flash" and "".join(p["text"] for p in s["parts"]) == s["drafts"][-1]["story"]
 
@@ -294,13 +296,13 @@ def test_shot_scripts_are_not_written_twice_after_an_outage(w):
     w.clock.now += 86400
     n[:] = [1] * 20
     s = w.fresh().resume(w.store.load(s["id"]))
-    assert s["status"] == "ready" and [x["part"] for x in s["scripts"]] == [1, 2, 3, 4]
+    assert s["status"] == "ready" and [x["part"] for x in s["scripts"]] == [1, 2, 3]
 
 
 def test_unfaithful_episode_is_written_again(w):
     w.plan["groq", "faith"] = [dict(faithful=False, problems=[dict(part=2, problem="the key is missing", fix="show it")])]
     s = w.run()
-    assert s["status"] == "ready" and len(w.who("shots")) == 5 and "the key is missing" in [c for c in w.calls if c[1] == "shots"][-1][3]
+    assert s["status"] == "ready" and len(w.who("shots")) == N + 1 and "the key is missing" in [c for c in w.calls if c[1] == "shots"][-1][3]
 
 
 def test_whole_story_is_approved_before_any_split(w):
@@ -352,7 +354,7 @@ def test_interactive_story_asks_in_every_episode(w):
     parts = [dict(p, question="") for p in s["parts"]]
     assert any("needs a question" in m for m in R.check_parts(s["drafts"][-1]["story"], parts, "interactive")) and not R.check_parts(s["drafts"][-1]["story"], parts, "horror")
     prompt = [c for c in w.calls if c[1] == "split"][0][2]
-    assert "in EVERY episode" in prompt and "never say that comments decide" in prompt
+    assert "one Hindi question that lets viewers" in prompt and "Never say that comments decide" in prompt
 
 
 def test_story_too_close_to_an_old_one_is_refused(w):
@@ -376,12 +378,12 @@ def r(w):
 
 def test_reserve_fills_to_seven_evenings_and_stops(r):
     refill(r)
-    assert r.store.stock() == 4
-    refill(r)
-    assert r.store.stock() == 8
+    assert r.store.stock() == N
+    refill(r, new=2)
+    assert r.store.stock() == 9                                         # 6 were not enough for 7 evenings, so a third story was written
     calls = len(r.calls)
-    refill(r)
-    assert len(r.calls) == calls and [(q["seq"], q["part"]) for q in r.store.queue()] == [(1, 1), (1, 2), (1, 3), (1, 4), (2, 1), (2, 2), (2, 3), (2, 4)]
+    refill(r, new=2)
+    assert len(r.calls) == calls and [(q["seq"], q["part"]) for q in r.store.queue()] == [(a, b) for a in (1, 2, 3) for b in (1, 2, 3)]
 
 
 def test_unfinished_and_rejected_stories_never_count(r):
@@ -393,7 +395,7 @@ def test_unfinished_and_rejected_stories_never_count(r):
 def test_reserve_keeps_serving_while_every_provider_is_down(r):
     refill(r), refill(r)
     r.plan.update({p: always(Outage("503")) for p in ("gemini", "groq", "claude", "cloudflare")})
-    for n in range(8):
+    for n in range(2 * N):
         got = r.store.take(f"job{n}", r.clock())
         assert got and r.store.confirm(got["story_id"], got["part"], f"job{n}", r.clock())
         refill(r)
@@ -406,7 +408,7 @@ def test_two_jobs_never_generate_at_the_same_time(r):
     assert not r.calls
     r.clock.now += 700                                                  # the other job died
     refill(r)
-    assert r.store.stock() == 4
+    assert r.store.stock() == N
 
 
 def test_only_one_job_can_take_an_episode(r):
@@ -424,7 +426,7 @@ def test_only_one_job_can_take_an_episode(r):
             won.append(got["part"])
     rows = [threading.Thread(target=job, args=(n,)) for n in range(8)]
     [t.start() for t in rows], [t.join() for t in rows]
-    assert won == [1] and r.store.stock() == 3
+    assert won == [1] and r.store.stock() == N - 1
 
 
 def test_failed_publication_is_never_called_published_and_never_doubled(r):
@@ -471,7 +473,7 @@ def test_owner_can_approve_a_rejected_story_but_not_a_critical_one(r):
     assert s["status"] == "rejected"
     ask(r, "approve", s["id"])
     refill(r, new=0)
-    assert r.store.load(s["id"])["status"] == "ready" and r.store.stock() == 4
+    assert r.store.load(s["id"])["status"] == "ready" and r.store.stock() == N
     r.plan["claude", "review"] = lambda user: review(False, 80, [issue(kind="plot_hole", severity="critical")], [(i["id"], False) for i in json.loads(user)["raised_before"]])
     s = r.run("horror")
     ask(r, "approve", s["id"])
@@ -486,7 +488,7 @@ def test_owner_reject_sends_a_ready_story_back(r):
     ask(r, "reject", s["id"], "ending must be scarier", key="same")      # tapped twice
     refill(r, new=0)
     s = r.store.load(s["id"])
-    assert s["status"] == "ready" and s["extra"] == 1 and any("scarier" in i["problem"] for i in s["issues"]) and r.store.stock() == 4
+    assert s["status"] == "ready" and s["extra"] == 1 and any("scarier" in i["problem"] for i in s["issues"]) and r.store.stock() == N
 
 
 def test_owner_regenerate_replaces_the_idea(r):
@@ -494,7 +496,7 @@ def test_owner_regenerate_replaces_the_idea(r):
     s = r.store.find("ready")[0]
     ask(r, "regenerate", s["id"])
     refill(r, new=0)
-    assert r.store.load(s["id"])["status"] == "withdrawn" and r.store.stock() == 4 and r.store.find("ready")[0]["genre"] == s["genre"]
+    assert r.store.load(s["id"])["status"] == "withdrawn" and r.store.stock() == N and r.store.find("ready")[0]["genre"] == s["genre"]
 
 
 def test_owner_cannot_change_what_is_already_out(r):
@@ -503,7 +505,7 @@ def test_owner_cannot_change_what_is_already_out(r):
     r.store.confirm(got["story_id"], 1, "j", r.clock())
     ask(r, "regenerate", got["story_id"])
     refill(r, new=0)
-    assert "Too late" in r.said[-1] and r.store.stock() == 3
+    assert "Too late" in r.said[-1] and r.store.stock() == N - 1
 
 
 # ---------- privacy, reports, cleanup ----------
@@ -541,8 +543,8 @@ def test_cleanup_only_removes_old_finished_material(w):
     days = R.RULES["retention_days"]
     later = w.clock.now + 400 * 86400
     w.store.cleanup(later, days, True)
-    assert w.store.load(s["id"])["drafts"] and w.store.load(held["id"])["notes"] == [] and w.store.stock() == 4
-    for n in range(4):
+    assert w.store.load(s["id"])["drafts"] and w.store.load(held["id"])["notes"] == [] and w.store.stock() == N
+    for n in range(N):
         got = w.store.take(f"t{n}", w.clock())
         w.store.confirm(got["story_id"], got["part"], f"t{n}", w.clock())
     assert w.store.cleanup(later, days)["published"] == 1 and w.store.load(s["id"])["status"] == "published"
