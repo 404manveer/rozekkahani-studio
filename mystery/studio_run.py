@@ -70,7 +70,13 @@ def generate(prompt, model):
         if candidate.get("finishReason") == "MAX_TOKENS":
             raise Unavailable("Output truncated")
         raise Hold("Incomplete Gemini response")
-    return parse("".join(p.get("text", "") for p in candidate["content"]["parts"] if not p.get("thought")))
+    text = "".join(p.get("text", "") for p in candidate["content"]["parts"] if not p.get("thought"))
+    try:
+        return parse(text)
+    except Hold:
+        # Only the writer may try another model for a malformed response.
+        # Review decisions must never be retried to change the verdict.
+        raise Unavailable("Malformed Gemini JSON") from None
 
 
 def write(genre, previous, feedback):

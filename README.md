@@ -90,7 +90,7 @@ Run `python -m pytest mystery/tests/test_usage_sync.py -q` to test with simulate
 
 1. With paid extra usage disabled, run `claude setup-token` on your own machine. Store its output as a GitHub Actions secret named `CLAUDE_CODE_OAUTH_TOKEN`. Never send the token in chat. No Anthropic API key is required.
 2. Set the Actions variable `STUDIO_CLAUDE_ENABLED` to `yes`. Feed the CLI status-line snapshot described above into `STUDIO_USAGE_JSON`. The expected fields are weekly and session (percentages), at (capture time in Unix seconds) and expires (earliest reset in Unix seconds). Use actual readings only. The token alone does not enable unmetered calls.
-3. Optionally add the `GROQ_API_KEY` secret for the second choice. Cloudflare is already available as the third choice.
+3. To include Groq in the first round, add the `GROQ_API_KEY` secret for plot review and fallback. Cloudflare is already available as the third choice.
 4. Run the private check from the experiment branch and confirm the reviewer shown in the log. Compare Claude usage before and after. No production queue changes are required.
 
 ## Remaining work before production

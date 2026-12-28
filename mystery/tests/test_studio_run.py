@@ -214,3 +214,22 @@ def test_invalid_critic_halts_before_split(monkeypatch, tmp_path):
     with pytest.raises(s.Hold):
         s.run(None, path)
     assert not calls and not path.exists()
+
+
+def test_bad_writer_json_tries_next_model(monkeypatch):
+    calls = []
+    def fake(url, headers, body):
+        calls.append(url)
+        if len(calls) == 1:
+            return {"candidates": [{"finishReason": "STOP", "content": {
+                "parts": [{"text": '{"story": "incomplete'}]}}]}
+        return google({"story": "रात हुई।"})
+    monkeypatch.setattr(s, "post", fake)
+    assert s.write("mystery", "", "") == "रात हुई।"
+    assert len(set(calls)) == 2
+
+
+def test_corrupt_review_remains_a_hold(monkeypatch):
+    monkeypatch.setattr(s, "post", lambda *_: {"success": True, "result": {"response": "invalid"}})
+    with pytest.raises(s.Hold):
+        s.review("cloudflare", "rubric", "draft", ())
