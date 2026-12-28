@@ -250,6 +250,14 @@ def test_a_no_in_bad_form_still_counts_as_no(w):
     assert s["reviews"][0]["approved"] is False and s["revision"] == 1
 
 
+@pytest.mark.parametrize("second", [review(True, 95), "broken", Outage("503")])
+def test_a_no_without_reason_cannot_become_a_yes_when_asked_again(w, second):
+    first = review(False, 85)
+    w.plan["claude", "review"] = [first] + ([second] if not isinstance(second, Exception) else [second] * 3)
+    s = w.run()
+    assert s["reviews"][0]["provider"] == "claude" and s["reviews"][0]["approved"] is False and s["revision"] >= 1
+
+
 def test_a_no_is_not_replaced_by_asking_somebody_else(w):
     no = lambda user: review(False, 60, [] if "P1" in user else [issue()], [(i["id"], False) for i in json.loads(user)["raised_before"]])
     w.plan["claude", "review"] = no
