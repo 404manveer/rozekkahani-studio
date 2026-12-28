@@ -53,6 +53,9 @@ def tell(s):
     "a finished, held or rejected story: summary, and the full report as a private file"
     telegram("sendMessage", {"text": "🧪 Story studio test (nothing is published)\n\n" + report.summary(s)})
     telegram("sendDocument", {"caption": "Private story report"}, (f"story_{s['id']}.md", report.markdown(s).encode()))
+    if not os.getenv("STUDIO_D1_ID"):                     # no private store yet: this file is the only complete copy
+        telegram("sendDocument", {"caption": "Complete data of this story (scenes included). Keep this file"},
+                 (f"story_{s['id']}.json", json.dumps(report.structured(s), ensure_ascii=False, indent=1).encode()))
 
 
 def known_ideas(path):
