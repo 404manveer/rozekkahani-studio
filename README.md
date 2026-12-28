@@ -2,7 +2,7 @@
 
 Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, then read [AGENTS.md](AGENTS.md) for production rules and [the director guide](skills/video-director/SKILL.md) before changing scripts, animation or QA.
 
-**Branch status — 28 Dec 2026.** The experimental Story Studio has provider adapters and a private branch integration check. Both daily pipelines remain unchanged. No new connection to publishing or the live episode queue.
+**Branch status — 29 Dec 2026.** Story Studio V2 works on this branch with its own private store, reserve and Telegram commands. Production (main, both daily pipelines and the live bot) is unchanged. Nothing here can publish.
 
 ## Why we are changing evenings
 
@@ -19,25 +19,68 @@ The owner reports viewers often leave within ten seconds. Test stronger openings
 | Evening video | [Render job](.github/workflows/evening-reel.yml), mystery/engine.py, mystery/rig.py | Hindi speech and timing drive code-drawn scenes, acting, lighting and camera. Render with FFmpeg, run mystery/qa_evening.py and provide Telegram preview. Scheduled for 5:30 pm India time. |
 | Publishing | [Evening post job](.github/workflows/post-evening.yml) | Scheduled for 7 pm India time. Respect QA, owner controls and platform switches. Only confirmed posts advance state.json on evening-state. |
 
-## Experimental evening review flow
+## Evening Story Studio V2 (experiment)
 
-[Controller](mystery/story_studio.py) · [Offline tests](mystery/tests/test_story_studio.py)
+```text
+write (Gemini → Groq → Cloudflare) → code check → independent reviews → rewrite, at most 3 → approval of the WHOLE story
+→ 4–5 episodes, text unchanged → shot scripts (live scene rules) → faithfulness check → private reserve
+```
 
-1. Pass the last **completed** genre into the controller. Rotate horror → mystery → suspense → horror. Keep all episodes of one series together. Retries must not advance the genre.
-2. The writer supplies the complete Hindi story including its ending. The intended writer is Gemini. No episode boundaries yet.
-3. Every eligible reviewer reads the first draft independently. Claude leads on stakes and payoff, Groq checks motives and clues, and Cloudflare checks spoken Hindi and the first ten seconds. Skip Claude if usage data is absent or weekly usage is at least 80% or five-hour usage is at least 70%. These are adjustable project buffers. A usage callback must supply fresh percentages. See the optional usage sync helper below.
-4. Any initial rejection requires a rewrite. Gemini receives all objections together. The first eligible lead then verifies revisions with the earlier reviews in context. Allow at most three revisions after the initial draft. Never ask another model to overturn a rejection. Only an explicit Unavailable signal allows fallback after a request. A failed provider stays out for the remainder of that run. Later reviewers receive prior decisions.
-5. Approval lets the episode editor split the approved text. Retain four or five parts for compatibility. Require distinct, nonempty reveal text. A plan still needs editorial and production checks.
-6. Pause if the critic chain is exhausted, the revision limit is reached or a response is invalid. Never send an unapproved draft to rendering.
-
-| Interface | Contract |
+| File | Job |
 | --- | --- |
-| develop(write, reviewers, split, last_completed=..., usage=..., panel=True) | Inject clients. No network activity is built into the controller. |
-| write(genre, previous, feedback) | Return a new full draft as text. The first call receives empty previous text and feedback. |
-| reviewers[name](rubric, draft, history) | Return Decision(boolean, nonempty feedback). Use claude, groq or cloudflare as keys. Raise Unavailable for a quota or temporary outage. |
-| usage() | Return Usage(weekly, session) in percentage points. Omit the callback when unknown. |
-| split(approved_text) | Return four or five dictionaries containing reveal. Plan metadata and shot validation remain downstream work. |
-| Result | plan_ready, revision_limit or review_unavailable. Hold signals invalid data. The caller must stop on exceptions. Results only exist in memory. |
+| [studio_rules.json](mystery/studio_rules.json), [studio_rules.py](mystery/studio_rules.py) | One place for the permanent rules, scoring, story types and limits. Loaded by writers, reviewers and code checks |
+| [studio_providers.py](mystery/studio_providers.py) | One door to all providers: retries, pauses, cooldowns, own daily allowance, refusals |
+| [studio_flow.py](mystery/studio_flow.py) | The story's steps. Saves after every step and continues at the failed one |
+| [studio_store.py](mystery/studio_store.py), [studio_schema.sql](mystery/studio_schema.sql) | Private archive and reserve. Cloudflare D1, or a local SQLite file with the same SQL |
+| [studio_report.py](mystery/studio_report.py) | Telegram summary, Markdown and JSON report, comparison of versions |
+| [studio.py](mystery/studio.py) | Commands: refill, report, health, queue, requests, ask, status, cleanup |
+| [worker-next.js](deploy/worker-next.js) | /story… commands. Off until the bot has the D1 binding STUDIO_DB |
+| [story_studio.py](mystery/story_studio.py), [studio_run.py](mystery/studio_run.py) | First version. Its error types and network calls are still used; its own trial runner stays for comparison |
+
+### Who does what
+
+| Provider | Writes | Reviews | Own daily cap of the studio |
+| --- | --- | --- | --- |
+| Gemini Flash | first choice | never | 40 calls |
+| Groq GPT-OSS 120B | second | logic and mystery | 60 calls, 120,000 tokens (free limit 200,000) |
+| Cloudflare Llama 3.3 70B | third | Hindi audience | 2,500 neurons (10,000 free; the morning pictures need the rest) |
+| Claude Sonnet, subscription only | never | lead editor | 8 calls, only below 80% week / 70% five hours with a reading not older than 15 minutes |
+
+- A provider or model family that wrote **any** version of a story never reviews that story. No independent reviewer: the story waits and the owner is told.
+- The first reviewed draft goes to every eligible reviewer; none sees another's opinion. After a rewrite one independent lead checks every open point by its number. "Yes" without checking them is invalid. "No" always counts, even in bad form; nobody else is asked instead.
+- Approval needs: every reviewer's yes, at least 85/100 (`approval_threshold` or STUDIO_THRESHOLD), no critical problem (safety, plot hole, misleading hook, unsupported ending), no open major point, and a clean code check. Scores are editorial estimates and do not predict retention.
+- When wishes contradict each other the order is safety, logic, lead editor, language.
+- Temporary trouble (429, 5xx, timeout, no connection, broken JSON): at most 3 tries with growing random pauses, then a cooldown and the next writer. Login or setup errors: no retry. A safety refusal stops the story; it is never sent to another writer.
+- `ANTHROPIC_API_KEY` is not used anywhere in the studio.
+
+### Story types
+
+Evening rotation, one step after each finished story: **Horror → Mystery → Suspense → Psychological twist → Interactive** (`genres` in studio_rules.json). Interactive stories hide fair clues and ask viewers to predict or judge in every episode; the story is always finished before, so no text may claim that comments control it. **Emotional** stories (relationships, sacrifice, regret, unexpected kindness) belong to the morning: Sunday, Monday and Wednesday in `GENRES` of worker-next.js, on this branch only until the bot is deployed.
+
+### Life of a story
+
+working → paused (continues by itself) or held (needs a person) or rejected (revision limit; the owner may still approve if nothing critical is open) → ready → published. An episode counts for the reserve only when its story is approved **and** its shot script passes `check.problems`. Target: 7 evenings; new work starts only below that. One job at a time (lease), every save checks the version, ideas and episode texts are unique. `take` reserves the next episode, `confirm` marks it published only for the job that took it. If a job dies in between, the episode becomes "unclear" and the owner must say whether it was posted.
+
+### Telegram
+
+/storyreview [ID] · /storydraft · /storyfinal · /storycompare · /storyqueue · /storyhealth · /storyretry · /storyapprove · /storyreject [ID] wish · /storyregenerate · /storyusage. Owner only. Each decision is stored once and carried out by the next studio run. Sending back or dropping asks first. The bot and the studio job both refuse to approve past a critical problem.
+
+### Private store: setup by the owner, once
+
+1. Cloudflare → D1: create `evening-studio-lab` (free plan).
+2. Cloudflare → API tokens: create a token with only **D1 Edit** for this account. Save it in GitHub as the secret STUDIO_D1_TOKEN.
+3. GitHub → Actions variables: STUDIO_D1_ID = the database id.
+4. Later, for the bot commands: Worker settings → bindings → D1, name STUDIO_DB. Then deploy worker-next.js. This changes the live bot, so it needs approval.
+
+Without steps 1–3 a run keeps its archive in a temporary file, sends the full report to the owner's Telegram and deletes the file. Old texts: rejected 45 days, paused 30, published 180 (`retention_days`), removed only by `cleanup --really`; titles and ideas stay so nothing is written twice. Recovery: D1 Time Travel (7 days on the free plan).
+
+### Running it
+
+A push that changes `.github/studio.request` on this branch starts [one private run](.github/workflows/story-studio-run.yml). `after: horror` in that file means the next story is a mystery. Logs show only steps, provider names and scores. A copy of the report is stored for one day, encrypted for the developer's key. The studio does not work from 4:15 to 7:15 AM and 5:15 to 7:15 PM India time unless `--anyway` is given.
+
+### Going live and rolling back
+
+Not connected yet: schedule, publishing from the reserve, and the bot binding. Before that: owner approval, a private sample video, and stories of the live queue finish first. Rollback of the experiment is deleting the branch; production never reads from it. After the bot is deployed, removing the STUDIO_DB binding switches the commands off again.
 
 ## Editorial rules for the next integration
 
@@ -93,21 +136,22 @@ Run `python -m pytest mystery/tests/test_usage_sync.py -q` to test with simulate
 3. To include Groq in the first round, add the `GROQ_API_KEY` secret for plot review and fallback. Cloudflare is already available as the third choice.
 4. Run the private check from the experiment branch and confirm the reviewer shown in the log. Compare Claude usage before and after. No production queue changes are required.
 
-## Remaining work before production
+## Open work
 
-1. Verify reviewer quality and account limits with real credentials for each provider. Validate the usage sync on the owner’s coding machine before relying on unattended Claude reviews.
-2. Persist approved text, revision history and genre state separately from live publishing. Add resume, duplicate prevention, Telegram holds and a seven-day reserve target. Keep existing queued stories intact.
-3. Connect approved plans to the existing episode writer, preserve evidence and ending across parts, and run the existing story checks. Test whether animated actions match narration.
-4. Compare a private sample with the old version. Review the actual video and get owner approval before changing production. Leaving this module disconnected keeps the current workflow intact.
+1. Owner: private store token (above). Until then the reserve does not survive a run.
+2. Schedule and publisher for the reserve; private sample video from a studio script; approval.
+3. Real retention numbers: the table `performance` exists, nothing fills it yet.
+4. Deploy the bot (story commands and the new morning story types) after approval.
 
 ## Verification and handoff
 
 Run from the repository root. The first command uses fakes and needs no AI keys.
 
 ```sh
-python -m pytest mystery/tests/test_story_studio.py mystery/tests/test_studio_run.py -q
+python -m pytest mystery/tests/test_studio_flow.py mystery/tests/test_story_studio.py mystery/tests/test_studio_run.py -q
 python -m pytest mystery/tests -q
 node tests/test_worker_evening.mjs
+node --no-warnings tests/test_worker_studio.mjs     # Node 22
 python -m pytest tests -q
 python -m assetlib.cli validate
 ```

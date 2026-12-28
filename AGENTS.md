@@ -51,3 +51,9 @@ This repo makes a daily Hindi kids' cartoon Reel. The owner approves every post 
 - The old page name must not appear anywhere. Job `Clean old page name` lists (and with "apply" changes) old Facebook texts.
 - Morning: the bot writes the story at 5:00 AM (retries every 10 minutes if Gemini is busy), the video is ready about 6:15 and is posted at 7:00 AM India time. `director/publish_gate.py` decides what stops it: a wrong picture, a broken video, no closing card, slideshow. Unchecked points and small motion details are only noted.
 - V2 videos may post themselves since 27 Dec 2026 (the owner wants the reel at exactly 7:00). Switch V2 off with the repo variable USE_V2=false.
+
+## Evening Story Studio V2 (experiment, 29 Dec 2026)
+- Code `mystery/studio*.py`, rules in `mystery/studio_rules.json` (the only place for story rules, scores and story types). Read the README section first.
+- Who wrote any version of a story never approves it. A "no" is final for that version: never ask another reviewer instead. A safety refusal is never sent to another writer.
+- Claude only reviews, only by subscription, only with a fresh usage reading. Never an Anthropic API key.
+- Unpublished stories never go into the repository, logs or readable artifacts. The studio has no way to publish; connecting it needs the owner's approval.
