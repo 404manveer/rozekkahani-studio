@@ -38,6 +38,7 @@ jobs:
         run: |
           python -m pip install -q pytest groq==1.7.0
           python -m pytest mystery/tests/test_studio_flow.py mystery/tests/test_studio_episodes.py mystery/tests/test_story_studio.py mystery/tests/test_studio_run.py -q
+          python -m pip install -q jsonschema && python -m pytest research_engine/tests -q
       - name: Prepare subscription CLI if enabled
         if: vars.STUDIO_CLAUDE_ENABLED == 'yes'
         continue-on-error: true
@@ -53,6 +54,9 @@ jobs:
           set -u
           export PATH="$RUNNER_TEMP/studio-cli/node_modules/.bin:$PATH"
           AFTER=$(sed -n 's/^after: *//p' .github/studio.request)
+          export STORY_RESEARCH=$(sed -n 's/^research: *//p' .github/studio.request)
+          export RESEARCH_DB="$STUDIO_DB"
+          if [ "$STORY_RESEARCH" = on ]; then python -m research_engine jobs; fi
           for round in 1 2 3; do
             python -u -m mystery.studio refill --new $([ $round = 1 ] && echo 1 || echo 0) --live-state "$RUNNER_TEMP/live.json" ${AFTER:+--after $AFTER} || exit 1
             code=0; python -m mystery.studio status || code=$?
@@ -61,5 +65,8 @@ jobs:
           done
           python -m mystery.studio health | grep -v '^[a-z]\{3\}-'
           if [ $code = 3 ]; then python -m mystery.studio tell; fi
+          if [ "$STORY_RESEARCH" = on ] && [ -n "$STUDIO_D1_ID" ]; then
+            for kind in daily weekly monthly; do python -m research_engine report $kind > /dev/null; done      # only into the private database
+          fi
           rm -f "$STUDIO_DB"
           exit $code
