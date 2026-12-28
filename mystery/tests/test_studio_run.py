@@ -68,7 +68,7 @@ def test_http(monkeypatch, code, expected):
             raise HTTPError(s.GROQ, code, "hidden", {}, None)
     monkeypatch.setattr(s, "build_opener", lambda *_: Fake())
     with pytest.raises(expected):
-        s.post(s.GROQ, {}, {})
+        s.post(s.GOOGLE.format("test"), {}, {})
 
 
 def test_usage(monkeypatch, tmp_path):
@@ -233,3 +233,22 @@ def test_corrupt_review_remains_a_hold(monkeypatch):
     monkeypatch.setattr(s, "post", lambda *_: {"success": True, "result": {"response": "invalid"}})
     with pytest.raises(s.Hold):
         s.review("cloudflare", "rubric", "draft", ())
+
+
+@pytest.mark.parametrize("status,expected", [(429, s.Unavailable), (403, s.Hold), (503, s.Unavailable)])
+def test_groq_client_errors(monkeypatch, status, expected):
+    import sys
+    from types import SimpleNamespace
+
+    class Failure(Exception):
+        status_code = status
+
+    def client(**options):
+        assert options["max_retries"] == 0
+        raise Failure("private diagnostics")
+
+    monkeypatch.setitem(sys.modules, "groq", SimpleNamespace(
+        Groq=client, APIStatusError=Failure, APIConnectionError=ConnectionError))
+    with pytest.raises(expected) as err:
+        s.post(s.GROQ, {}, {})
+    assert "private" not in str(err.value)

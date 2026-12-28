@@ -67,7 +67,7 @@ Reviewer order is **Claude Code Sonnet → Groq GPT-OSS 120B → Cloudflare Llam
 
 - [Live private trial](https://github.com/404manveer/rozekkahani-studio/actions/runs/52155373073) passed 32 isolated tests. The first Gemini model returned HTTP 503. A second Gemini model wrote the story, Cloudflare reviewed it, and the planner returned four parts. No story text was retained for human review. This verifies the integration, not the quality of the story or audience retention.
 - [Rejection trial](https://github.com/404manveer/rozekkahani-studio/actions/runs/52155088733) stopped after four Cloudflare rejections. The nonzero exit prevented downstream rendering. No reviewer shopping.
-- Claude completed four live reviews in the December 29 rerun. Groq still needs live verification. Keep the reviewer order even when those credentials are absent.
+- Claude completed four live reviews in the December 29 rerun. [Three-provider check](https://github.com/404manveer/rozekkahani-studio/actions/runs/52370538829) returned three valid decisions on a fixed Hindi story. Install groq==1.7.0 locally for Groq. The isolated reviewer check can also be triggered by changing .github/reviewers-check.request on this branch. Keep the reviewer order even when those credentials are absent.
 - [Full regression run](https://github.com/404manveer/rozekkahani-studio/actions/runs/52155452309) passed 73 evening tests (including the 32 isolated tests), 120 general tests, Worker checks and asset validation.
 - [Offline regression workflow](.github/workflows/story-studio-regression.yml) runs the full evening and general test suites, Worker checks and asset validation without provider credentials. It stages the same QA script the production engine uses.
 

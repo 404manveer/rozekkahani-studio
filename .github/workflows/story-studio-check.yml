@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - name: Verify offline controller
         run: |
-          python -m pip install pytest
+          python -m pip install pytest groq==1.7.0
           python -m pytest mystery/tests/test_story_studio.py mystery/tests/test_studio_run.py -q
       - name: Prepare subscription CLI if enabled
         if: vars.STUDIO_CLAUDE_ENABLED == 'yes'

@@ -24,6 +24,20 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def post(url, headers, data):
+    if url == GROQ:
+        try:
+            from groq import Groq, APIStatusError, APIConnectionError
+        except ImportError:
+            raise Hold("Install groq==1.7.0 to use Groq") from None
+        try:
+            with Groq(max_retries=0, timeout=60) as client:
+                return client.chat.completions.create(**data).model_dump()
+        except APIConnectionError:
+            raise Unavailable("Groq connection failed") from None
+        except APIStatusError as exc:
+            if exc.status_code in (408, 429, 500, 502, 503, 504):
+                raise Unavailable(f"Groq HTTP {exc.status_code}") from None
+            raise Hold(f"Groq HTTP {exc.status_code}") from None
     req = Request(url, json.dumps(data).encode(), {"Content-Type": "application/json", **headers})
     try:
         with build_opener(NoRedirect).open(req, timeout=90) as response:
@@ -187,7 +201,7 @@ Reject blood, wounds, gore, suicide and abuse. Keep feedback under 150 words."""
     if name == "claude":
         raw = claude(instruction + "\n" + data)
     elif name == "groq":
-        result = post(GROQ, {"Authorization": "Bearer " + os.environ["GROQ_API_KEY"]},
+        result = post(GROQ, {},
                       dict(messages=messages, model="openai/gpt-oss-120b", reasoning_effort="low",
                            max_completion_tokens=1800, response_format={"type": "json_object"}))
         choice = result["choices"][0]
