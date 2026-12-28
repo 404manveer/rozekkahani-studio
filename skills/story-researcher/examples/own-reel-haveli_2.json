@@ -1,1 +1,38 @@
-{}
+{
+ "schema": 1,
+ "reference": {"own_item": "own:haveli_2", "language": "hindi", "genre": "horror", "subgenre": "haunted house with a human secret", "method": "own_content", "permission": "own_content"},
+ "available": {"video": false, "audio": false, "transcript": true, "screenshots": false},
+ "structure": {
+  "premise": "a young man enters an empty house at night and finds the traces of a lost child",
+  "conflict": "he wants an answer, the person who knows the house wants to keep him out",
+  "stakes": "his safety, and the peace of an old woman",
+  "perspective": "third",
+  "opening_category": "impossible contradiction",
+  "hook_mechanism": "an empty house in which somebody carries a light",
+  "central_question": "who is carrying the light?",
+  "first_reveal": "small footprints: it was a child",
+  "escalation": "light runs out, the door closes, the past looks like the present",
+  "turning_points": ["footprints instead of a ghost", "the way back is closed", "two children share one face"],
+  "contrast": "the person who lived there longest is the most afraid",
+  "urgency": "the lamp goes out in two minutes",
+  "physical_evidence": "toy, photo and slipper",
+  "twist_category": "past and present share a face",
+  "cliffhanger_type": "a voice in the dark asks for help",
+  "interaction_type": "prediction",
+  "boring_parts": ["shot 13 tells the past in words although the photo already showed it", "shot 15 is a wise sentence that brings no news before the end"],
+  "interesting_because": ["every object answers one question and opens the next", "fear turns into pity in the middle"]
+ },
+ "observations": [
+  {"area": "hook", "origin": "fact", "text": "The opening line has eleven words and sets an empty house against a moving light", "evidence": "transcript", "quote": "फिर भी ऊपर", "confidence": "high"},
+  {"area": "suspense", "origin": "fact", "text": "A deadline of two minutes is named in the fifth shot", "evidence": "transcript", "quote": "बस दो मिनट", "confidence": "high"},
+  {"area": "curiosity", "origin": "ai", "text": "The two minutes are never used afterwards: no later line says that time is running out, so the urgency probably fades", "evidence": "transcript", "confidence": "medium"},
+  {"area": "structure", "origin": "ai", "text": "Three pieces of evidence follow within six shots, probably the strongest stretch of the script", "evidence": "transcript", "confidence": "medium"},
+  {"area": "ending", "origin": "ai", "text": "A general truth stands directly before the final scare and probably slows it down", "evidence": "transcript", "confidence": "medium"},
+  {"area": "dialogue", "origin": "fact", "text": "Only one other voice speaks besides the narrator, in the last line", "evidence": "transcript", "confidence": "medium"}
+ ],
+ "techniques": [
+  {"id": "HOOK_001", "note": "shot 1", "confidence": "medium"},
+  {"id": "PSY_024", "note": "footprints, photo, slipper", "confidence": "medium"},
+  {"id": "PSY_011", "note": "named, then forgotten", "confidence": "medium"}
+ ]
+}
