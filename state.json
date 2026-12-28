@@ -2136,6 +2136,755 @@
      }
     }
    ]
+  },
+  "jangal-ki-laalten:4": {
+   "title": "लालच का अंत",
+   "series_title": "काली पगडंडी का राज",
+   "caption": "लालच का अंत और सच की जीत! 🕯️ Part 4/4\nक्या कमला को इंसाफ़ मिला? अपना अंदाज़ा बताइए।\n#DadiKiKahani #HindiKahani #HorrorMystery #Kahani",
+   "cast": {
+    "rohit": {
+     "type": "man",
+     "color": "blue"
+    },
+    "raghu": {
+     "type": "old_man",
+     "color": "brown",
+     "turban": "red",
+     "moustache": true
+    },
+    "kamla": {
+     "type": "white_lady",
+     "color": "white"
+    },
+    "mohan": {
+     "type": "boy",
+     "color": "yellow"
+    }
+   },
+   "series": {
+    "id": "jangal-ki-laalten",
+    "part": 4,
+    "of": 4,
+    "parts": [
+     {
+      "part": 1,
+      "title": "आधी रात की लालटेन",
+      "reveal": "जंगल का साया किसी पर हमला करने नहीं, बल्कि कोई निशानी ढूंढने आता है।",
+      "cliffhanger": "क्या वह साया रोहित को कोई चेतावनी देना चाहता था?"
+     },
+     {
+      "part": 2,
+      "title": "मुखिया का डर",
+      "reveal": "गाँव का मुखिया साए से डरता नहीं, बल्कि उससे कुछ छिपा रहा है।",
+      "cliffhanger": "मुखिया आधी रात को अकेले जंगल की तरफ क्यों भागा?"
+     },
+     {
+      "part": 3,
+      "title": "पत्थरों के पीछे का सच",
+      "reveal": "सफेद साया कोई भूत नहीं, बल्कि सालों पहले बेदखल की गई वैद्य है।",
+      "cliffhanger": "क्या मुखिया अपना पुराना गुनाह छिपाने के लिए हमला कर देगा?"
+     },
+     {
+      "part": 4,
+      "title": "लालच का अंत",
+      "reveal": "भूत का खौफ असल में मुखिया की जमीन हड़पने की साजिश थी।"
+     }
+    ]
+   },
+   "beats": {
+    "hook": {
+     "shot": 1,
+     "what": "मुखिया का सबसे बड़ा पाप बेनक़ाब होने वाला था"
+    },
+    "first_reveal": {
+     "shot": 5,
+     "what": "डिब्बे से मुखिया के नक़ली कागज़ात बाहर आ गए"
+    },
+    "contrast": {
+     "shot": 10,
+     "what": "कमरे में बीमार मोहन की साँसें थम रही थीं"
+    },
+    "urgency": {
+     "shot": 7,
+     "what": "मुखिया सच खुलते ही ज़मीन पर गिर पड़ा"
+    },
+    "proof_action": {
+     "shot": 11,
+     "what": "रोहित ने कमला की जड़ी का रस मोहन को पिलाया"
+    },
+    "final_reveal": {
+     "shot": 13,
+     "what": "गाँव वालों के सामने कमला का सच आया"
+    },
+    "lesson": {
+     "shot": 15,
+     "what": "लालच अँधेरा लाता है पर सच हमेशा जीतता है"
+    }
+   },
+   "turning_points": [
+    {
+     "shot": 5,
+     "what": "नक़ली कागज़ात देखकर मुखिया की साज़िश खुली"
+    },
+    {
+     "shot": 8,
+     "what": "रोहित ने गाँव के सामने मुखिया को बेनक़ाब करने का फ़ैसला लिया"
+    },
+    {
+     "shot": 12,
+     "what": "जड़ी असर कर गई और मोहन पूरी तरह ठीक हो गया"
+    }
+   ],
+   "clue": {
+    "shot": 3,
+    "evidence": "पुराने डिब्बे",
+    "why": "The tin box hidden among the stones contained the forged papers"
+   },
+   "shots": [
+    {
+     "n": 1,
+     "purpose": "hook",
+     "new": "information",
+     "what_is_new": "मुखिया का पाप बेनक़ाब होगा",
+     "narration": "मुखिया का पाप... अब छिपेगा नहीं!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "मुखिया का पाप... अब छिपेगा नहीं!"
+      }
+     ],
+     "action": "Rohit and Kamla face Raghu in the foggy forest",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.3,
+        "do": "stand",
+        "mood": "worried",
+        "hold": "lantern"
+       },
+       {
+        "name": "kamla",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "calm"
+       },
+       {
+        "name": "raghu",
+        "x": 0.75,
+        "do": "stand",
+        "mood": "scared",
+        "look_back": true
+       }
+      ],
+      "fx": [
+       "fog"
+      ]
+     },
+     "camera": {
+      "view": "wide",
+      "move": "push"
+     }
+    },
+    {
+     "n": 2,
+     "purpose": "stakes",
+     "new": "information",
+     "what_is_new": "कमला बेगुनाह वैद्य है और मोहन बीमार",
+     "narration": "वैद्य कमला बेकसूर थी... और मोहन मौत से जूझ रहा था।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "वैद्य कमला बेकसूर थी... और मोहन मौत से जूझ रहा था।"
+      }
+     ],
+     "action": "Kamla stands calmly",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "kamla",
+        "x": 0.35,
+        "do": "stand",
+        "mood": "calm"
+       },
+       {
+        "name": "rohit",
+        "x": 0.55,
+        "do": "stand",
+        "mood": "worried",
+        "face": "left",
+        "hold": "lantern"
+       }
+      ],
+      "fx": [
+       "fog"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "kamla",
+       "rohit"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 3,
+     "purpose": "clue",
+     "new": "obstacle",
+     "what_is_new": "पत्थरों के पीछे डिब्बा",
+     "narration": "कमला ने पत्थरों में छिपे... पुराने डिब्बे की तरफ इशारा किया।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "कमला ने पत्थरों में छिपे... पुराने डिब्बे की तरफ इशारा किया।"
+      }
+     ],
+     "action": "Kamla points down toward ancient stones",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "kamla",
+        "x": 0.35,
+        "do": "point",
+        "mood": "calm"
+       },
+       {
+        "name": "rohit",
+        "x": 0.55,
+        "do": "stand",
+        "mood": "thinking",
+        "face": "left",
+        "hold": "lantern"
+       }
+      ],
+      "fx": [
+       "fog"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "kamla",
+       "move"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 4,
+     "purpose": "proof",
+     "new": "decision",
+     "what_is_new": "रोहित ने डिब्बा निकाला",
+     "narration": "रोहित ने पत्थर हटाकर... वह डिब्बा खींच लिया।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "रोहित ने पत्थर हटाकर... वह डिब्बा खींच लिया।"
+      }
+     ],
+     "action": "Rohit kneels and pulls out a tin box",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.45,
+        "do": "crouch",
+        "mood": "worried",
+        "hold": "lantern"
+       }
+      ],
+      "fx": [
+       "fog"
+      ]
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "rohit"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 5,
+     "purpose": "first_reveal",
+     "new": "information",
+     "what_is_new": "नक़ली कागज़ात मिले",
+     "narration": "डिब्बे में थे... मुखिया के जाली कागज़ात!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "डिब्बे में थे... मुखिया के जाली कागज़ात!"
+      }
+     ],
+     "action": "Close-up of forged property document",
+     "scene": {
+      "set": "forest",
+      "actors": [],
+      "fx": [],
+      "insert": {
+       "prop": "letter"
+      }
+     },
+     "camera": {
+      "view": "close"
+     }
+    },
+    {
+     "n": 6,
+     "purpose": "turn",
+     "new": "reaction",
+     "what_is_new": "मुखिया का सच खुला",
+     "narration": "ज़मीन हड़पने के लिए... मुखिया ने इसे डायन बताया था।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "ज़मीन हड़पने के लिए... मुखिया ने इसे डायन बताया था।"
+      }
+     ],
+     "action": "Raghu backs away in terror as Rohit confronts him",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.3,
+        "do": "point",
+        "mood": "angry",
+        "hold": "lantern"
+       },
+       {
+        "name": "raghu",
+        "x": 0.65,
+        "do": "back_away",
+        "mood": "shocked",
+        "to": 0.8,
+        "look_back": true
+       }
+      ],
+      "fx": [
+       "fog"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohit",
+       "raghu"
+      ],
+      "move": "snap"
+     }
+    },
+    {
+     "n": 7,
+     "purpose": "urgency",
+     "new": "consequence",
+     "what_is_new": "मुखिया घबराकर गिर गया",
+     "narration": "सच सामने आते ही... मुखिया थरथरा कर गिर पड़ा।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "सच सामने आते ही... मुखिया थरथरा कर गिर पड़ा।"
+      }
+     ],
+     "action": "Raghu collapses to the ground in fear",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "raghu",
+        "x": 0.6,
+        "do": "fall",
+        "mood": "scared"
+       },
+       {
+        "name": "rohit",
+        "x": 0.35,
+        "do": "stand",
+        "mood": "angry",
+        "hold": "lantern"
+       }
+      ],
+      "fx": [
+       "fog"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "raghu"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 8,
+     "purpose": "decision",
+     "new": "decision",
+     "what_is_new": "रोहित गाँव वालों को बताएगा",
+     "narration": "रोहित दहाड़ा। मुखिया, तेरा यह पाप पूरा गाँव देखेगा!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "रोहित दहाड़ा।"
+      },
+      {
+       "who": "rohit",
+       "text": "मुखिया, तेरा यह पाप पूरा गाँव देखेगा!"
+      }
+     ],
+     "action": "Rohit speaks firmly to fallen Raghu",
+     "scene": {
+      "set": "forest",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.35,
+        "do": "talk",
+        "mood": "angry",
+        "hold": "lantern"
+       },
+       {
+        "name": "raghu",
+        "x": 0.6,
+        "do": "crouch",
+        "mood": "scared"
+       }
+      ],
+      "fx": [
+       "fog"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohit"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 9,
+     "purpose": "race",
+     "new": "decision",
+     "what_is_new": "रोहित गाँव की ओर दौड़ा",
+     "narration": "रोहित जड़ी लेकर... भागता हुआ हवेली पहुँचा।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "रोहित जड़ी लेकर... भागता हुआ हवेली पहुँचा।"
+      }
+     ],
+     "action": "Rohit runs through the lane with the lamp",
+     "scene": {
+      "set": "lane",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.2,
+        "do": "run",
+        "mood": "worried",
+        "to": 0.7,
+        "hold": "lantern"
+       }
+      ],
+      "fx": [
+       "dark"
+      ]
+     },
+     "camera": {
+      "view": "wide",
+      "move": "pan"
+     }
+    },
+    {
+     "n": 10,
+     "purpose": "contrast",
+     "new": "obstacle",
+     "what_is_new": "मोहन की हालत गंभीर है",
+     "narration": "बिस्तर पर मोहन बेहोश था... साँसें उखड़ रही थीं।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "बिस्तर पर मोहन बेहोश था... साँसें उखड़ रही थीं।"
+      }
+     ],
+     "action": "Mohan lying unconscious in room",
+     "scene": {
+      "set": "room",
+      "actors": [
+       {
+        "name": "mohan",
+        "x": 0.4,
+        "do": "crouch",
+        "mood": "sad"
+       }
+      ],
+      "fx": [
+       "dark"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "mohan",
+       "move"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 11,
+     "purpose": "proof_action",
+     "new": "decision",
+     "what_is_new": "रोहित ने जड़ी पिलाई",
+     "narration": "रोहित ने काँपते हाथों से... रस मोहन के मुँह में डाला।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "रोहित ने काँपते हाथों से... रस मोहन के मुँह में डाला।"
+      }
+     ],
+     "action": "Rohit crouches beside Mohan to feed him medicine",
+     "scene": {
+      "set": "room",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.3,
+        "do": "crouch",
+        "mood": "worried",
+        "hold": "lantern"
+       },
+       {
+        "name": "mohan",
+        "x": 0.45,
+        "do": "crouch",
+        "mood": "sad"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "rohit",
+       "mohan"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 12,
+     "purpose": "consequence",
+     "new": "consequence",
+     "what_is_new": "मोहन ठीक हो गया",
+     "narration": "चमत्कार हुआ! मोहन की आँखें खुलीं और वह जी उठा।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "चमत्कार हुआ! मोहन की आँखें खुलीं और वह जी उठा।"
+      }
+     ],
+     "action": "Mohan stands up smiling; Rohit hugs him",
+     "scene": {
+      "set": "room",
+      "actors": [
+       {
+        "name": "mohan",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "happy"
+       },
+       {
+        "name": "rohit",
+        "x": 0.3,
+        "do": "hug",
+        "mood": "happy"
+       }
+      ],
+      "fx": []
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "mohan",
+       "rohit"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 13,
+     "purpose": "emotion",
+     "new": "reaction",
+     "what_is_new": "गाँव में साज़िश उजागर",
+     "narration": "सूरज की रोशनी में... मुखिया का काला सच उघड़ गया।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "सूरज की रोशनी में... मुखिया का काला सच उघड़ गया।"
+      }
+     ],
+     "action": "Rohit points at Raghu standing humiliated in sunlight",
+     "scene": {
+      "set": "lane",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.3,
+        "do": "point",
+        "mood": "angry"
+       },
+       {
+        "name": "raghu",
+        "x": 0.65,
+        "do": "stand",
+        "mood": "scared",
+        "look_back": true
+       }
+      ],
+      "fx": [
+       "day"
+      ]
+     },
+     "camera": {
+      "view": "wide",
+      "move": "pull"
+     }
+    },
+    {
+     "n": 14,
+     "purpose": "final_reveal",
+     "new": "consequence",
+     "what_is_new": "कमला का सम्मान से स्वागत",
+     "narration": "गाँव ने आदर के साथ... कमला को घर बुला लिया।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "गाँव ने आदर के साथ... कमला को घर बुला लिया।"
+      }
+     ],
+     "action": "Kamla stands peacefully as Rohit waves warmly",
+     "scene": {
+      "set": "lane",
+      "actors": [
+       {
+        "name": "kamla",
+        "x": 0.35,
+        "do": "stand",
+        "mood": "calm"
+       },
+       {
+        "name": "rohit",
+        "x": 0.7,
+        "do": "wave",
+        "mood": "happy",
+        "face": "left"
+       }
+      ],
+      "fx": [
+       "day"
+      ]
+     },
+     "camera": {
+      "view": "wide",
+      "move": "push"
+     }
+    },
+    {
+     "n": 15,
+     "purpose": "lesson",
+     "new": "information",
+     "what_is_new": "सच की जीत होती है",
+     "narration": "लालच अंधेरा बोता है... पर जीत हमेशा सच की होती है।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "लालच अंधेरा बोता है... पर जीत हमेशा सच की होती है।"
+      }
+     ],
+     "action": "Kamla stands peacefully beside young Mohan",
+     "scene": {
+      "set": "lane",
+      "actors": [
+       {
+        "name": "kamla",
+        "x": 0.4,
+        "do": "stand",
+        "mood": "calm"
+       },
+       {
+        "name": "mohan",
+        "x": 0.58,
+        "do": "stand",
+        "mood": "happy"
+       }
+      ],
+      "fx": [
+       "day"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "kamla",
+       "mohan"
+      ],
+      "move": "still"
+     }
+    },
+    {
+     "n": 16,
+     "purpose": "end",
+     "new": "visual_change",
+     "what_is_new": "जंगल और गाँव शांत हो गए",
+     "narration": "काली पगडंडी का हर खौफ़... आज हमेशा के लिए मिट गया।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "काली पगडंडी का हर खौफ़... आज हमेशा के लिए मिट गया।"
+      }
+     ],
+     "action": "Rohit, Kamla and Mohan smile together in bright daylight",
+     "scene": {
+      "set": "lane",
+      "actors": [
+       {
+        "name": "rohit",
+        "x": 0.3,
+        "do": "stand",
+        "mood": "happy"
+       },
+       {
+        "name": "kamla",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "happy"
+       },
+       {
+        "name": "mohan",
+        "x": 0.68,
+        "do": "stand",
+        "mood": "happy"
+       }
+      ],
+      "fx": [
+       "day"
+      ]
+     },
+     "camera": {
+      "view": "wide",
+      "move": "pull"
+     }
+    }
+   ]
   }
  },
  "history": [
