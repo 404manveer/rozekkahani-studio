@@ -68,7 +68,7 @@ def reviewer_rules(provider):
 You did not write this story. Judge the whole Hindi story strictly, as a first-time viewer who can swipe away.
 THE STORY MUST FOLLOW THESE RULES
 {_lines("principles", "opening", "language", "structure", "safety")}
-Scoring points: {points}. Give points only for what you can prove with words from the story."""
+Scoring points: {points}. How to score: 0 = missing, half of the points = ordinary, 85% or more = really ready for viewers. Give points only for what you can prove with words from the story."""
 
 
 def words(text):

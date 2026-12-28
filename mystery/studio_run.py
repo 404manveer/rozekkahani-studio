@@ -66,7 +66,7 @@ def post(url, headers, data):
                            headers.get("retry-after")) from None
     req = Request(url, json.dumps(data).encode(), {"Content-Type": "application/json", **headers})
     try:
-        with build_opener(NoRedirect).open(req, timeout=90) as response:
+        with build_opener(NoRedirect).open(req, timeout=240 if "googleapis" in url else 120) as response:
             return json.load(response)
     except HTTPError as exc:
         try:

@@ -235,7 +235,7 @@ class Providers:
             return text, got.get("modelVersion") or model, spent
         chat = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         if provider == "groq":
-            got = net.post(net.GROQ, {}, dict(messages=chat, model=model, reasoning_effort="low", temperature=warmth,
+            got = net.post(net.GROQ, {}, dict(messages=chat, model=model, reasoning_effort="medium" if schema else "low", temperature=warmth,
                                               max_completion_tokens=room, response_format={"type": "json_object"}))
             use, choice = got.get("usage") or {}, got["choices"][0]
             spent = (use.get("prompt_tokens") or guess, use.get("completion_tokens") or 0)
