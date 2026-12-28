@@ -26,7 +26,7 @@ jobs:
         if: vars.STUDIO_CLAUDE_ENABLED == 'yes'
         continue-on-error: true
         run: npm install --prefix "$RUNNER_TEMP/studio-cli" @anthropic-ai/claude-code@2.1.316
-      - name: Check one complete mystery and its episode boundaries
+      - name: Check independent first-draft reviews and episode boundaries
         env:
           STUDIO_FREE_ONLY_CONFIRMED: 'yes'
           STUDIO_GEMINI_MODEL: gemini-3.5-flash-lite

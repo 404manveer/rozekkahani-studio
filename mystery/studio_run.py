@@ -213,9 +213,10 @@ def run(last, output):
                  if all(os.getenv(k) for k in keys)}
     if not snapshot().allows_claude():
         reviewers.pop("claude", None)
+    print("Eligible reviewers", list(reviewers))
     if not reviewers or output.exists():
         raise Hold("Missing reviewer or existing output")
-    result = develop(write, reviewers, split, last_completed=last, usage=snapshot)
+    result = develop(write, reviewers, split, last_completed=last, usage=snapshot, panel=True)
     payload = dict(status=result.status, genre=next_genre(last), story=result.story,
                    reviews=[dict(provider=n, **vars(d)) for n, d in result.history], parts=result.parts)
     with os.fdopen(os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf8") as f:

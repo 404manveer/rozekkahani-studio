@@ -133,7 +133,8 @@ def test_priority(monkeypatch, tmp_path, weekly, expected):
 
     monkeypatch.setattr(s, "review", critic)
     assert s.run(None, tmp_path / "test") == 0
-    assert calls == [expected]
+    assert calls[0] == expected
+    assert calls == (["claude"] if weekly < 80 else []) + ["groq", "cloudflare"]
 
 
 def test_writer_outage_uses_existing_alternative(monkeypatch):

@@ -70,3 +70,41 @@ def test_invalid_response_does_not_fall_back():
 def test_invalid_plan(parts):
     with pytest.raises(Hold):
         develop(write, dict(groq=lambda *_: YES), lambda _: parts)
+
+
+@pytest.mark.parametrize("reject", ["claude", "groq", "cloudflare"])
+def test_independent_opening_panel_and_lead_recheck(reject):
+    calls = []
+
+    def critic(name):
+        def check(rubric, draft, history):
+            calls.append(name)
+            if not history:
+                assert draft == "first"
+                return NO if name == reject else YES
+            assert name == "claude" and draft == "second" and len(history) == 3
+            return YES
+        return check
+
+    def revise(genre, previous, feedback):
+        if not previous:
+            return "first"
+        assert feedback == reject + ": " + NO.feedback
+        return "second"
+
+    result = develop(revise, {n: critic(n) for n in ["claude", "groq", "cloudflare"]},
+                     split, usage=lambda: Usage(36, 0), panel=True)
+    assert calls == ["claude", "groq", "cloudflare", "claude"]
+    assert result.story == "second" and result.status == "plan_ready"
+
+
+def test_outage_does_not_cancel_panel_objections():
+    notes = []
+    def writer(genre, draft, feedback):
+        notes.append(feedback)
+        return draft + "x"
+    result = develop(writer, dict(claude=down, groq=lambda *_: NO, cloudflare=lambda *_: NO),
+                     None, usage=lambda: Usage(36, 0), panel=True)
+    assert result.status == "revision_limit" and not result.parts
+    assert "groq:" in notes[1] and "cloudflare:" in notes[1]
+    assert [n for n, _ in result.history] == ["groq", "cloudflare", "groq", "groq", "groq"]

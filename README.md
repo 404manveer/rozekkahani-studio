@@ -25,14 +25,14 @@ The owner reports viewers often leave within ten seconds. Test stronger openings
 
 1. Pass the last **completed** genre into the controller. Rotate horror → mystery → suspense → horror. Keep all episodes of one series together. Retries must not advance the genre.
 2. The writer supplies the complete Hindi story including its ending. The intended writer is Gemini. No episode boundaries yet.
-3. One independent critic reviews the draft. Prefer Claude, then Groq, then Cloudflare. Skip Claude if usage data is absent or weekly usage is at least 80% or five-hour usage is at least 70%. These are adjustable project buffers. A usage callback must supply fresh percentages. No automatic quota reader exists yet.
-4. A rejection sends the feedback to the writer. Allow at most three revisions after the initial draft. Never ask another model to overturn a rejection. Only an explicit Unavailable signal allows fallback after a request. A failed provider stays out for the remainder of that run. Later reviewers receive prior decisions.
+3. Every eligible reviewer reads the first draft independently. Claude leads on stakes and payoff, Groq checks motives and clues, and Cloudflare checks spoken Hindi and the first ten seconds. Skip Claude if usage data is absent or weekly usage is at least 80% or five-hour usage is at least 70%. These are adjustable project buffers. A usage callback must supply fresh percentages. See the optional usage sync helper below.
+4. Any initial rejection requires a rewrite. Gemini receives all objections together. The first eligible lead then verifies revisions with the earlier reviews in context. Allow at most three revisions after the initial draft. Never ask another model to overturn a rejection. Only an explicit Unavailable signal allows fallback after a request. A failed provider stays out for the remainder of that run. Later reviewers receive prior decisions.
 5. Approval lets the episode editor split the approved text. Retain four or five parts for compatibility. Require distinct, nonempty reveal text. A plan still needs editorial and production checks.
 6. Pause if the critic chain is exhausted, the revision limit is reached or a response is invalid. Never send an unapproved draft to rendering.
 
 | Interface | Contract |
 | --- | --- |
-| develop(write, reviewers, split, last_completed=..., usage=...) | Inject clients. No network activity is built into the controller. |
+| develop(write, reviewers, split, last_completed=..., usage=..., panel=True) | Inject clients. No network activity is built into the controller. |
 | write(genre, previous, feedback) | Return a new full draft as text. The first call receives empty previous text and feedback. |
 | reviewers[name](rubric, draft, history) | Return Decision(boolean, nonempty feedback). Use claude, groq or cloudflare as keys. Raise Unavailable for a quota or temporary outage. |
 | usage() | Return Usage(weekly, session) in percentage points. Omit the callback when unknown. |
@@ -53,7 +53,7 @@ The owner reports viewers often leave within ten seconds. Test stronger openings
 
 Gemini writes the full draft, applies feedback and proposes episode boundaries only after approval. The runner cuts the exact approved text at unique start markers. It rejects incomplete beats, missing cliffhangers, a cliffhanger on the finale or reordered boundaries. This produces an editorial plan, not renderable shot JSON.
 
-Reviewer order is **Claude Code Sonnet → Groq GPT-OSS 120B → Cloudflare Llama 3.3 70B**. Each round uses the first eligible reviewer. Missing credentials skip that provider. Temporary outages and rate limits trigger fallback. A rejection goes back to Gemini. Invalid responses and authentication failures pause for investigation.
+Reviewer order is **Claude Code Sonnet → Groq GPT-OSS 120B → Cloudflare Llama 3.3 70B**. The private runner enables panel=True on the initial draft. Revisions use the first eligible reviewer only, limiting the total to six successful reviews per story. Missing credentials skip that provider. Temporary outages and rate limits trigger fallback. A rejection goes back to Gemini. Invalid responses and authentication failures pause for investigation.
 
 - Use only free-tier projects with billing disabled. STUDIO_FREE_ONLY_CONFIRMED is an operator assertion, not a billing API. The runner cannot inspect paid settings. Do not enable extra usage.
 - GitHub secrets used by the experiment are GEMINI_API_KEY, CF_ACCOUNT_ID and CF_API_TOKEN. GROQ_API_KEY is optional. Store secrets only in Actions settings. Never put credentials in prompts, issues or Git.
@@ -67,7 +67,7 @@ Reviewer order is **Claude Code Sonnet → Groq GPT-OSS 120B → Cloudflare Llam
 
 - [Live private trial](https://github.com/404manveer/rozekkahani-studio/actions/runs/52155373073) passed 32 isolated tests. The first Gemini model returned HTTP 503. A second Gemini model wrote the story, Cloudflare reviewed it, and the planner returned four parts. No story text was retained for human review. This verifies the integration, not the quality of the story or audience retention.
 - [Rejection trial](https://github.com/404manveer/rozekkahani-studio/actions/runs/52155088733) stopped after four Cloudflare rejections. The nonzero exit prevented downstream rendering. No reviewer shopping.
-- Claude and Groq were tested through simulated transports only. Keep the reviewer order even when those credentials are absent.
+- Claude completed four live reviews in the December 29 rerun. Groq still needs live verification. Keep the reviewer order even when those credentials are absent.
 - [Full regression run](https://github.com/404manveer/rozekkahani-studio/actions/runs/52155452309) passed 73 evening tests (including the 32 isolated tests), 120 general tests, Worker checks and asset validation.
 - [Offline regression workflow](.github/workflows/story-studio-regression.yml) runs the full evening and general test suites, Worker checks and asset validation without provider credentials. It stages the same QA script the production engine uses.
 
