@@ -7,7 +7,7 @@ on:
     inputs:
       story:
         description: "Story file in the test/ folder"
-        default: "test/lost_letter.txt"
+        default: ""
         type: string
       video:
         description: "false = only draw the starter characters and choose the cast"
@@ -15,7 +15,7 @@ on:
         type: boolean
 
 permissions:
-  contents: write      # only for the branch qa-reports
+  contents: read
 
 jobs:
   cast-test:
@@ -27,6 +27,12 @@ jobs:
       ROZ_MODELS: ${{ github.workspace }}/models
     steps:
       - uses: actions/checkout@v5
+
+      - name: A test story is needed
+        env:
+          STORY_FILE: ${{ inputs.story }}
+        run: |
+          [ -f "$STORY_FILE" ] || { echo "No test story: the repo holds no stories. This test waits until it can read one from the database."; exit 1; }
 
       - name: Tell Telegram the test started
         run: |
@@ -210,19 +216,6 @@ jobs:
           if [ -f ../out/final.mp4 ] && [ -f ../out/final.mp4.report.json ]; then
             python qa_video.py ../out/final.mp4 ../out/final.mp4.report.json ../out/work --outdir ../out/qa || echo "qa script failed"
           fi
-
-      - name: Publish QA pictures (branch qa-reports, latest run only)
-        if: inputs.video && (always())
-        run: |
-          [ -d out/qa ] || exit 0
-          cp out/ref_?.jpg out/cast.json out/library.jpg out/qa/ 2>/dev/null || true
-          rm -rf /tmp/qa && cp -r out/qa /tmp/qa; cp out/plan.json out/image_check.json out/needs_human.json out/plan_check.txt /tmp/qa/ 2>/dev/null || true
-          # own small index: the project files stay untouched (before 27 Dec 2026 this step deleted them and V2 crashed) and only these few pictures are sent
-          export GIT_INDEX_FILE=/tmp/qa.index GIT_AUTHOR_NAME=roz-bot GIT_AUTHOR_EMAIL=roz-bot@users.noreply.github.com GIT_COMMITTER_NAME=roz-bot GIT_COMMITTER_EMAIL=roz-bot@users.noreply.github.com
-          rm -f /tmp/qa.index; G="git --git-dir=$GITHUB_WORKSPACE/.git"
-          (cd /tmp/qa && $G --work-tree=/tmp/qa add -A -f .)
-          C=$($G commit-tree "$($G write-tree)" -m "QA of run ${{ github.run_id }}")
-          $G push -q -f origin "$C:refs/heads/qa-reports" && echo "published" || echo "could not publish"
 
       - name: Keep the files for 3 days
         if: inputs.video && (always())

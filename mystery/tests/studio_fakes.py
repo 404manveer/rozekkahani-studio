@@ -6,10 +6,7 @@ from pathlib import Path
 from mystery import studio_flow as flow, studio_providers as P, studio_rules as R
 from mystery.studio_store import SQLite, Store
 
-BANK = Path(__file__).resolve().parents[1] / "bank"
-PART = [json.loads((BANK / f"haveli_{n}.json").read_text(encoding="utf-8")) for n in (2, 2, 3, 4)]      # part 1 of the real serial is a hand-made special
-PART[2]["shots"][1]["camera"]["view"] = "close"                          # the live part keeps the same view for eight seconds; the studio's rule for openings is stricter
-CAST = PART[1]["cast"]
+CAST = {"mohan": {"type": "man"}, "sita": {"type": "woman"}, "munni": {"type": "girl"}}
 WORDS = "राजू लालटेन दरवाज़ा माँ चाबी रात कुआँ आवाज़ हाथ बाहर सुबह दादी संदूक गली काग़ज़ निशान पैर दीया आँगन घंटी".split()
 IDEAS = [("A postman finds his own handwriting on a letter sent forty years ago", "postman letter handwriting"),
          ("A girl hears her missing brother counting inside a locked grain store", "brother counting grain"),
@@ -133,18 +130,8 @@ class World:
             return draft(self.tag - 1)
         if stage == "split":
             return analysis(user)
-        if stage == "shots" and '"task":"repair"' in user:
-            return dict(shots=[dict(copy.deepcopy(PART[1]["shots"][x["n"] - 1])) for x in json.loads(user)["repair_these"]])
         if stage == "shots":
-            asked = json.loads(user.split("\nYOUR LAST DRAFT")[0])
-            number, last = asked["part"], asked["part"] == asked["of"]
-            part = copy.deepcopy(PART[3] if last else PART[1 + number % 2])
-            part["caption"] = "किसने छिपाया था सच?\n#DadiKiKahani" if last else f"किसने छिपाया था सच? Part {number}/{asked['of']}\n#DadiKiKahani"
-            self.repairs = getattr(self, "repairs", 0) + bool(asked["correct_this"])          # a repair really changes the words
-            word = f"{WORDS[(self.tag * 4 + number) % 20]} {WORDS[(self.tag + (self.repairs if asked['correct_this'] else 0)) % 20]}"          # other words, so that every episode is different
-            v = part["shots"][5]["voices"][0]
-            v["text"] = v["text"].rstrip("।") + " " + word + "।"
-            return part
+            raise RuntimeError("no stand-in for shot scripts: the repo holds no stories")
         if stage == "ideas":
             self.idea_round = getattr(self, "idea_round", -1) + 1
             return dict(concepts=[concept(i + 5 * self.idea_round) for i in range(5)])

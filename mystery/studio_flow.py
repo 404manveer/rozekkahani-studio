@@ -35,11 +35,11 @@ def dump(data):
 
 
 def shot_examples():
-    "-> (a complete finished part, a short one). Without the fields that our program fills in itself"
+    "-> (the format of a finished part, a short one). Without the fields that our program fills in itself"
     part = json.loads(live.example())
     shots = [{k: v for k, v in x.items() if k not in ("n", "narration")} for x in part["shots"]]
     part = {k: v for k, v in part.items() if k not in ("series", "series_title", "cast")}
-    return dump(dict(part, shots=shots)), dump(dict(part, shots=shots[:3] + shots[-1:]))
+    return dump(dict(part, shots=shots)), dump(dict(part, shots=shots[:3] + shots[3:][-1:]))
 
 
 class Studio:

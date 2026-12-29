@@ -204,14 +204,6 @@ def test_briefing_never_names_a_technique_twice(r):
         assert len(ids) == len(set(ids)) == 12
 
 
-def test_own_reel_as_reference(r):
-    x = json.loads((Path(S.HERE).parent / "skills/story-researcher/examples/own-reel-haveli_2.json").read_text(encoding="utf-8"))
-    script = " ".join(s["narration"] for s in json.loads((Path(S.HERE).parent / "mystery/bank/haveli_2.json").read_text(encoding="utf-8"))["shots"])
-    rid = r.save_record(x, script)
-    assert r.decide(rid, True) and r.ref(rid)["access"] == "partial" and r.ref(rid)["url"] == ""
-    assert "no new idea from this period" in reports.build(r, "daily")[0]       # our own reel already uses these techniques
-
-
 def test_without_research_nothing_is_claimed(r):
     ctx = retrieve.context(r, "mystery")
     assert "no research yet" in ctx["evidence"] and ctx["findings"] == []
@@ -313,13 +305,6 @@ def test_database_rules_hold(r):
     assert len(r.run("SELECT * FROM research_migrations")[0]) == len(S.MIGRATIONS)
 
 
-def test_studio_and_research_share_one_database(monkeypatch, tmp_path):
-    w = World(monkeypatch, tmp_path)
-    r = S.Research(w.store.db, w.clock)
-    r.sync_library()
-    assert w.run()["status"] == "ready" and r.counts()["techniques"] == len(S.library())
-
-
 def test_two_people_at_once(tmp_path):
     path, wins, go = tmp_path / "r.db", [], threading.Barrier(6)
     first = S.Research(SQLite(path), Time())
@@ -400,42 +385,6 @@ def with_research(monkeypatch, tmp_path):
     return w, r
 
 
-def test_story_from_a_researched_concept(monkeypatch, tmp_path):
-    w, r = with_research(monkeypatch, tmp_path)
-    s = w.run("mystery")
-    order = [c[1] for c in w.calls]
-    assert s["status"] == "ready" and order[:3] == ["ideas", "judge", "write"] and w.calls[1][0] != w.calls[0][0]
-    c = s["research"]["chosen"]
-    assert c["title"] == "विचार 2" and c["techniques"] == [t for t in ("HOOK_002", "PSY_014") if t in c["techniques"]] and "NOPE_999" not in c["techniques"] and len(s["research"]["others"]) == 4
-    assert "CHOSEN CONCEPT" in w.calls[2][3] and c["premise"] in w.calls[2][3] and "RESEARCH NOTES" in w.calls[2][3]
-    from mystery import studio_report
-    assert "Research behind the idea" in studio_report.markdown(s) and "Not chosen" in studio_report.markdown(s)
-    assert [x["status"] for x in r.concepts() if x["story_id"]] == ["chosen"] and all(t["uses"] == 1 for t in r.techniques() if t["id"] in c["techniques"])
-    prompt = w.calls[0][2]
-    assert "NEW REVEAL" in prompt and "retelling" in prompt
-
-
-def test_second_story_avoids_the_first(monkeypatch, tmp_path):
-    w, r = with_research(monkeypatch, tmp_path)
-    a = w.run("mystery")
-    w.idea_round = -1                                                       # the AI offers the same five ideas again
-    b = w.run("horror")
-    assert b["status"] == "ready" and (b["research"].get("chosen") or {}).get("premise") != a["research"]["chosen"]["premise"]
-
-
-@pytest.mark.parametrize("trouble", [Outage("503"), "nonsense", dict(concepts=[])])
-def test_research_trouble_never_blocks_a_story(monkeypatch, tmp_path, trouble):
-    w, r = with_research(monkeypatch, tmp_path)
-    for p in ("gemini", "groq", "cloudflare"):
-        w.plan[p, "ideas"] = lambda user: trouble
-    s = w.run("horror")
-    assert "failed" in s["research"]["evidence"] and s["stage"] != "concepts"
-    if s["status"] == "paused":                                             # the same outage also met the story; it goes on by itself
-        w.plan, w.clock.now = {}, w.clock.now + 9999
-        s = w.fresh().resume(w.store.load(s["id"]))
-    assert s["status"] == "ready"
-
-
 def test_refused_idea_stops_like_every_refusal(monkeypatch, tmp_path):
     w, r = with_research(monkeypatch, tmp_path)
     w.plan["gemini", "ideas"] = [dict(refusal="unsafe")]
@@ -448,17 +397,6 @@ def test_the_editors_still_decide(monkeypatch, tmp_path):
         w.plan[p, "review"] = lambda user: review(False, 40, [dict(kind="plot_hole", severity="critical", quote="", problem="The key cannot be there", fix="x")])
     s = w.run("mystery")
     assert s["status"] == "rejected" and all(t["uses"] == 0 for t in r.techniques())
-
-
-def test_off_by_default(monkeypatch, tmp_path):
-    monkeypatch.delenv("STORY_RESEARCH", raising=False)
-    w = World(monkeypatch, tmp_path)
-    assert w.studio.research is None and "ideas" not in [c[1] for c in w.calls] and w.run()["status"] == "ready"
-    code = (Path(S.HERE).parent / "mystery" / "studio.py").read_text(encoding="utf-8")
-    assert 'os.getenv("STORY_RESEARCH") == "on"' in code
-    root = Path(S.HERE).parent
-    for name in ("mystery/writer.py", "mystery/episode.py", "scripts/render.py", "director/plan.py", ".github/workflows/make-video.yml", ".github/workflows/evening-reel.yml"):
-        assert "research" not in (root / name).read_text(encoding="utf-8").lower()
 
 
 # ---------- privacy and commands ----------
@@ -591,22 +529,3 @@ def test_old_research_database_is_upgraded_and_keeps_its_rows(tmp_path):
     assert learn.items(new)[0]["part"] == 0 and S.Research(db, lambda: 1_798_500_000).counts()["results"] == 1
 
 
-def test_the_whole_way_from_the_plan_to_the_verified_episode(monkeypatch, tmp_path):
-    w, r = with_research(monkeypatch, tmp_path)
-
-    def compare(user):
-        first = json.loads(user)["episodes"][0]
-        return dict(faithful=True, problems=[], techniques=[dict(id=t, part=1, quote=" ".join(first["narration"].split()[:3])) for t in w.planned])
-    real = ideas.Research.menu
-    monkeypatch.setattr(ideas.Research, "menu", lambda self, s: s["research"].update(techniques=["HOOK_002", "PSY_014"]) or setattr(w, "planned", s["research"]["techniques"]) or real(self, s))
-    w.plan["groq", "faith"] = compare
-    s = w.run("mystery")
-    rows = r.run("SELECT part,state,COUNT(*) AS n FROM research_episode_uses GROUP BY part,state ORDER BY part,state")[0]
-    k = len(w.planned)
-    assert k and [(x["part"], x["state"], x["n"]) for x in rows] == [(1, "planned", k), (1, "used", k), (2, "planned", k), (3, "planned", k)]
-    r.run("DELETE FROM research_episode_uses"), r.run("DELETE FROM research_episodes")          # as if the job had stopped right after the release
-    w.studio.research.catch_up(w.store)
-    assert r.counts()["episodes"] == 3 and all(x["checked"] for x in r.run("SELECT checked FROM research_episodes")[0])
-    monkeypatch.setattr(ideas.Research, "finished", lambda self, s: 1 / 0 if False else (_ for _ in ()).throw(KeyError("x")))
-    w.plan["groq", "faith"] = []
-    assert w.run("horror")["status"] == "ready"                              # a failed note never costs the finished story

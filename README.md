@@ -2,7 +2,34 @@
 
 Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, then read [AGENTS.md](AGENTS.md) for production rules and [the director guide](skills/video-director/SKILL.md) before changing scripts, animation or QA.
 
-**Reliability work — 29 Dec 2026.** This branch (`experiment/studio-reliability`) contains the corrections of the engineering audit: [what was wrong and what guards it now](mystery/AUDIT.md). **Branch status.** Story Studio V2 works on this branch with its own private store, reserve and Telegram commands. Production (main, both daily pipelines and the live bot) is unchanged. Nothing here can publish.
+**Read "Where we are now" first. It is updated with every change.**
+
+## Where we are now (30 Dec 2026)
+
+- **No posting until the new story and script setup works** (owner). The owner turns the two Telegram switches off (`/autopilot off`, `/evening off`); the code does not do this by itself.
+- **The repository holds code and rules only.** No stories, scripts or story data. Stories and saved characters live in the private database (Cloudflare D1).
+- **Story style approved** for all story types: [docs/STORY_STYLE.md](docs/STORY_STYLE.md). The writer code does not follow it yet.
+
+| Part | State |
+| --- | --- |
+| Private database | Set up and checked. One approved story is saved there. No pipeline reads it yet |
+| Saved characters | In the database; reuse checked with the job `Character library check`. The daily morning video does not use them yet |
+| Evening reel | Still writes with Gemini and keeps its memory on the branch `evening-state`, not in the database |
+| Test jobs `Test engine`, `Morning cast test` | Need a story; they stop with a message until they can read one from the database |
+| Branches | `main` and `evening-state` |
+
+### What we did
+
+- **29–30 Dec 2026:** set up the private database and its GitHub secret; saved the approved story and the characters there; removed old branches.
+- **30 Dec 2026:** removed all story files, cached files and the public QA pictures; the video jobs no longer publish pictures to a branch; the evening writer gets the format instead of an old story.
+- **Test cost of that:** 296 automated checks needed the old stories and were removed (453 remain, plus the video QA tests that need the engine files). Weakest now: the studio pipeline from shot scripts to the private reserve, and the retention rules (no direct tests). They should come back with stand-ins that are not stories, if the owner agrees.
+
+### Next, one step at a time
+
+1. Make the writer and the checks follow the approved story style.
+2. One test reel to the owner's Telegram only.
+3. Connect the evening reel and the Telegram bot to the database, then remove `evening-state`.
+4. Choose a better Hindi voice from short samples.
 
 ## Why we are changing evenings
 
@@ -14,7 +41,7 @@ The owner reports viewers often leave within ten seconds. Test stronger openings
 | --- | --- | --- |
 | Scheduling and controls | [Cloudflare Worker](deploy/worker-next.js) | Telegram controls, scheduling and Actions dispatch. Evening commands include /evening on, off, now and skip. |
 | Morning cartoon | [Morning workflow](.github/workflows/make-video.yml), director/, scripts/ | Story and shot planning, images and character assets, rendering, video QA and publishing gates. Keep the morning magical-night ending separate. |
-| Evening writing | [Writer](mystery/writer.py), [queue](mystery/episode.py) | Gemini plans a four or five part series and writes parts using prior events. Existing reserve targets five evenings, up to two parts written per day. |
+| Evening writing | [Writer](mystery/writer.py), [queue](mystery/episode.py) | Gemini plans a series and writes parts using prior events. Existing reserve targets five evenings, up to two parts written per day. |
 | Evening checks | [Story checks](mystery/check.py) | Validate retention, scenes, scare and safety before rendering. No blood, wounds, gore, suicide or abuse. |
 | Evening video | [Render job](.github/workflows/evening-reel.yml), mystery/engine.py, mystery/rig.py | Hindi speech and timing drive code-drawn scenes, acting, lighting and camera. Render with FFmpeg, run mystery/qa_evening.py and provide Telegram preview. Scheduled for 5:30 pm India time. |
 | Publishing | [Evening post job](.github/workflows/post-evening.yml) | Scheduled for 7 pm India time. Respect QA, owner controls and platform switches. Only confirmed posts advance state.json on evening-state. |
@@ -88,26 +115,21 @@ working → paused (continues by itself) or held (needs a person) or rejected (r
 
 /storyreview [ID] · /storydraft · /storyfinal · /storycompare · /storyqueue · /storyhealth · /storyretry · /storyapprove · /storyreject [ID] wish · /storyregenerate · /storyusage. Owner only. Each decision is stored once and carried out by the next studio run. Sending back or dropping asks first. The bot and the studio job both refuse to approve past a critical problem.
 
-### Private store: setup by the owner, once
+### Private database
 
-1. Cloudflare → D1: create `dadi-story-intelligence` (free plan; research uses the same database).
-2. Cloudflare → API tokens: create a token with only **D1 Edit** for this account. Save it in GitHub as the secret STUDIO_D1_TOKEN.
-3. GitHub → Actions variables: STUDIO_D1_ID = the database id.
-4. Later, for the bot commands: Worker settings → bindings → D1, name STUDIO_DB. Then deploy worker-next.js. This changes the live bot, so it needs approval.
-
-Without steps 1–3 a run keeps its archive in a temporary file and deletes it only after Telegram has accepted the full report; otherwise the job fails visibly. Usage counts also start at zero in every run, so D1 is recommended before regular work. Old texts: rejected 45 days, paused 30, published 180 (`retention_days`), removed only by `cleanup --really`; titles and ideas stay so nothing is written twice. Recovery: D1 Time Travel (7 days on the free plan).
+Cloudflare D1 `dadi-story-intelligence` (free plan). GitHub has the secret STUDIO_D1_TOKEN and the variable STUDIO_D1_ID. Check it with the job `.github/workflows/db-check.yml`; characters with `Character library check`. The bot has no binding to it yet; adding one means deploying the live bot and needs approval. Old texts: rejected 45 days, paused 30, published 180 (`retention_days`), removed only by `cleanup --really`. Recovery: D1 Time Travel (7 days on the free plan).
 
 ### Running it
 
-A push that changes `.github/studio.request` on this branch starts [one private run](.github/workflows/story-studio-run.yml). `after: horror` in that file means the next story is a mystery. Logs show only steps, provider names and scores. The report goes only to the owner's Telegram chat. The studio does not work from 4:15 to 7:15 AM and 5:15 to 7:15 PM India time unless `--anyway` is given.
+No trigger is connected to the studio now: its job was started by a push on a branch that no longer exists. It does not work from 4:15 to 7:15 AM and 5:15 to 7:15 PM India time unless `--anyway` is given.
 
 ### Live test evidence, 29 Dec 2026
 
 [Run 1](https://github.com/404manveer/rozekkahani-studio/actions/runs/52377676667) (mystery, before dynamic episodes): Gemini wrote, Groq gave 19/100 and Cloudflare 88/100; after two rewrites Cloudflare approved with 88 (Groq's two answers were unusable, Claude was skipped by the usage protection). The first scene script went from 23 to 21 to 1 rule problem and was then **held**, so no episode reached the reserve. Gemini timed out eight times, answered 503 four times and reached its daily limit once. Fixed afterwards: mistakes 57, 58, 60.
 
-### Going live and rolling back
+### Going live
 
-Not connected yet: schedule, publishing from the reserve, and the bot binding. Before that: owner approval, a private sample video, and stories of the live queue finish first. Rollback of the experiment is deleting the branch; production never reads from it. After the bot is deployed, removing the STUDIO_DB binding switches the commands off again.
+Not connected: schedule, publishing from the reserve and the bot binding. Before that: the owner's approval and a private sample video.
 
 ## Editorial rules for the next integration
 
@@ -163,13 +185,6 @@ Run `python -m pytest mystery/tests/test_usage_sync.py -q` to test with simulate
 3. To include Groq in the first round, add the `GROQ_API_KEY` secret for plot review and fallback. Cloudflare is already available as the third choice.
 4. Run the private check from the experiment branch and confirm the reviewer shown in the log. Compare Claude usage before and after. No production queue changes are required.
 
-## Open work
-
-1. Owner: private store token (above). Until then the reserve does not survive a run.
-2. Schedule and publisher for the reserve; private sample video from a studio script; approval.
-3. Real retention numbers: the table `performance` exists, nothing fills it yet.
-4. Deploy the bot (story commands and the new morning story types) after approval.
-
 ## Verification and handoff
 
 Run from the repository root. The first command uses fakes and needs no AI keys.
@@ -179,10 +194,9 @@ python -m pytest mystery/tests/test_studio_flow.py mystery/tests/test_studio_epi
 python -m pytest mystery/tests -q
 node tests/test_worker_evening.mjs
 python -m pytest research_engine/tests -q
-node --no-warnings tests/test_worker_studio.mjs     # Node 22
-node --no-warnings tests/test_worker_research.mjs
+node --no-warnings tests/test_worker_research.mjs   # Node 22
 python -m pytest tests -q
 python -m assetlib.cli validate
 ```
 
-For video work also follow [MISTAKES_AND_FIXES.md](MISTAKES_AND_FIXES.md). Update this README with each architecture change. Record what runs in production, what remains experimental, the test evidence and the next unresolved dependency. Never copy secrets or unpublished scripts into this document.
+For video work also follow [MISTAKES_AND_FIXES.md](MISTAKES_AND_FIXES.md). Update this README with every change (see AGENTS.md). Record what runs in production, what remains experimental, the test evidence and the next unresolved dependency. Never copy secrets or unpublished scripts into this document.

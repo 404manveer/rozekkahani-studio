@@ -2,11 +2,10 @@
 episode.py pick STATE OUT.json [--skip] | ahead STATE STORY.json|- OUTDIR | merge MINE LATEST | advance STATE STORY.json   (a part only counts as told after it was really posted)"""
 import json, os, sys, time
 HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
-EMPTY=dict(queue=["haveli_1","haveli_2","haveli_3","haveli_4"],plan=None,part=1,told=[],ready={},history=["हवेली की भूतनी: a mute old woman mistaken for a ghost, a lost daughter, a guilty village head, an old well"],posted=[])
+EMPTY=dict(queue=[],plan=None,part=1,told=[],ready={},history=[],posted=[])
 def load(p): return {**json.loads(json.dumps(EMPTY)),**(json.load(open(p,encoding="utf-8")) if os.path.exists(p) else {})}
 def save(p,s): json.dump(s,open(p,"w",encoding="utf-8"),ensure_ascii=False,indent=1)
 key=lambda plan,part:f"{plan['id']}:{part}"
-def bank(n): return json.load(open(os.path.join(HERE,"bank",n+".json"),encoding="utf-8"))
 def brand(st):
     "stories written before the page was renamed (27 Dec 2026) still carry the old hashtag"
     if isinstance(st.get("caption"),str): st["caption"]=st["caption"].replace("#RozEkKahani","#DadiKiKahani")
@@ -23,7 +22,7 @@ def pick(s,skip=False,W=None):
         if s["queue"]: s.update(queue=[])
         else: s["history"].append(told_text(s["plan"])); s.update(plan=s.pop("next_plan",None),part=1,told=[])
         keep={x["id"] for x in(s["plan"],s.get("next_plan")) if x}; s["ready"]={k:v for k,v in s["ready"].items() if k.rsplit(":",1)[0] in keep}
-    if s["queue"]: return bank(s["queue"][0])
+    s["queue"]=[]                                          # old memory files may still name removed hand-written parts
     W=W or __import__("writer")
     if not s["plan"]: s.update(plan=fresh_plan(s,W),part=1,told=[])
     k=key(s["plan"],s["part"])

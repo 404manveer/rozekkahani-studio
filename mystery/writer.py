@@ -28,7 +28,17 @@ def ask(prompt,temp=.9):
         time.sleep(20*(rnd+1)); SPENT[0]+=20*(rnd+1)
     raise Busy(f"no Gemini model answered ({last})")
 def example():
-    s=json.load(open(os.path.join(HERE,"bank","haveli_2.json"),encoding="utf-8")); return json.dumps(s,ensure_ascii=False,separators=(",",":"))
+    "the shape of a finished part, as JSON. Only the format: the repo holds no story text (owner, 2026-12-30)"
+    beat={"shot":"<shot number>","what":"<what happens there>"}
+    shot={"n":1,"purpose":"<purpose>","new":"<information|decision|reaction|obstacle|consequence|visual_change>","what_is_new":"<Hindi>",
+          "narration":"<the texts of voices joined by one space>","voices":[{"who":"narrator","text":"<spoken Hindi line>"}],"action":"<what a character does>",
+          "scene":{"set":"<place>","actors":[{"name":"<cast name>","x":0.5,"do":"<do>","mood":"<mood>","to":0.6,"hold":"<prop, only if held>"}],"fx":["<fx>"]},
+          "camera":{"view":"<wide|medium|close>","move":"<push|pull|pan|snap|still>"}}
+    return json.dumps({"title":"<Hindi>","series_title":"<Hindi>","caption":"<Hindi>","cast":{"<latin_name>":{"type":"<type>","color":"<colour>"}},
+        "series":{"id":"<id>","part":1,"of":1,"parts":[{"part":1,"title":"<Hindi>","reveal":"<Hindi>","cliffhanger":"<Hindi question, not on the last part>"}]},
+        "beats":{k:beat for k in ("hook","first_reveal","contrast","urgency","proof_action","final_reveal","lesson")},
+        "turning_points":[beat],"clue":{"shot":"<shot number>","evidence":"<exact words spoken in that shot>","why":"<why it matters>"},
+        "shots":[shot]},ensure_ascii=False,separators=(",",":"))
 TOOLBOX=f"""The film engine can ONLY draw these things. Use exactly these words:
 - places ("set"): front (outside an old haveli, one upstairs window), court (haveli courtyard: well at x 0.07, big door at x 0.79), lane (village lane with huts), pit (bottom of a dry well), room (old haveli room: chest at x 0.40, mirror at 0.66, door at 0.89), corridor (long corridor of closed doors), forest (dark forest with old stones)
 - cast "type": {", ".join(VS.TYPES)}. white_lady = a silent woman in white with hair over her face (never speaks; can only stand, point, glide, lunge, or "reveal" a kind human face). ghost_child = pale ghost child who may speak. Optional "color": red blue green yellow purple brown white pink orange grey teal; "moustache": true; "turban": a color
@@ -102,10 +112,10 @@ This part: {json.dumps(x,ensure_ascii=False)}
 {RULES}
 "purpose" is one of: {", ".join(VS.PURPOSES)}.
 
-EXAMPLE of a finished part that passes every rule (copy the FORMAT and the energy, never the story):
+FORMAT of a finished part (every <...> is a placeholder to fill with your own content; lists show one item):
 {example()}
 
-Return ONLY the JSON object of the new part, with the same keys as the example."""
+Return ONLY the JSON object of the new part, with the same keys as the format."""
     st=ask(head); F=[]
     for rnd in range(6):
         if isinstance(st,dict):
