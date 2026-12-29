@@ -38,7 +38,9 @@ def main(story,wd):
     V=np.zeros(N); ty={n:c["type"] for n,c in st["cast"].items()}
     for S in TL:
         for c in S["clips"]:
-            a,q=sf.read(os.path.join(wd,c["f"])); a=resample_poly(a,sr//q,1); a=a/np.sqrt(np.mean(a[np.abs(a)>.02]**2))*.155; i=int(c["t"]*sr)
+            a,q=sf.read(os.path.join(wd,c["f"])); a=resample_poly(a,sr//q,1)
+            if not (np.isfinite(a).all() and (np.abs(a)>.02).any()): raise SystemExit(f"shot {S['n']}: the voice clip is empty")
+            a=a/np.sqrt(np.mean(a[np.abs(a)>.02]**2))*.155; i=int(c["t"]*sr)
             if ty.get(c["who"]) in("ghost_child","white_lady"):                      # a hollow echo for the dead
                 a=np.concatenate([a,np.zeros(int(.7*sr))]); e=a.copy()
                 for d,g in((.09,.42),(.17,.30),(.29,.20),(.43,.12)): k=int(d*sr); e[k:]+=g*a[:-k]

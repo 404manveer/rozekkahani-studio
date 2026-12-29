@@ -82,7 +82,7 @@ jobs:
       - name: Check the finished reel
         id: qa
         continue-on-error: true
-        run: python mystery/qa_evening.py out/final.mp4 out/story.json out/qa.txt
+        run: python mystery/qa_evening.py out/final.mp4 out/story.json out/qa.txt out/work
 
       - name: Title, description, tags and cover (SEO engine; a problem here never stops the reel)
         if: vars.SEO_ENGINE != 'off'
@@ -93,7 +93,15 @@ jobs:
         run: python3 -m seo.make evening out/story.json out/final.mp4 out out/work/timeline.json
       - name: Measure the first ten seconds (a note only, it never stops the reel)
         continue-on-error: true
-        run: python mystery/qa_opening.py out/final.mp4
+        run: python mystery/qa_opening.py out/final.mp4 out/work/timeline.json
+
+      - name: Title, description, tags and cover (SEO engine; a problem here never stops the reel)
+        if: vars.SEO_ENGINE != 'off'
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 -m seo.make evening out/story.json out/final.mp4 out out/work/timeline.json
 
       - name: Keep the reel for posting (3 days)
         uses: actions/upload-artifact@v4
