@@ -1,0 +1,4 @@
+-- Numbers belong to ONE episode on ONE platform. Planned techniques and techniques that a checker really found are two different things.
+CREATE TABLE IF NOT EXISTS research_episodes (story_id TEXT NOT NULL, part INTEGER NOT NULL, parts INTEGER NOT NULL, genre TEXT NOT NULL DEFAULT '', format TEXT NOT NULL DEFAULT '', hook_type TEXT NOT NULL DEFAULT '', words INTEGER NOT NULL DEFAULT 0, seconds REAL NOT NULL DEFAULT 0, checked INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, PRIMARY KEY (story_id, part));
+CREATE TABLE IF NOT EXISTS research_episode_uses (story_id TEXT NOT NULL, part INTEGER NOT NULL, technique_id TEXT NOT NULL REFERENCES research_techniques(id), state TEXT NOT NULL CHECK (state IN ('planned','used')), quote TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, PRIMARY KEY (story_id, part, technique_id, state));
+ALTER TABLE research_results ADD COLUMN part INTEGER NOT NULL DEFAULT 0;
