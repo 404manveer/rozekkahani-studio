@@ -35,3 +35,13 @@ Use only our own original stories; never copy another page's story.
 
 ## Limit of the current engine
 It draws flat 2D puppets and has no real monster character. New writing rules improve the story, not the look.
+
+## How the owner and the AI research together
+Agreed on 29 Dec 2026. Do it like the first session above.
+1. The owner sends reel links they liked (or did not like) and says what caught them.
+2. The AI also looks for high-view reels and Shorts in the same niche, using the owner's browser only to watch: no likes, follows or comments.
+3. The AI reads what it can (on-screen captions, transcripts, pictures) and says what it could not see or hear.
+4. Both agree on what was learned. It is added to this file.
+5. Writing rules change only after the owner approves, and are tried on a TEST reel first.
+
+`research_engine/` in this repo stores and analyses reels that are handed to it. It does not find trending reels by itself.
