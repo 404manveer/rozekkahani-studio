@@ -12,7 +12,7 @@ on:
         options: [cloudflare, examples]
       story:
         description: "Story file in the test/ folder (only used when pictures = cloudflare)"
-        default: "test/shoe_thief_v2.txt"
+        default: ""
         type: string
 
 permissions:
