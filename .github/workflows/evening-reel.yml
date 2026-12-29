@@ -84,6 +84,14 @@ jobs:
         continue-on-error: true
         run: python mystery/qa_evening.py out/final.mp4 out/story.json out/qa.txt
 
+      - name: Title, description, tags and cover (SEO engine; a problem here never stops the reel)
+        if: vars.SEO_ENGINE != 'off'
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 -m seo.make evening out/story.json out/final.mp4 out out/work/timeline.json
+
       - name: Keep the reel for posting (3 days)
         uses: actions/upload-artifact@v4
         with:
@@ -92,6 +100,8 @@ jobs:
             out/final.mp4
             out/story.json
             out/work/timeline.json
+            out/seo.json
+            out/cover.jpg
           retention-days: 3
 
       - name: Send it to Telegram
@@ -116,6 +126,13 @@ jobs:
           jq -n --arg id "$STORY_ID" --arg run "$GITHUB_RUN_ID" --argjson msg "$(echo "$RESP" | jq .result.message_id)" --arg title "$TITLE [$PART]" --arg caption "$(jq -r .caption out/story.json)" --argjson hold "$HOLD" \
             '{id:$id,run_id:$run,msg_id:$msg,title:$title,caption:$caption,hold:$hold,evening:true}' > out/ready.json
           curl -sS --fail-with-body --retry 3 --retry-all-errors -X POST "https://rozekkahani-bot.shah099880.workers.dev/video-ready" -H "X-Studio-Secret: ${SIG}" -H "content-type: application/json" --data-binary @out/ready.json
+
+      - name: Show the title and the cover in Telegram
+        if: hashFiles('out/seo_preview.txt') != ''
+        continue-on-error: true
+        run: |
+          if [ -f out/cover.jpg ]; then curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto" -F "chat_id=${CHAT_ID}" -F "photo=@out/cover.jpg" --form-string "caption=$(cat out/seo_preview.txt)" | cut -c1-60
+          else curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$(cat out/seo_preview.txt)" | cut -c1-60; fi
 
       - name: Write the coming parts early (up to 5 evenings ahead, at most 2 parts a day)
         if: github.event_name == 'repository_dispatch'

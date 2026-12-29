@@ -10,6 +10,8 @@ using Meta's Instagram Content Publishing API:
 Never prints the token. Writes a short result to out/ig_result.txt.
 """
 import json, os, shutil, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import seo_pack
 
 VERSION = "v26.0"
 GRAPH = f"https://graph.facebook.com/{VERSION}"
@@ -17,7 +19,7 @@ GRAPH = f"https://graph.facebook.com/{VERSION}"
 page_id = os.environ["FB_PAGE_ID"].strip()
 token = os.environ["FB_PAGE_TOKEN"].strip()
 payload = json.loads(os.environ.get("PAYLOAD") or "{}")
-caption = (payload.get("caption") or payload.get("title") or "").strip()
+caption = ((seo_pack.load("instagram") or {}).get("caption") or payload.get("caption") or payload.get("title") or "").strip()
 AI_NOTE = "\U0001F916 AI-assisted story"
 if AI_NOTE not in caption:
     caption = (caption + "\n\n" + AI_NOTE).strip()
@@ -61,6 +63,10 @@ def wait_finished(creation_id):
             return False, st
     return False, {"status": "still processing after 6 minutes"}
 
+cover_url = os.environ.get("COVER_URL", "").strip()          # our own cover (scripts/publish_cover.sh); it wins over thumb_offset
+if not cover_url.startswith("https://"):
+    cover_url = ""
+
 def make_container(extra):
     container = {"media_type": "REELS", "caption": caption, "share_to_feed": "true",
                  "is_ai_generated": "true", "access_token": token}
@@ -68,8 +74,13 @@ def make_container(extra):
     cover = os.environ.get("COVER_MS", "").strip()           # evening parts start black: scripts/cover.py chooses a better frame
     if cover.isdigit():
         container["thumb_offset"] = cover
+    if cover_url:
+        container["cover_url"] = cover_url
     c = call("POST", f"{GRAPH}/{ig_id}/media", data=container, soft=True)
     missing = False
+    if "error" in c and container.pop("cover_url", None):
+        print("Container with our own cover failed, retrying without it:", c["error"][:200])
+        c = call("POST", f"{GRAPH}/{ig_id}/media", data=container, soft=True)
     if "error" in c and container.pop("thumb_offset", None):
         print("Container with a chosen cover failed, retrying without it:", c["error"][:200])
         c = call("POST", f"{GRAPH}/{ig_id}/media", data=container, soft=True)
@@ -144,6 +155,8 @@ if TEST:
 
 creation_id, ai_label_missing, ok, st, used = None, False, False, {}, ""
 for n, (name, pause) in enumerate(PLAN, 1):
+    if n == 4 and cover_url:
+        cover_url = ""; print("Three refusals: the next tries go without our own cover")      # the reel is more important than its cover
     if pause:
         print(f"Waiting {pause}s before try {n}"); time.sleep(pause)
     try:
