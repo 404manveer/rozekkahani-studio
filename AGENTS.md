@@ -2,6 +2,11 @@
 
 This repo makes a daily Hindi kids' cartoon Reel. The owner approves every post on Telegram. Free-tier only; never add paid services without approval.
 
+## Repository and README (owner, 30 Dec 2026)
+- The repository holds code and rules only. No stories, scripts, sample or dummy stories. Stories and characters go in the private database.
+- Every change updates the README section "Where we are now" (what runs, what changed, what was tested, what is next) in the same pull request.
+- Before writing or changing any story rule, read `docs/STORY_STYLE.md`.
+
 ## Before you touch scripts, prompts, animation or QA
 1. Read `skills/video-director/SKILL.md` and the rule file for your area (`skills/video-director/rules/`).
 2. Presets and schemas are code inputs: `skills/video-director/presets/*.json`, `schemas/*.json`, `director/lexicon.json`. Change them, do not bypass them.
