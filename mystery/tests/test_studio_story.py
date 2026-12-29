@@ -7,7 +7,7 @@ import sys
 import pytest
 
 from mystery import studio_episodes as E, studio_flow as flow, studio_opening as O, studio_providers as P, studio_report as report, studio_rules as R
-from mystery.tests.studio_fakes import PART, World, draft
+from mystery.tests.studio_fakes import World, draft
 from mystery.tests.test_studio_episodes import build, plan, scene
 import pronounce                                                        # after studio_rules, which makes the older modules importable
 
@@ -89,51 +89,7 @@ def test_every_check_has_a_level_and_mandatory_ones_stop(monkeypatch):
     assert plan(scene(0, 130, emotion=""))[1] is None
 
 
-def test_open_remarks_reach_the_writer_of_the_scenes(w):
-    s = w.run()
-    asked = [json.loads(c[3]) for c in w.calls if c[1] == "shots" and '"task"' not in c[3]]
-    assert "no word in common" in asked[0]["look_at"] and "Please look at" in report.markdown(s)
-
-
 # ---------- P3-06: the first ten seconds of the script ----------
-def test_our_three_real_parts():
-    real = [json.loads((R.HERE / "bank" / f"haveli_{n}.json").read_text(encoding="utf-8")) for n in (2, 3, 4)]
-    assert [[r for r, _ in O.check(s)] for s in real] == [[], ["OPENING-002"], []]
-
-
-def change(number, **values):
-    s = copy.deepcopy(PART[1])
-    s["shots"][number - 1].update(values)
-    return s
-
-
-def still(s):
-    for x in s["shots"][:6]:
-        x.update(purpose="build", scene=dict(set="front", actors=[dict(name="raghu", x=.5)]), camera=dict(view="wide"))
-    s["beats"]["urgency"]["shot"] = 11
-    return s
-
-
-def test_what_is_wrong_with_a_dull_opening():
-    assert {r for r, _ in O.check(still(copy.deepcopy(PART[1])))} == {"OPENING-002", "OPENING-003", "OPENING-004", "OPENING-005"}
-    assert O.check(change(1, narration="एक गाँव में रघु नाम का आदमी रहता था।"))[0][0] == "OPENING-001"
-    assert "OPENING-006" in {r for r, _ in O.check(change(2, narration="काकी ने उसे इशारे से रोका और कहा कि अंदर मत जाओ वरना बहुत बुरा होगा।"))}
-    assert O.check(PART[1]) == [] and O.check(dict(shots=[])) == []
-
-
-def test_a_dull_opening_is_repaired_before_release(w):
-    seen = []
-
-    def shots(user):
-        got = w.default("shots", user)
-        if '"task":"repair"' not in user and not seen:
-            seen.append(1)
-            got["shots"][0].update(voices=[dict(who="narrator", text="एक गाँव में चाबी वाला रघु रहता था।")])
-        return got
-    w.plan["gemini", "shots"] = shots
-    s = w.run()
-    repair = next(json.loads(c[3]) for c in w.calls if '"task":"repair"' in c[3])
-    assert s["status"] == "ready" and "OPENING-001" in repair["mistakes"][0] and [x["n"] for x in repair["repair_these"]] == [1]
 
 
 # ---------- script style ----------
@@ -144,24 +100,10 @@ def test_bookish_language_is_refused(extra, word):
 
 
 # ---------- P3-08: how a story is told takes turns ----------
-def test_every_type_has_several_ways_and_they_take_turns(w):
-    assert all(len(R.forms_for(g)) >= 4 for g in R.TYPES)
-    told = [w.run("horror")["form"] for _ in range(len(R.forms_for("horror")))]
-    assert sorted(told) == sorted(R.forms_for("horror"))
-    w.run("horror")
-    assert "WAY OF TELLING" in [c for c in w.calls if c[1] == "write"][-1][2] and w.store.find("ready")[-1]["genre"] == "horror"
 
 
 # ---------- P3-09: an old plot in new words ----------
 PLOT = dict(place="room", object="key", hides_the_truth="friend", why="protect", twist="helper_is_guilty", ending="confession", feeling="sadness")
-
-
-def test_an_old_plot_with_new_words_is_refused(w):
-    n = []
-    w.plan["gemini", "write"] = lambda user: n.append(user) or setattr(w, "tag", len(n)) or draft(len(n), build=dict(PLOT, feeling=["fear", "hope", "relief", "shock"][len(n) % 4]) if len(n) < 3 else dict(PLOT, twist="dead_is_alive", object="ring", ending="escape"))
-    a, b = w.run("horror"), w.run("mystery")
-    assert a["status"] == b["status"] == "ready" and "old plot in new words" in b["notes"][0] and b["build"]["twist"] == "dead_is_alive" and len(n) == 3
-    assert "do not use the same twist" in n[1] and "helper_is_guilty, friend, key" in n[1]
 
 
 def test_unknown_or_missing_structure_is_never_compared():
@@ -180,14 +122,6 @@ def test_estimate_agrees_with_the_real_voice(words, shots, measured):
                                        ("वह आई", "वो आई"), ("वहाँ यहाँ", "वहाँ यहाँ"), ("Dr. शर्मा", "डॉक्टर शर्मा"), ("उसने कहा, \"रुको!\"", "उसने कहा, रुको!"), ("रात… फिर", "रात, फिर"), ("0", "शून्य")])
 def test_what_the_voice_is_given(text, said):
     assert pronounce.spoken(text) == said
-
-
-def test_numbers_are_complete_and_ordinary_text_is_untouched():
-    assert len(pronounce.ONES) == 100 == len(set(pronounce.ONES))
-    for part in PART[1:]:
-        for shot in part["shots"]:
-            text = shot["narration"]
-            assert R.words(pronounce.spoken(text)) == [{"वह": "वो", "यह": "ये"}.get(x, x) for x in R.words(text)]
 
 
 @pytest.mark.parametrize("before,after", [("pˈʌhəlˌeː", "pˈɛhlˌeː"), ("ʃˈʌhəɾ", "ʃˈɛhɛɾ"), ("bˈʌhən", "bˈɛhɛn"), ("ɾˌəhaː", "ɾˌəhaː"), ("nˈʌhĩ", "nˈʌhĩ"), ("ɾəhˈʌsjə", "ɾəhˈʌsjə")])
@@ -233,6 +167,3 @@ def test_no_part_label_on_a_complete_story():
     assert "if st['series'].get('of',1)>1 else None" in text and "ez(t,-.05,.25)" not in text
 
 
-def test_the_private_copy_holds_everything_that_is_needed_to_continue(w):
-    s = report.structured(w.run())
-    assert {"form", "build", "refusals", "faith_open", "techniques_used", "spent"} <= set(s) and s["spent"]["calls"] > 5

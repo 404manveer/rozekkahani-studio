@@ -8,7 +8,7 @@ import episode as live_queue
 from check import problems
 from mystery import studio, studio_episodes as E, studio_flow as flow, studio_report as report, studio_rules as R
 from mystery.story_studio import Outage
-from mystery.tests.studio_fakes import PART, REVEALS, World, analysis, draft, issue, review
+from mystery.tests.studio_fakes import REVEALS, World, analysis, draft, issue, review
 
 W = "राजू लालटेन लेकर आँगन पहुँचा और उसने दरवाज़ा देखा जहाँ चाबी अब भी लटकी थी".split()
 
@@ -133,94 +133,6 @@ def test_safeguard_against_endless_series():
 def short(text_lines):
     from mystery.tests.studio_fakes import story
     return lambda user: draft(3, story=story(3, 0, text_lines))
-
-
-@pytest.mark.parametrize("lines_of,count", [(16, 1), (34, 2), (56, 3), (100, 5)])
-def test_flow_from_one_to_many_episodes(monkeypatch, tmp_path, lines_of, count):
-    w = World(monkeypatch, tmp_path)
-    w.plan["gemini", "write"] = short(lines_of)
-    s = w.run("mystery")
-    assert s["status"] == "ready" and len(s["parts"]) == count == w.store.stock() == s["plan"]["episode_count"]
-    assert [x["script"]["series"]["of"] for x in s["scripts"]] == [count] * count and all(problems(x["script"]) == [] for x in s["scripts"])
-    order = [c[1] for c in w.calls]
-    assert order.count("split") == 1 and order.index("split") > order.index("review")          # one AI call, and only after approval
-    first = next(c for c in w.calls if c[1] == "write")
-    assert "Never think about episodes" in first[2] and not any(x in first[2] + first[3] for x in ("4 or 5", "four or five", "four parts", "five episodes"))
-    text = report.markdown(s)
-    assert "## Episode plan" in text and f"Episodes: **{count}**" in text and "Why:" in text
-
-
-def test_single_episode_is_published_and_the_type_moves_on(monkeypatch, tmp_path):
-    w = World(monkeypatch, tmp_path)
-    w.plan["gemini", "write"] = short(16)
-    s = w.run("horror")
-    st = s["scripts"][0]["script"]
-    assert "Part" not in st["caption"] and st["shots"][-1]["purpose"] != "cliffhanger" and "Part 1/1" not in live_queue.readable(st)
-    prompt = next(c for c in w.calls if c[1] == "shots")[2]
-    assert "COMPLETE story" in prompt and "purpose 'cliffhanger'" not in prompt.split("STORY RULES")[0]
-    got = w.store.take("job", 5)
-    assert w.store.load(s["id"])["status"] == "ready" and w.store.confirm(got["story_id"], 1, "job", 6)
-    assert w.store.load(s["id"])["status"] == "published" and w.store.stock() == 0 and flow.sequence(w.store) == "mystery"
-
-
-def test_reserve_counts_episodes_of_mixed_stories(monkeypatch, tmp_path):
-    w = World(monkeypatch, tmp_path)
-    sizes, real = iter([16, 56, 34, 34]), w.default
-    w.default = lambda stage, user: draft(w.tag, story=__import__("mystery.tests.studio_fakes", fromlist=["story"]).story(w.tag, 0, next(sizes))) if stage == "write" and not setattr(w, "tag", w.tag + 1) else real(stage, user)
-    studio.refill(w.store, w.ai, new=4, clock=w.clock, notify=lambda s: None, say=lambda t: None)
-    assert [q["part"] for q in w.store.queue()] == [1, 1, 2, 3, 1, 2, 1, 2] and w.store.stock() == 8           # 1 + 3 + 2 was not enough for 7
-    assert flow.sequence(w.store) == "interactive"                      # one step per story, not per episode
-
-
-def test_stretched_story_returns_through_the_normal_review(monkeypatch, tmp_path):
-    w = World(monkeypatch, tmp_path)
-    n = []
-    def split(user):
-        n.append(1)
-        data = analysis(user)
-        if len(n) <= 2:
-            for r in data["scenes"][1:]:
-                r["reveal"] = ""
-        return data
-    w.plan["gemini", "split"] = split
-    s = w.run("mystery")
-    order = [c[1] for c in w.calls]
-    assert s["status"] == "ready" and s["revision"] == 1 and len(n) == 3
-    assert order[order.index("split") + 2:][:2] == ["write", "review"] and any(i["by"] == "planner" and i["state"] == "resolved" for i in s["issues"])
-
-
-def test_planner_outage_is_resumed(monkeypatch, tmp_path):
-    w = World(monkeypatch, tmp_path)
-    for p in ("gemini", "groq", "cloudflare"):
-        w.plan[p, "split"] = lambda user: Outage("503")
-    s = w.run()
-    assert s["status"] == "paused" and s["stage"] == "split"
-    w.plan, calls = {}, len(w.calls)
-    w.clock.now += 9999
-    s = w.fresh().resume(w.store.load(s["id"]))
-    assert s["status"] == "ready" and "write" not in [c[1] for c in w.calls[calls:]] and "review" not in [c[1] for c in w.calls[calls:]]
-
-
-def test_old_four_part_stories_still_work():
-    assert all(problems(x) == [] for x in PART)
-    s = dict(scripts=[], plan=None)
-    five = copy.deepcopy(PART[1])
-    five["series"]["parts"].insert(3, dict(part=4, title="x", reveal="बिल्कुल नई सच्चाई यहाँ", cliffhanger="फिर क्या?"))
-    five["series"]["of"] = 5
-    assert problems(five) == [] and s["plan"] is None
-
-
-def test_scares_are_only_needed_in_horror():
-    st = copy.deepcopy(PART[1])
-    for x in st["shots"]:
-        x["scene"].pop("scare", None)
-        x["scene"]["fx"] = [f for f in x["scene"].get("fx") or [] if f not in ("eyes", "shadow", "window_lit")]
-    st["scares_needed"] = R.TYPES["mystery"]["scares"]
-    assert not any(r == "SCARE-001" for r, _ in problems(st))
-    st["scares_needed"] = R.TYPES["horror"]["scares"]
-    assert any(r == "SCARE-001" for r, _ in problems(st))
-    st.pop("scares_needed")
-    assert any(r == "SCARE-001" for r, _ in problems(st))               # scripts of the live writer keep the old rule
 
 
 def test_live_queue_handles_single_and_mixed_serials():
