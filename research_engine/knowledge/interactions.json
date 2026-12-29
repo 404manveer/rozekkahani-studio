@@ -1,0 +1,190 @@
+{
+ "about": "Questions that fit the story. The story is finished before: never say that comments decide it.",
+ "items": [
+  {
+   "id": "INT_001",
+   "kind": "interaction",
+   "name": "Prediction",
+   "category": "interaction",
+   "genres": [
+    "mystery",
+    "suspense",
+    "interactive"
+   ],
+   "perspective": "any",
+   "structure": [
+    "two believable answers",
+    "ask before the reveal"
+   ],
+   "example_hi": "आपके हिसाब से असली अपराधी कौन है?",
+   "avoid": "there is no clue yet",
+   "engine": "supported",
+   "tags": [
+    "prediction",
+    "guess",
+    "suspect"
+   ]
+  },
+  {
+   "id": "INT_002",
+   "kind": "interaction",
+   "name": "Hidden clue",
+   "category": "interaction",
+   "genres": [
+    "mystery",
+    "interactive"
+   ],
+   "perspective": "any",
+   "structure": [
+    "the clue was visible",
+    "ask who saw it"
+   ],
+   "example_hi": "कहानी में एक सुराग छिपा था। क्या आपने उसे देखा?",
+   "avoid": "it was too small to see",
+   "engine": "supported",
+   "tags": [
+    "clue",
+    "observation"
+   ]
+  },
+  {
+   "id": "INT_003",
+   "kind": "interaction",
+   "name": "Which price would you pay",
+   "category": "interaction",
+   "genres": [
+    "emotional",
+    "interactive",
+    "suspense"
+   ],
+   "perspective": "any",
+   "structure": [
+    "both choices cost something",
+    "ask which price"
+   ],
+   "example_hi": "सच या दोस्ती, आप किसे बचाते?",
+   "avoid": "one answer is embarrassing",
+   "engine": "supported",
+   "tags": [
+    "moral",
+    "choice"
+   ]
+  },
+  {
+   "id": "INT_004",
+   "kind": "interaction",
+   "name": "Detective challenge",
+   "category": "interaction",
+   "genres": [
+    "mystery",
+    "interactive"
+   ],
+   "perspective": "any",
+   "structure": [
+    "three facts",
+    "one does not fit"
+   ],
+   "example_hi": "तीन बातों में से एक झूठ है। कौन सी?",
+   "avoid": "it needs rewinding ten times",
+   "engine": "supported",
+   "tags": [
+    "detective",
+    "lie",
+    "facts"
+   ]
+  },
+  {
+   "id": "INT_005",
+   "kind": "interaction",
+   "name": "Survival decision",
+   "category": "interaction",
+   "genres": [
+    "horror",
+    "suspense",
+    "interactive"
+   ],
+   "perspective": "any",
+   "structure": [
+    "two ways out",
+    "little time"
+   ],
+   "example_hi": "दो दरवाज़े, एक दीया। आप किधर जाते?",
+   "avoid": "one door is obviously wrong",
+   "engine": "supported",
+   "tags": [
+    "survival",
+    "choice",
+    "danger"
+   ]
+  },
+  {
+   "id": "INT_006",
+   "kind": "interaction",
+   "name": "Emotional choice",
+   "category": "interaction",
+   "genres": [
+    "emotional"
+   ],
+   "perspective": "any",
+   "structure": [
+    "a relationship",
+    "one sentence can repair it"
+   ],
+   "example_hi": "आप होते तो उसे माफ़ करते?",
+   "avoid": "it touches real trauma",
+   "engine": "supported",
+   "tags": [
+    "forgive",
+    "family",
+    "relationship"
+   ]
+  },
+  {
+   "id": "INT_007",
+   "kind": "interaction",
+   "name": "Unexpected observation",
+   "category": "interaction",
+   "genres": [
+    "psychological",
+    "interactive"
+   ],
+   "perspective": "any",
+   "structure": [
+    "a detail changed between two scenes",
+    "ask what changed"
+   ],
+   "example_hi": "कमरे में क्या बदल गया था?",
+   "avoid": "the change is a drawing mistake",
+   "engine": "minor",
+   "tags": [
+    "observation",
+    "detail",
+    "perception"
+   ]
+  },
+  {
+   "id": "INT_008",
+   "kind": "interaction",
+   "name": "Alternative explanation",
+   "category": "interaction",
+   "genres": [
+    "psychological",
+    "horror",
+    "mystery"
+   ],
+   "perspective": "any",
+   "structure": [
+    "a ghostly and a human explanation",
+    "both fit so far"
+   ],
+   "example_hi": "भूत था, या कोई चाहता था कि हम यही समझें?",
+   "avoid": "one explanation is already dead",
+   "engine": "supported",
+   "tags": [
+    "explanation",
+    "ghost",
+    "human"
+   ]
+  }
+ ]
+}

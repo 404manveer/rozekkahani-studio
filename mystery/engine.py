@@ -25,8 +25,36 @@ def move(a,S,sc,set_):
     if do=='back_away': P['lean']=-.12
     if do=='sneak': P['lean']+=.1
     return x0+dirn*min(dist,v*sp(cad)),face,P,(g is RUN and go>.5),go
+FIRST=10.0                                                                                    # seconds that decide whether somebody stays
+def over(t,a,b,k=.09): return ez(t,a,b)*(1+k*sin(pi*cl((t-b)/.35)))                           # a gesture goes a little too far and settles, like a real arm
+def idle(P,t,o,lv=0):
+    "nobody is a statue: breathing, weight shift, and the head moves with the own words"
+    return dict(P,bob=P['bob']+2.6*sin(t*2.1+o*1.7),lean=P['lean']+.011*sin(t*.9+o*2.3),sway=P['sway']+.018*sin(t*1.3+o)+.07*lv*sin(t*9+o))
+def cut_at(shot,S):
+    "a long shot gets a second look at the same moment: after how many seconds? None = no cut. In the first ten seconds sooner than later"
+    d=S['d']; C_=shot.get('camera',{}); sc=shot['scene']
+    if sc.get('insert') or S.get('scare') is not None or C_.get('move')=='pan' or d<(4.6 if S['t0']>=FIRST else 3.4 if C_.get('move')=='snap' else 2.7) or not sc.get('actors'): return None
+    gaps=[q['t']-S['t0']-.06 for q in S['clips'][1:]]; good=[g for g in gaps if .36*d<=g<=.68*d and 1.2<=g<=d-1.2]          # best between two spoken lines
+    return min(good,key=lambda g:abs(g-d/2)) if good else (d*.5 if d>=2.6 else None)
+def second_view(shot,S,pos,set_):
+    "-> (view, who) or a fixed point for the second look: the strange thing first, then the face that speaks or feels most"
+    sc=shot['scene']; view=shot.get('camera',{}).get('view','medium')
+    if set_=='front' and 'window_lit' in sc.get('fx',[]) and view!='close': return (WX+45,WY+95,3.1)
+    A=[a for a in sc['actors'] if a['name'] in pos]; talk=[q['who'] for q in S['clips'] if q['t']-S['t0']>=.4*S['d']]
+    feel=lambda a:(a['name'] in talk,ST_['types'].get(a['name']) in('white_lady','ghost_child'),MOOD.get(a.get('mood','calm'),(0,))[0],bool(a.get('hold')))
+    who=max(A,key=feel)['name']; near=[n for n in pos if n!=who and abs(pos[n][0]-pos[who][0])<600]
+    return ('medium' if view=='close' or (view=='wide' and near) else 'close',who)
+def view_far(pos,who): return any(abs(p[0]-pos[who][0])>=600 for p in pos.values())            # people far apart never fit into one closer view
 def cam_of(shot,S,pos,set_):
-    w,gy,a,b,*_=SETS[set_]; C_=shot.get('camera',{}); view=C_.get('view','medium'); z=VIEW.get(view,1.5); u,d=S['u'],S['d']; on=C_.get('on'); on=on if isinstance(on,list) else [on] if on else list(pos)
+    w,gy,a,b,*_=SETS[set_]; C_=shot.get('camera',{}); cut=cut_at(shot,S)
+    if cut is not None and pos:
+        if S['u']>=cut:
+            v=second_view(shot,S,pos,set_); u2,d2=S['u']-cut,S['d']-cut
+            if len(v)==3: x,y,z=v; return x,y,z*mix(1,1.14,u2/d2)
+            shot=dict(shot,camera=dict(view=v[0],on=[v[1]] if v[0]=='close' or view_far(pos,v[1]) else list(pos),move='push')); S=dict(S,u=u2,d=d2)
+        else: S=dict(S,d=cut)
+        C_=shot['camera']
+    view=C_.get('view','medium'); z=VIEW.get(view,1.5); u,d=S['u'],S['d']; on=C_.get('on'); on=on if isinstance(on,list) else [on] if on else list(pos)
     P=[pos[n] for n in on if n in pos] or [((a+b)/2,1.0)]; xs=[p[0] for p in P]; cx=sum(xs)/len(xs)
     if view!='wide' and max(p[1] for p in P)<.8: z*=1.22                                   # children are small: go closer
     if len(P)>1: z=min(z,cl(1080/(max(xs)-min(xs)+430),.0,3)); z=max(z,1.0)
@@ -38,9 +66,14 @@ def cam_of(shot,S,pos,set_):
         t=C_['to']; tx=pos[t][0] if t in pos else wx(set_,t) if isinstance(t,(int,float)) else cx; cx=mix(cx,tx,ez(k,.2,.8)); z=max(z,1.2)
     elif mv=='snap': q=ez(u,.1,.6); z=mix(1.0,max(z,1.7),q); cy=mix(960,gy-330,q)
     if set_=='front' and view=='wide': cy=960
+    if cut is not None and view=='close':                                                          # no half face at the edge of a second look
+        for n,(x,_) in pos.items():
+            gap=abs(x-cx)
+            if n not in on and gap<540/z+75: cx,z=(cx+x)/2,min(z,1080/(gap+300)); break           # they belong together: both faces, but closer
     return cx,cy,max(1.0,z,W/w*1.0001)
 def draw(i):
     t=i/FPS; TL=ST_['tl']; Q=next((s for s in TL if t<s['t1']),TL[-1]); shot=ST_['story']['shots'][Q['n']-1]; S=dict(Q,u=t-Q['t0'],d=Q['t1']-Q['t0']); u,d=S['u'],S['d']; k=u/d
+    if Q['n']==1: u=S['u']=min(d-.01,u+.45*(1-k)); k=u/d                                       # the film begins in the middle of a movement
     sc=shot['scene']; set_=sc['set']; w,gy,sa,sb,sky,amb=SETS[set_]; fx=sc.get('fx',[]); s,c=surf(W,H); rgb(c,(.02,.02,.05)); c.paint(); L=[]; eyes=[]; amb=list(amb); foga=.42 if 'fog' in fx else .24; fogy=1100 if 'fog' in fx else 1300; skyl=.38 if sky else 0
     warm=lambda p,R=400,g=1:L.append((p[0],p[1],R,g*(1+.05*sin(t*23)+.04*sin(t*37+1)),(.86,.50,.18))); cold=lambda p,R,g:L.append((p[0],p[1],R,g,(.14,.28,.46)))
     js=S.get('scare')                                                                       # the jump scare at the end of a part
@@ -78,10 +111,11 @@ def draw(i):
             if lit: warm(D(c,WX+45,WY+90),110*z,.85); 
             if lit and u>1.8: eyes+=[(D(c,WX+45+q,WY+62),2*z,1) for q in (-8,8)]
         if set_=='court': op=ez(u,.3,2.3) if 'door_open' in fx else (1 if any(g for _,_,g,*_ in A) or shot.get('_open') else 0); inner(c,op*.8) if op>.02 else None; door(c,op); well(c,'back')
+        j_={q[1]:n for n,q in enumerate(A)}
         behind=[q for q in A if set_=='court' and q[0].get('do')=='pull_rope']
         if set_=='court' and not any(q[0].get('in_well') for q in A): well(c,'front')
         for a,nm,g,st,x,y,f,P,run,go in sorted(A,key=lambda q:q[5]):
-            do=a.get('do','stand'); br,sm,mo=MOOD.get(a.get('mood','calm'),MOOD['calm']); lv=talk_level(S,t,nm); mo=max(mo*.5,lv) if lv>.05 else (mo if br>.8 else 0); trem=1.7*sin(t*43+len(nm)) if br>.8 else 0; lamp=a.get('hold')=='lantern' or do=='raise_lamp'
+            do=a.get('do','stand'); br,sm,mo=MOOD.get(a.get('mood','calm'),MOOD['calm']); lv=talk_level(S,t,nm); mo=max(mo*.5,lv) if lv>.05 else (mo if br>.8 else 0); trem=1.7*sin(t*43+len(nm)) if br>.8 else 0; P=idle(P,t,j_[nm],lv) if not DO.get(do) or go<.05 else P; lamp=a.get('hold')=='lantern' or do=='raise_lamp'
             if g:                                                                            # the woman in white
                 arm=.05; part=0; gx=x; gyy=y-120 if set_=='court' and x>1800 else y-60; s_=1.18; tw=7 if int(t*12)%7==0 else 0
                 if do=='point': arm=ez(u,.3,1.4)
@@ -94,12 +128,12 @@ def draw(i):
             hold=a.get('hold'); hold=None if hold in(None,'lantern') else hold; kw=dict(eye=blink(t,len(nm)),brow=br,mouth=mo,smile=sm if lv<.05 else 0,t=t,run=run,hold=hold); lan=None
             if lamp: fl=mix(.8,.22,k)*(1-.5*(sin(t*19)>.4)) if 'lamp_dying' in fx else 1; lan=fl; kw['armN']=(.85+.1*P['sw'],.95)
             if do=='crouch': q=ez(u,0,.6); P=dict(STAND,lean=.85*q,bob=88*q); kw.update(armF=(mix(.1,.35,q),.2),ly=1.1*q)
-            elif do=='point': q=ez(u,.15,.6); kw['armF' if lamp else 'armN']=(1.5*q,.05)
-            elif do=='raise_lamp': q=ez(u,.25,1.2); kw['armN']=(mix(1.1,2.45,q),mix(.9,.35,q))
+            elif do=='point': q=over(u,.15,.55); kw['armF' if lamp else 'armN']=(1.5*q,.05)
+            elif do=='raise_lamp': q=over(u,.2,.95,.05); kw['armN']=(mix(1.1,2.45,q),mix(.9,.35,q))
             elif do=='pull_rope': pu=sin(u*7.5); P=dict(STAND,lean=-.18-.07*pu,near=(52,0,0),far=(-58,0,0),bob=16); kw.update(armN=(1.35+.22*pu,.35),armF=(1.35-.22*pu,.45)); lan=None
             elif do=='wave': q=.35*sin(t*12); kw.update(armN=(1.95+q,.6),armF=(-2.05+q,-.55)); lan=None
             elif do=='cover_face': kw.update(armN=(1.15,1.75),armF=(.95,1.85),tilt=.18); lan=None
-            elif do=='reach': q=ez(u,.2,.9); kw['armF' if lamp else 'armN']=(1.25*q,.15); P=dict(P,lean=.12*q)
+            elif do=='reach': q=over(u,.2,.8); kw['armF' if lamp else 'armN']=(1.25*q,.15); P=dict(P,lean=.12*q)
             elif do=='hug': kw.update(armN=(1.05,.75),armF=(1.15,.6)); P=dict(P,lean=.1); lan=None
             elif do=='talk': q=.22*sin(t*5+len(nm)); kw['armF' if lamp else 'armN']=(.75+q,1.15+q)
             elif hold in('stick','diya','letter','photo','book','doll') and not lamp: kw['armN']=(.7,.95)
@@ -124,7 +158,7 @@ def draw(i):
         if sc.get('thought') in ST_['cast']:
             m=ez(u,.15,.6)*(1-ez(u,d-.45,d-.1)); c.identity_matrix(); c.push_group(); c.arc(330,430,250,0,2*pi); c.clip(); rgb(c,(.95,.72,.42)); c.paint(); T_=ST_['cast'][sc['thought']]; kk=1.35 if T_['sc']>.8 else 1.9; person(c,T_,300,430+(720 if T_['sc']>.8 else 560),kk,1,STAND,eye=blink(t,1),brow=.25,mouth=.3+.3*sin(t*13),armN=(1.7,.9),t=t); c.identity_matrix(); c.reset_clip(); c.arc(330,430,250,0,2*pi); c.set_line_width(12); rgb(c,(.98,.90,.70)); c.stroke(); c.pop_group_to_source(); c.paint_with_alpha(m); L.append((330,430,190,m,(.6,.6,.45)))
         if not any(q[3]>.6 for q in L) and not any(q[2] for q in A): amb=[v*1.38 for v in amb]                 # nobody carries a light: moonlight must be enough to see
-        if 'dark' in fx: amb=[v*.72 for v in amb]; skyl*=.6
+        if 'dark' in fx: amb=[v*(.72 if t>FIRST else .95) for v in amb]; skyl*=.6                  # in the first seconds people must SEE what is strange, also in daylight on a small phone
         if 'day' in fx: amb=[1.04,.98,.90]; skyl=0; foga=.05
     th=0
     if 'thunder' in fx: th=max(0,1-abs(u-.5)/.10)+.7*max(0,1-abs(u-.75)/.16); amb=[v+.75*th for v in amb]
@@ -144,9 +178,9 @@ def draw(i):
         for _ in range(150): x,y=int(r.integers(0,560)),int(r.integers(-40,960)); cv2.line(v,(x,y),(x-7,y+38),int(r.integers(40,110)),1,cv2.LINE_AA)
         im=cv2.add(im,cv2.cvtColor(cv2.resize(v,(W,H)),cv2.COLOR_GRAY2BGR))
     if 'memory' in fx: g=cv2.cvtColor(im,cv2.COLOR_BGR2GRAY); im=cv2.addWeighted(im,.35,cv2.merge([cv2.convertScaleAbs(g,alpha=.66),cv2.convertScaleAbs(g,alpha=.94),cv2.convertScaleAbs(g,alpha=1.2)]),.65,10)
-    if t<.25: im=cv2.convertScaleAbs(im,alpha=ez(t,-.05,.25))
-    if .3<t<3.0:
-        im=im.copy(); a=ez(t,.3,.6)*(1-ez(t,2.6,3.0)); Z=ST_['lab']; y0,x0=150,W//2-Z.shape[1]//2; q=im[y0:y0+Z.shape[0],x0:x0+Z.shape[1]]; al=Z[...,3:]/255*a; q[:]=(q*(1-al)+Z[...,:3]*a).clip(0,255).astype(np.uint8)
+    # no fade from black: the first frame is the picture that people see while they scroll
+    if ST_['lab'] is not None and FIRST+.4<t<FIRST+3.1:                                         # "PART 2/4" comes after the story has begun, and never on a complete story
+        q=t-FIRST-.4; im=im.copy(); a=ez(q,0,.3)*(1-ez(q,2.3,2.7)); Z=ST_['lab']; y0,x0=150,W//2-Z.shape[1]//2; q=im[y0:y0+Z.shape[0],x0:x0+Z.shape[1]]; al=Z[...,3:]/255*a; q[:]=(q*(1-al)+Z[...,:3]*a).clip(0,255).astype(np.uint8)
     return cv2.cvtColor(im,cv2.COLOR_BGR2RGB)
 def label(p,of):
     from PIL import Image,ImageDraw,ImageFont
@@ -154,7 +188,7 @@ def label(p,of):
     ft=next((x for x in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf","/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf") if os.path.exists(x)),None); f=ImageFont.truetype(ft,44) if ft else ImageFont.load_default(44)
     dr.text((150,45),f"PART {p}/{of}",font=f,fill=(255,244,214,255),anchor="mm"); a=np.array(im); return np.dstack([a[...,2]*(a[...,3]/255),a[...,1]*(a[...,3]/255),a[...,0]*(a[...,3]/255),a[...,3]])
 def setup(story,tl):
-    st=json.load(open(story,encoding='utf-8')); TL=json.load(open(tl)); init(); ST_.update(story=st,tl=TL,types={n:c['type'] for n,c in st['cast'].items()},cast={n:style(c) for n,c in st['cast'].items() if c['type']!='white_lady'},m={},lab=label(st['series']['part'],st['series']['of']))
+    st=json.load(open(story,encoding='utf-8')); TL=json.load(open(tl)); init(); ST_.update(story=st,tl=TL,types={n:c['type'] for n,c in st['cast'].items()},cast={n:style(c) for n,c in st['cast'].items() if c['type']!='white_lady'},m={},lab=label(st['series']['part'],st['series']['of']) if st['series'].get('of',1)>1 else None)
     op=False
     for s in st['shots']:
         if s['scene']['set']=='court': s['_open']=op; op=op or 'door_open' in s['scene'].get('fx',[])

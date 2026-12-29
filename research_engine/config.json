@@ -1,0 +1,14 @@
+{
+ "context": {"techniques": 5, "hooks": 3, "twists": 2, "endings": 1, "interactions": 1, "preferences": 4, "mistakes": 4, "avoid": 8, "findings": 3, "max_chars": 5200},
+ "score": {"genre": 3.0, "words": 4.0, "letters": 1.5, "status": 1.0, "owner": 2.0, "results": 2.0, "evidence": 1.0, "repetition": 2.5, "engine": 1.5, "perspective": 1.0},
+ "status_value": {"experimental": 0, "observed": 0.3, "promising": 0.7, "proven": 1.0, "underperforming": -1.0, "retired": -9},
+ "engine_value": {"supported": 0.5, "minor": 0, "unknown": -0.3, "new_feature": -1.5, "impractical": -3},
+ "repeat_days": 21,
+ "similar": {"refuse": 0.62, "check": 0.42},
+ "evidence": {"observed_refs": 1, "promising_refs": 3, "promising_score": 7.0, "proven_items": 5, "wins": 0.7, "mix_from_items": 12},
+ "mix": {"proven": 0.7, "promising": 0.2, "experimental": 0.1},
+ "concepts": 5,
+ "metric_days": 30,
+ "job": {"attempts": 3, "lease_seconds": 900},
+ "report_min": {"daily": 1, "weekly": 3, "monthly": 8}
+}

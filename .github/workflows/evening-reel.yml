@@ -82,7 +82,11 @@ jobs:
       - name: Check the finished reel
         id: qa
         continue-on-error: true
-        run: python mystery/qa_evening.py out/final.mp4 out/story.json out/qa.txt
+        run: python mystery/qa_evening.py out/final.mp4 out/story.json out/qa.txt out/work
+
+      - name: Measure the first ten seconds (a note only, it never stops the reel)
+        continue-on-error: true
+        run: python mystery/qa_opening.py out/final.mp4 out/work/timeline.json
 
       - name: Title, description, tags and cover (SEO engine; a problem here never stops the reel)
         if: vars.SEO_ENGINE != 'off'
@@ -110,7 +114,7 @@ jobs:
           IS_TEST: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           ffmpeg -y -loglevel error -i out/final.mp4 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 26 -maxrate 3500k -bufsize 7000k -c:a aac -b:a 96k -movflags +faststart out/preview.mp4
-          TITLE=$(jq -r '(.series_title // "हवेली की भूतनी") + ": " + .title' out/story.json); PART=$(jq -r '"Part \(.series.part)/\(.series.of)"' out/story.json)
+          TITLE=$(jq -r 'if .series.of == 1 then .title else (.series_title // "हवेली की भूतनी") + ": " + .title end' out/story.json); PART=$(jq -r 'if .series.of == 1 then "Complete story" else "Part \(.series.part)/\(.series.of)" end' out/story.json)
           if [ "$IS_TEST" = "true" ]; then
             curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" -F "chat_id=${CHAT_ID}" -F "video=@out/preview.mp4" -F "supports_streaming=true" -F "width=720" -F "height=1280" \
               --form-string "caption=🧪 TEST (not posted): ${TITLE} [${PART}] · check: $(cat out/qa.txt)" | cut -c1-200

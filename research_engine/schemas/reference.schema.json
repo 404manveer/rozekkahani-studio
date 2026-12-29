@@ -1,0 +1,42 @@
+{"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "Research record, version 1", "type": "object", "additionalProperties": false,
+"required": ["schema", "reference", "available", "observations"],
+"properties": {
+ "schema": {"const": 1},
+ "reference": {"type": "object", "additionalProperties": false, "required": ["language", "genre", "method", "permission"], "properties": {
+  "url": {"type": "string", "maxLength": 500}, "own_item": {"type": "string", "maxLength": 80}, "creator": {"type": "string", "maxLength": 80},
+  "published": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}, "duration": {"type": "number", "minimum": 1, "maximum": 14400},
+  "language": {"enum": ["hindi", "punjabi", "english", "hinglish", "none", "unknown"]},
+  "genre": {"enum": ["horror", "mystery", "suspense", "psychological", "supernatural", "detective", "crime", "folklore", "emotional", "family_secret", "time_travel", "impossible_situation", "puzzle", "moral_dilemma", "interactive", "other"]},
+  "subgenre": {"type": "string", "maxLength": 60},
+  "method": {"enum": ["watched_in_browser", "own_recording", "screenshots", "transcript", "manual_notes", "own_content"]},
+  "permission": {"enum": ["public_viewing", "owner_supplied", "own_content", "unknown"]}}},
+ "available": {"type": "object", "additionalProperties": false, "required": ["video", "audio", "transcript", "screenshots"], "properties": {
+  "video": {"type": "boolean"}, "audio": {"type": "boolean"}, "transcript": {"type": "boolean"}, "screenshots": {"type": "boolean"},
+  "watched_from": {"type": "number", "minimum": 0}, "watched_to": {"type": "number", "minimum": 0}, "blocked_reason": {"type": "string", "maxLength": 200}}},
+ "structure": {"type": "object", "additionalProperties": false, "properties": {
+  "premise": {"type": "string", "maxLength": 300}, "conflict": {"type": "string", "maxLength": 200}, "motivation": {"type": "string", "maxLength": 200}, "stakes": {"type": "string", "maxLength": 200},
+  "perspective": {"enum": ["first", "second", "third", "mixed", "unknown"]}, "opening_category": {"type": "string", "maxLength": 80}, "hook_mechanism": {"type": "string", "maxLength": 200},
+  "central_question": {"type": "string", "maxLength": 200}, "first_reveal": {"type": "string", "maxLength": 200}, "escalation": {"type": "string", "maxLength": 200},
+  "turning_points": {"type": "array", "maxItems": 6, "items": {"type": "string", "maxLength": 200}}, "contrast": {"type": "string", "maxLength": 200}, "urgency": {"type": "string", "maxLength": 200},
+  "physical_evidence": {"type": "string", "maxLength": 200}, "misdirection": {"type": "string", "maxLength": 200}, "twist_category": {"type": "string", "maxLength": 80}, "climax": {"type": "string", "maxLength": 200},
+  "resolution": {"type": "string", "maxLength": 200}, "cliffhanger_type": {"type": "string", "maxLength": 80}, "interaction_type": {"enum": ["prediction", "hidden_clue", "moral_dilemma", "detective_challenge", "survival_decision", "emotional_choice", "unexpected_observation", "alternative_explanation", "none"]},
+  "boring_parts": {"type": "array", "maxItems": 5, "items": {"type": "string", "maxLength": 200}}, "interesting_because": {"type": "array", "maxItems": 5, "items": {"type": "string", "maxLength": 200}}}},
+ "observations": {"type": "array", "maxItems": 30, "items": {"type": "object", "additionalProperties": false, "required": ["area", "origin", "text", "evidence", "confidence"], "properties": {
+  "area": {"enum": ["concept", "hook", "curiosity", "structure", "suspense", "character", "emotion", "dialogue", "voice", "animation", "camera", "lighting", "sound", "ending", "interaction"]},
+  "origin": {"enum": ["fact", "ai", "owner"]}, "text": {"type": "string", "minLength": 8, "maxLength": 400}, "evidence": {"enum": ["video", "audio", "transcript", "screenshot", "page", "owner"]},
+  "quote": {"type": "string", "maxLength": 90}, "confidence": {"enum": ["low", "medium", "high"]},
+  "engine": {"enum": ["supported", "minor", "new_feature", "impractical", "unknown"]}}}},
+ "timeline": {"type": "array", "maxItems": 40, "items": {"type": "object", "additionalProperties": false, "required": ["start", "end", "purpose", "event", "evidence"], "properties": {
+  "start": {"type": "number", "minimum": 0}, "end": {"type": "number", "minimum": 0}, "purpose": {"type": "string", "maxLength": 80}, "event": {"type": "string", "maxLength": 200}, "new_information": {"type": "string", "maxLength": 200},
+  "question_opened": {"type": "string", "maxLength": 200}, "question_answered": {"type": "string", "maxLength": 200}, "emotion": {"type": "string", "maxLength": 80}, "visual_change": {"type": "string", "maxLength": 200},
+  "technique": {"type": "string", "maxLength": 80}, "expectation": {"type": "string", "maxLength": 200}, "surprise": {"type": "string", "maxLength": 200}, "improvement": {"type": "string", "maxLength": 200},
+  "curiosity": {"type": "integer", "minimum": -2, "maximum": 2}, "evidence": {"enum": ["video", "audio", "transcript"]}}}},
+ "techniques": {"type": "array", "maxItems": 10, "items": {"type": "object", "additionalProperties": false, "required": ["id", "confidence"], "properties": {
+  "id": {"type": "string", "pattern": "^[A-Z]{3,4}_\\d{3}$"}, "note": {"type": "string", "maxLength": 200}, "confidence": {"enum": ["low", "medium", "high"]}}}},
+ "metrics": {"type": "array", "maxItems": 8, "items": {"type": "object", "additionalProperties": false, "required": ["name", "value", "seen_on", "source"], "properties": {
+  "name": {"enum": ["views", "likes", "comments", "shares"]}, "value": {"type": "integer", "minimum": 0}, "seen_on": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}, "source": {"type": "string", "minLength": 3, "maxLength": 120}, "confidence": {"enum": ["low", "medium", "high"]}}}},
+ "owner": {"type": "object", "additionalProperties": false, "properties": {
+  "interest": {"type": "number", "minimum": 0, "maximum": 10}, "hook": {"type": "number", "minimum": 0, "maximum": 10}, "story": {"type": "number", "minimum": 0, "maximum": 10}, "narration": {"type": "number", "minimum": 0, "maximum": 10},
+  "animation": {"type": "number", "minimum": 0, "maximum": 10}, "ending": {"type": "number", "minimum": 0, "maximum": 10}, "next_episode": {"type": "boolean"}, "watch_again": {"type": "boolean"}, "would_share": {"type": "boolean"},
+  "favourite": {"type": "string", "maxLength": 300}, "boring": {"type": "string", "maxLength": 300}, "stopped_because": {"type": "string", "maxLength": 300}, "stayed_because": {"type": "string", "maxLength": 300}, "technique": {"type": "string", "maxLength": 80}, "notes": {"type": "string", "maxLength": 600}}}
+}}

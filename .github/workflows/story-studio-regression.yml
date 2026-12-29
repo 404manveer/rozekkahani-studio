@@ -1,0 +1,43 @@
+name: Story Studio offline regression
+on:
+  push:
+    branches: [experiment/evening-story-studio, experiment/dynamic-episodes, experiment/story-research-engine, experiment/studio-reliability]
+    paths: [.github/workflows/story-studio-regression.yml, 'mystery/studio*', 'mystery/*.py', 'mystery/tests/**', 'research_engine/**', deploy/worker-next.js, 'tests/**']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Worker regression
+        run: node tests/test_worker_evening.mjs
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libcairo2 fonts-dejavu-core fonts-freefont-ttf
+          python -m pip install -q pytest jsonschema requests -r mystery/requirements.txt
+      - name: Evening tests
+        run: |
+          python -m pytest mystery/tests research_engine/tests -q
+          node --no-warnings tests/test_worker_studio.mjs
+          node --no-warnings tests/test_worker_research.mjs
+      - name: General tests
+        if: always()
+        run: |
+          test -f qa_video.py || cp engine_patch/qa_video.py qa_video.py
+          mkdir -p assets/outro
+          cp engine_patch/outro/*.png assets/outro/
+          python -m pytest tests -q
+      - name: Asset registry
+        if: always()
+        run: python -m assetlib.cli validate

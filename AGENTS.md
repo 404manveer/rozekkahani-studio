@@ -36,7 +36,7 @@ This repo makes a daily Hindi kids' cartoon Reel. The owner approves every post 
 
 ## Evening mystery serial (owner's rules, 2026-12-25)
 - Code: `mystery/`. Jobs: `.github/workflows/evening-reel.yml` (makes it, 5:30 PM India time) and `post-evening.yml` (posts it, 7:00 PM). Bot code: `deploy/worker-next.js`, commands `/evening on | off | now | skip`.
-- Every story is a serial of 4 or 5 parts. Every part must pass `python mystery/check.py story.json`: RETENTION-001 to 006 (hook, reveals, contrast, urgency, proof, clue, cliffhanger, at least 3 turning points), SCENE, SCARE and SAFE rules. A story that fails goes back to the writer and is never drawn.
+- The finished story decides the number of parts (owner, 29 Dec 2026; before: always 4 or 5). One part is a complete story. Every part must pass `python mystery/check.py story.json`: RETENTION-001 to 006 (hook, reveals, contrast, urgency, proof, clue, cliffhanger, at least 3 turning points), SCENE, SCARE and SAFE rules. A story that fails goes back to the writer and is never drawn.
 - Scary is wanted; blood, wounds, gore, suicide and abuse are never allowed.
 - The evening ending is `mystery/endcard.py` (red moon, next part, tomorrow 7 PM, follow). The Magical Night card stays for the morning stories only.
 - A part counts as told only after it was really posted (`evening-state` branch). A reel that fails `mystery/qa_evening.py` waits for the owner's tap.
@@ -51,3 +51,15 @@ This repo makes a daily Hindi kids' cartoon Reel. The owner approves every post 
 - The old page name must not appear anywhere. Job `Clean old page name` lists (and with "apply" changes) old Facebook texts.
 - Morning: the bot writes the story at 5:00 AM (retries every 10 minutes if Gemini is busy), the video is ready about 6:15 and is posted at 7:00 AM India time. `director/publish_gate.py` decides what stops it: a wrong picture, a broken video, no closing card, slideshow. Unchecked points and small motion details are only noted.
 - V2 videos may post themselves since 27 Dec 2026 (the owner wants the reel at exactly 7:00). Switch V2 off with the repo variable USE_V2=false.
+
+## Evening Story Studio V2 (experiment, 29 Dec 2026)
+- Code `mystery/studio*.py`, rules in `mystery/studio_rules.json` (the only place for story rules, scores and story types). Read the README section first.
+- Who wrote any version of a story never approves it. A "no" is final for that version: never ask another reviewer instead. A safety refusal is never sent to another writer.
+- Claude only reviews, only by subscription, only with a fresh usage reading. Never an Anthropic API key.
+- Unpublished stories never go into the repository, logs or readable artifacts. The studio has no way to publish; connecting it needs the owner's approval.
+- Never plan a number of episodes before the story is finished, never fill a story up to reach one. Change limits only in `episodes`, story types only in `story_types` of studio_rules.json.
+
+## Story research (experiment, 29 Dec 2026)
+- When the owner shares a reel to learn from, asks for research, or asks what we learned: read `skills/story-researcher/SKILL.md` first and use `python -m research_engine`.
+- Techniques yes, stories no. Never store transcripts, plots or private research in this public repository. Never invent observations, numbers or times; the import refuses them.
+- One good reel changes no permanent rule. `proven` needs our own numbers.

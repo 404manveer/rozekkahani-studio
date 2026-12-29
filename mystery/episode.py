@@ -78,7 +78,7 @@ def merge(l,m):
     elif m["plan"] and l["plan"]["id"]==m["plan"]["id"] and m.get("next_plan"): l["next_plan"]=m["next_plan"]
     return l
 def readable(st):
-    se=st["series"]; return f"📖 {st.get('series_title') or st['title']}\nPart {se['part']}/{se['of']}: {st['title']}\n\n"+"\n".join(f"{x['n']}. "+" ".join((f"{v['who'].title()}: " if v['who']!='narrator' else "")+v["text"] for v in (x["voices"] if isinstance(x['voices'][0],dict) else [dict(who='narrator',text=x['narration'])])) for x in st["shots"])
+    se=st["series"]; return f"📖 {st.get('series_title') or st['title']}\n"+(f"Part {se['part']}/{se['of']}: " if se['of']>1 else "")+f"{st['title']}\n\n"+"\n".join(f"{x['n']}. "+" ".join((f"{v['who'].title()}: " if v['who']!='narrator' else "")+v["text"] for v in (x["voices"] if isinstance(x['voices'][0],dict) else [dict(who='narrator',text=x['narration'])])) for x in st["shots"])
 if __name__=="__main__":
     cmd,sp=sys.argv[1:3]; s=load(sp)
     if cmd=="pick": st=brand(pick(s,"--skip" in sys.argv)); json.dump(st,open(sys.argv[3],"w",encoding="utf-8"),ensure_ascii=False,indent=1); save(sp,s); print("today:",st["title"],st["series"]["part"],"/",st["series"]["of"])
