@@ -20,6 +20,8 @@ The ghost or monster is real. Never "it was only a person".
 
 No blood, wounds, gore, suicide or abuse. No like, share or tag bait. Only our own original stories.
 
-## Not in the code yet
+## In the code
 
-`mystery/writer.py`, `mystery/validate_retention.py` and `mystery/studio_rules.py` still ask for a lesson or a silent white lady, and do not check the points above. Change them next, then make one test reel for the owner before any rule is called working.
+The evening writer (`mystery/writer.py`) asks for these rules and `mystery/validate_style.py` checks what code can check. A check cannot tell whether a story is frightening or makes sense: the owner judges that on a test reel.
+
+Not changed yet: the Story Studio prompts (`mystery/studio_rules.json`) and the morning story, which the live bot writes.
