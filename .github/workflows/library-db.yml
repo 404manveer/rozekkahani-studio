@@ -1,0 +1,48 @@
+name: Character library check
+# Run by hand. The first run copies the old character-library branch into the private database.
+# Every run then loads the library from the database, checks it and proves that saved characters are reused.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+      STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install -q jsonschema pillow
+      - name: Copy the old branch into an empty database
+        run: |
+          set -euo pipefail
+          if ! git fetch -q --depth 1 origin character-library 2>/dev/null; then echo "no old branch"; exit 0; fi
+          mkdir "$RUNNER_TEMP/old"
+          git archive FETCH_HEAD library | tar x -C "$RUNNER_TEMP/old"
+          cp -r library "$RUNNER_TEMP/clean"
+          if python -m assetlib.sync pull | grep -q "no saved library yet"; then
+            cp -r "$RUNNER_TEMP/old/library/." library/
+            python -m assetlib.cli validate
+            python -m assetlib.sync push
+          else
+            echo "the database already has a library: not copied again"
+          fi
+          rm -rf library && cp -r "$RUNNER_TEMP/clean" library
+      - name: Load from the database and check
+        run: |
+          set -euo pipefail
+          python -m assetlib.sync pull
+          python -m assetlib.cli validate
+          if [ -d "$RUNNER_TEMP/old" ]; then
+            cmp "$RUNNER_TEMP/old/library/registry.json" library/registry.json
+            diff -r "$RUNNER_TEMP/old/library/assets" library/assets
+            echo "PASS: the database copy is the same as the old branch"
+          fi
+          python -m assetlib.sync check
+          echo "PASS: every saved character is reused"

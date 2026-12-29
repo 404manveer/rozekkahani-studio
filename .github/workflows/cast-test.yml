@@ -15,7 +15,7 @@ on:
         type: boolean
 
 permissions:
-  contents: write      # only for the branches character-library and qa-reports
+  contents: write      # only for the branch qa-reports
 
 jobs:
   cast-test:
@@ -54,6 +54,10 @@ jobs:
           nproc; free -g
 
       - name: Load the character library
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
         run: |
           pip install -q jsonschema pillow
           bash assetlib/sync.sh pull
@@ -77,6 +81,10 @@ jobs:
           echo "STORY=out/story_cast.txt" >> "$GITHUB_ENV"
 
       - name: Save the library
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
         run: bash assetlib/sync.sh push "characters after the test ${{ github.run_id }}"
 
       - name: Send the characters to Telegram
