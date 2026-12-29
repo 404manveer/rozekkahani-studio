@@ -1,1 +1,188 @@
 # Dadi Ki Kahani studio
+
+Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, then read [AGENTS.md](AGENTS.md) for production rules and [the director guide](skills/video-director/SKILL.md) before changing scripts, animation or QA.
+
+**Reliability work — 29 Dec 2026.** This branch (`experiment/studio-reliability`) contains the corrections of the engineering audit: [what was wrong and what guards it now](mystery/AUDIT.md). **Branch status.** Story Studio V2 works on this branch with its own private store, reserve and Telegram commands. Production (main, both daily pipelines and the live bot) is unchanged. Nothing here can publish.
+
+## Why we are changing evenings
+
+The owner reports viewers often leave within ten seconds. Test stronger openings, earlier visual evidence and natural Hindi. Keep added spending at ₹0, preserve Claude capacity for coding and build reusable animation in code. Judge changes against actual retention at 10 seconds, completion, comments and return viewers. An AI review cannot predict these metrics reliably.
+
+## Production map
+
+| Stage | Where to look | What happens |
+| --- | --- | --- |
+| Scheduling and controls | [Cloudflare Worker](deploy/worker-next.js) | Telegram controls, scheduling and Actions dispatch. Evening commands include /evening on, off, now and skip. |
+| Morning cartoon | [Morning workflow](.github/workflows/make-video.yml), director/, scripts/ | Story and shot planning, images and character assets, rendering, video QA and publishing gates. Keep the morning magical-night ending separate. |
+| Evening writing | [Writer](mystery/writer.py), [queue](mystery/episode.py) | Gemini plans a four or five part series and writes parts using prior events. Existing reserve targets five evenings, up to two parts written per day. |
+| Evening checks | [Story checks](mystery/check.py) | Validate retention, scenes, scare and safety before rendering. No blood, wounds, gore, suicide or abuse. |
+| Evening video | [Render job](.github/workflows/evening-reel.yml), mystery/engine.py, mystery/rig.py | Hindi speech and timing drive code-drawn scenes, acting, lighting and camera. Render with FFmpeg, run mystery/qa_evening.py and provide Telegram preview. Scheduled for 5:30 pm India time. |
+| Publishing | [Evening post job](.github/workflows/post-evening.yml) | Scheduled for 7 pm India time. Respect QA, owner controls and platform switches. Only confirmed posts advance state.json on evening-state. |
+
+## Story Research Engine (experiment)
+
+Learns techniques from reels the owner likes, his ratings and our own numbers, and briefs the writers with them. Off by default (`research: on` in .github/studio.request, or STORY_RESEARCH=on). Everything about it: [research_engine/README.md](research_engine/README.md), daily work: [DAILY_GUIDE.md](research_engine/DAILY_GUIDE.md), for agents: [skills/story-researcher](skills/story-researcher/SKILL.md). It shares the private database with the studio and cannot publish anything.
+
+## Evening Story Studio V2 (experiment)
+
+```text
+write (Gemini → Groq → Cloudflare) → code check → independent reviews → rewrite, at most 3 → approval of the WHOLE story
+→ as many episodes as the story needs (1 to 8), text unchanged → shot scripts (live scene rules) → faithfulness check → private reserve
+```
+
+| File | Job |
+| --- | --- |
+| [studio_rules.json](mystery/studio_rules.json), [studio_rules.py](mystery/studio_rules.py) | One place for the permanent rules, scoring, story types and limits. Loaded by writers, reviewers and code checks |
+| [studio_providers.py](mystery/studio_providers.py) | One door to all providers: retries, pauses, cooldowns, own daily allowance, refusals |
+| [studio_flow.py](mystery/studio_flow.py) | The story's steps. Saves after every step and continues at the failed one |
+| [studio_policy.py](mystery/studio_policy.py), [studio_answers.py](mystery/studio_answers.py) | What blocks a story (one rule for every gate) and the strict readers for AI answers |
+| [studio_opening.py](mystery/studio_opening.py), [qa_opening.py](mystery/qa_opening.py) | The first ten seconds: checked in the script, measured in the finished film |
+| [pronounce.py](mystery/pronounce.py), [pronounce.json](mystery/pronounce.json) | What the Hindi voice really says: numbers, times, money, corrected sounds. Add wrong words to the list |
+| [studio_episodes.py](mystery/studio_episodes.py) | Decides the number of episodes from the finished story |
+| [studio_store.py](mystery/studio_store.py), [studio_schema.sql](mystery/studio_schema.sql), [studio_migrations](mystery/studio_migrations) | Private archive and reserve. Cloudflare D1, or a local SQLite file with the same SQL |
+| [studio_report.py](mystery/studio_report.py) | Telegram summary, Markdown and JSON report, comparison of versions |
+| [studio.py](mystery/studio.py) | Commands: refill, deliver, report, health, queue, requests, ask, status, cleanup |
+| [worker-next.js](deploy/worker-next.js) | /story… commands. Off until the bot has the D1 binding STUDIO_DB |
+| [story_studio.py](mystery/story_studio.py), [studio_run.py](mystery/studio_run.py) | First version. Its error types and network calls are still used; its own trial runner stays for comparison |
+
+### Who does what
+
+| Provider | Writes | Reviews | Own daily cap of the studio |
+| --- | --- | --- | --- |
+| Gemini Flash | first choice | never | 40 calls |
+| Groq GPT-OSS 120B | second | logic and mystery | 60 calls, 120,000 tokens (free limit 200,000) |
+| Cloudflare Llama 3.3 70B | third | Hindi audience | 2,500 neurons (10,000 free; the morning pictures need the rest) |
+| Claude Sonnet, subscription only | never | lead editor | 8 calls, only below 80% week / 70% five hours with a reading not older than 15 minutes |
+
+- A provider or model family that wrote **any** version of a story never reviews that story. No independent reviewer: the story waits and the owner is told.
+- The first reviewed draft goes to every eligible reviewer; none sees another's opinion. After a rewrite one independent lead checks every open point by its number. "Yes" without checking them is invalid. "No" always counts, even in bad form; nobody else is asked instead.
+- Approval needs: every reviewer's yes, at least 85/100 (`approval_threshold` or STUDIO_THRESHOLD), no critical problem (safety, plot hole, misleading hook, unsupported ending), no open major point, and a clean code check. Scores are editorial estimates and do not predict retention.
+- When wishes contradict each other the order is safety, logic, lead editor, language.
+- Temporary trouble (429, 5xx, timeout, no connection, broken JSON): at most 3 tries with growing random pauses, then a cooldown and the next writer. Login or setup errors: no retry. A safety refusal stops the story; it is never sent to another writer.
+- `ANTHROPIC_API_KEY` is not used anywhere in the studio.
+
+### Story types
+
+Evening rotation, one step after each finished story (not after each episode): **Horror → Mystery → Suspense → Psychological twist → Interactive** (`story_types` in studio_rules.json, slot evening). Interactive stories hide fair clues and ask viewers to predict or judge in every episode; the story is always finished before, so no text may claim that comments control it. **Emotional** stories (relationships, sacrifice, regret, unexpected kindness) belong to the morning: Sunday, Monday and Wednesday in `GENRES` of worker-next.js, on this branch only until the bot is deployed.
+
+### Dynamic episodes (29 Dec 2026)
+
+The writer never hears about episodes. After approval ONE AI answer marks the natural scenes: where they start, what is new, which questions open and close, what proves it. Python does the rest ([studio_episodes.py](mystery/studio_episodes.py)):
+
+- It tries every possible cut and takes the cheapest: each episode costs 10 points, an ending without curiosity, a very uneven length, an episode that answers nothing and a series longer than five cost extra. So few, strong episodes win, and the report says what a smaller number would have lost.
+- An episode is only allowed with its own new reveal, contrast, urgency and proof, 95 to 235 story words (205 is comfortable) and, unless it is the last, an open question. The proof must be found word for word in the text. A repeated reveal does not count.
+- Weak scenes are merged into strong ones. If no cut is good, the story goes back to the writer with the reason (for example "only 2 new reveals for 690 words") and is reviewed again. Nothing is ever filled up.
+- The analyst names the central question. It must be answered, and a clue for the answer must be visible before (optional only for emotional stories). Horror and psychological stories may leave one small extra question open (`open_ending`).
+- One episode means a complete story: no "Part", no "next episode". The last episode never has a cliffhanger.
+- Safeguards in `episodes` of studio_rules.json: at most 8 episodes, story 110 to 1,100 words. Seconds are estimates (2.9 words a second plus 0.55 s per shot, measured with the real voice, one reel speaks at most about 165 words); a measured value can be stored as `words_per_second` in the table meta.
+- No new table: plan and checks are saved in the story record. Stories with four or five parts made earlier work unchanged. The live writer, the live queue, the checks and the evening workflow on this branch also accept 1 to 6 or 8 parts.
+- Ghost shots are now only demanded in horror (`scares` of the story type); scripts without that field keep the old rule.
+
+**A new story type** is one entry in `story_types`: brief, slot (evening or morning), hook, emotional_goal, pacing, reveals, ending, boundary, ask, scares, open_ending, safety. Rotation, prompts and checks read it from there.
+
+### Life of a story
+
+working → paused (continues by itself) or held (needs a person) or rejected (revision limit; the owner may still approve if nothing critical is open) → ready → published. An episode counts for the reserve only when its story is approved **and** its shot script passes `check.problems`. Target: 7 evenings; new work starts only below that. One job at a time (lease), every save checks the version, ideas and episode texts are unique. `take` reserves the next episode, `confirm` marks it published only for the job that took it. If a job dies in between, the episode becomes "unclear" and the owner must say whether it was posted.
+
+### Telegram
+
+/storyreview [ID] · /storydraft · /storyfinal · /storycompare · /storyqueue · /storyhealth · /storyretry · /storyapprove · /storyreject [ID] wish · /storyregenerate · /storyusage. Owner only. Each decision is stored once and carried out by the next studio run. Sending back or dropping asks first. The bot and the studio job both refuse to approve past a critical problem.
+
+### Private store: setup by the owner, once
+
+1. Cloudflare → D1: create `dadi-story-intelligence` (free plan; research uses the same database).
+2. Cloudflare → API tokens: create a token with only **D1 Edit** for this account. Save it in GitHub as the secret STUDIO_D1_TOKEN.
+3. GitHub → Actions variables: STUDIO_D1_ID = the database id.
+4. Later, for the bot commands: Worker settings → bindings → D1, name STUDIO_DB. Then deploy worker-next.js. This changes the live bot, so it needs approval.
+
+Without steps 1–3 a run keeps its archive in a temporary file and deletes it only after Telegram has accepted the full report; otherwise the job fails visibly. Usage counts also start at zero in every run, so D1 is recommended before regular work. Old texts: rejected 45 days, paused 30, published 180 (`retention_days`), removed only by `cleanup --really`; titles and ideas stay so nothing is written twice. Recovery: D1 Time Travel (7 days on the free plan).
+
+### Running it
+
+A push that changes `.github/studio.request` on this branch starts [one private run](.github/workflows/story-studio-run.yml). `after: horror` in that file means the next story is a mystery. Logs show only steps, provider names and scores. The report goes only to the owner's Telegram chat. The studio does not work from 4:15 to 7:15 AM and 5:15 to 7:15 PM India time unless `--anyway` is given.
+
+### Live test evidence, 29 Dec 2026
+
+[Run 1](https://github.com/404manveer/rozekkahani-studio/actions/runs/52377676667) (mystery, before dynamic episodes): Gemini wrote, Groq gave 19/100 and Cloudflare 88/100; after two rewrites Cloudflare approved with 88 (Groq's two answers were unusable, Claude was skipped by the usage protection). The first scene script went from 23 to 21 to 1 rule problem and was then **held**, so no episode reached the reserve. Gemini timed out eight times, answered 503 four times and reached its daily limit once. Fixed afterwards: mistakes 57, 58, 60.
+
+### Going live and rolling back
+
+Not connected yet: schedule, publishing from the reserve, and the bot binding. Before that: owner approval, a private sample video, and stories of the live queue finish first. Rollback of the experiment is deleting the branch; production never reads from it. After the bot is deployed, removing the STUDIO_DB binding switches the commands off again.
+
+## Editorial rules for the next integration
+
+- Make the first ten seconds understandable to someone joining mid-series. Open on a concrete event. Give an early clue before adding backstory.
+- For each part identify a new reveal, contrast, urgency with a consequence, and visible proof. Show the evidence on screen. A deadline without a consequence needs revision.
+- Use natural spoken Hindi. For mysteries, give viewers enough evidence to make a choice. An occasional question such as “अगर आप रघु की जगह होते, तो किसकी बात मानते और क्यों?” invites discussion. Predictions leave the approved ending intact.
+- Resolve a question in each episode. End intermediate parts on the next meaningful uncertainty. Pay off the central mystery in the finale.
+- Separately compare raw and normalized Hindi narration on the same lines before changing TTS. Found on 29 Dec 2026: numbers, times, money and abbreviations were read wrongly, and pehle, shehar, behan sounded like pahale, shahar, bahan. pronounce.py corrects them; the owner still has to confirm by ear.
+
+## Private integration check
+
+[Runner](mystery/studio_run.py) · [Provider tests](mystery/tests/test_studio_run.py) · [Branch workflow](.github/workflows/story-studio-check.yml)
+
+Gemini writes the full draft, applies feedback and proposes episode boundaries only after approval. The runner cuts the exact approved text at unique start markers. It rejects incomplete beats, missing cliffhangers, a cliffhanger on the finale or reordered boundaries. This produces an editorial plan, not renderable shot JSON.
+
+Reviewer order is **Claude Code Sonnet → Groq GPT-OSS 120B → Cloudflare Llama 3.3 70B**. The private runner enables panel=True on the initial draft. Revisions use the first eligible reviewer only, limiting the total to six successful reviews per story. Missing credentials skip that provider. Temporary outages and rate limits trigger fallback. A rejection goes back to Gemini. Invalid responses and authentication failures pause for investigation.
+
+- Use only free-tier projects with billing disabled. STUDIO_FREE_ONLY_CONFIRMED is an operator assertion, not a billing API. The runner cannot inspect paid settings. Do not enable extra usage.
+- GitHub secrets used by the experiment are GEMINI_API_KEY, CF_ACCOUNT_ID and CF_API_TOKEN. GROQ_API_KEY is optional. Store secrets only in Actions settings. Never put credentials in prompts, issues or Git.
+- For Claude, use the official Claude Code CLI with a subscription token from `claude setup-token`. Save it as the CLAUDE_CODE_OAUTH_TOKEN secret. Set the repository variable STUDIO_CLAUDE_ENABLED to yes after disabling paid extra usage. The child process receives a temporary home, no tools, one turn and no Anthropic API key.
+- Supply fresh Claude Code status-line data. Locally, set STUDIO_USAGE_FILE to a private absolute path and pipe status-line JSON to `python -m mystery.studio_run --capture-usage` from the repo root. This stores weekly and session percentages, collection time and earliest reset only. For Actions, sync only that small JSON to STUDIO_USAGE_JSON (repository variable). Use the optional local helper below to sync automatically. Missing, expired or older-than-15-minute readings skip Claude. This protects coding capacity but can leave fallback reviewers handling unattended jobs.
+- A push changing this workflow on the experiment branch runs offline tests followed by one private mystery trial. No posting or scheduled trigger. The output is deleted on exit and only stages, reviewer names, counts and sanitized status appear in the logs. Manual dispatch depends on workflow availability on the default branch.
+- Local command after setting the free-only credentials and STUDIO_FREE_ONLY_CONFIRMED=yes is `python -m mystery.studio_run --last-completed horror --output /tmp/evening.private.json`. Choose a new private path outside Git. The runner refuses overwrite. Exit 0 means plan ready, 2 means a held result, 1 means a provider or validation failure. Keep unpublished drafts private.
+
+
+### Test evidence on 28 December 2026
+
+- [Live private trial](https://github.com/404manveer/rozekkahani-studio/actions/runs/52155373073) passed 32 isolated tests. The first Gemini model returned HTTP 503. A second Gemini model wrote the story, Cloudflare reviewed it, and the planner returned four parts. No story text was retained for human review. This verifies the integration, not the quality of the story or audience retention.
+- [Rejection trial](https://github.com/404manveer/rozekkahani-studio/actions/runs/52155088733) stopped after four Cloudflare rejections. The nonzero exit prevented downstream rendering. No reviewer shopping.
+- Claude completed four live reviews in the December 29 rerun. [Three-provider check](https://github.com/404manveer/rozekkahani-studio/actions/runs/52370538829) returned three valid decisions on a fixed Hindi story. Install groq==1.7.0 locally for Groq. The isolated reviewer check can also be triggered by changing .github/reviewers-check.request on this branch. Keep the reviewer order even when those credentials are absent.
+- [Full regression run](https://github.com/404manveer/rozekkahani-studio/actions/runs/52155452309) passed 73 evening tests (including the 32 isolated tests), 120 general tests, Worker checks and asset validation.
+- [Offline regression workflow](.github/workflows/story-studio-regression.yml) runs the full evening and general test suites, Worker checks and asset validation without provider credentials. It stages the same QA script the production engine uses.
+
+### Optional automatic usage sync on the coding computer
+
+Run from this experiment branch with Python 3.10+ and GitHub CLI installed. Use the same Claude Pro account as the repository token. Check that gh is signed into the correct account with permission to set Actions variables.
+
+```sh
+gh auth status
+python mystery/usage_sync.py --install
+```
+
+Restart Claude Code and use it normally. Its first response may supply both usage windows. Look for “Studio synced”. The global status-line helper runs across projects, including work sessions. It sends only the five-hour and weekly percentages, capture time and earliest reset to STUDIO_USAGE_JSON on 404manveer/rozekkahani-studio. Repository variables are not private secrets. Unchanged readings are throttled for five minutes. Inactive Claude sessions do not refresh. Actions reads the latest variable at run start. Stale data skips Claude. Sync does not trigger a review.
+
+The installer backs up existing settings and refuses to replace a custom status line. If already customized, pipe a copy of the status-line JSON into the helper with no arguments alongside your existing command. To uninstall, run `python mystery/usage_sync.py --remove` with the same Python interpreter and restart Claude Code. Delete the GitHub variable separately or let the snapshot expire.
+
+Run `python -m pytest mystery/tests/test_usage_sync.py -q` to test with simulated GitHub CLI responses. Local installation and live subscription calls still require owner verification.
+
+### Enabling Claude as first reviewer
+
+1. With paid extra usage disabled, run `claude setup-token` on your own machine. Store its output as a GitHub Actions secret named `CLAUDE_CODE_OAUTH_TOKEN`. Never send the token in chat. No Anthropic API key is required.
+2. Set the Actions variable `STUDIO_CLAUDE_ENABLED` to `yes`. Feed the CLI status-line snapshot described above into `STUDIO_USAGE_JSON`. The expected fields are weekly and session (percentages), at (capture time in Unix seconds) and expires (earliest reset in Unix seconds). Use actual readings only. The token alone does not enable unmetered calls.
+3. To include Groq in the first round, add the `GROQ_API_KEY` secret for plot review and fallback. Cloudflare is already available as the third choice.
+4. Run the private check from the experiment branch and confirm the reviewer shown in the log. Compare Claude usage before and after. No production queue changes are required.
+
+## Open work
+
+1. Owner: private store token (above). Until then the reserve does not survive a run.
+2. Schedule and publisher for the reserve; private sample video from a studio script; approval.
+3. Real retention numbers: the table `performance` exists, nothing fills it yet.
+4. Deploy the bot (story commands and the new morning story types) after approval.
+
+## Verification and handoff
+
+Run from the repository root. The first command uses fakes and needs no AI keys.
+
+```sh
+python -m pytest mystery/tests/test_studio_flow.py mystery/tests/test_studio_episodes.py mystery/tests/test_story_studio.py mystery/tests/test_studio_run.py -q
+python -m pytest mystery/tests -q
+node tests/test_worker_evening.mjs
+python -m pytest research_engine/tests -q
+node --no-warnings tests/test_worker_studio.mjs     # Node 22
+node --no-warnings tests/test_worker_research.mjs
+python -m pytest tests -q
+python -m assetlib.cli validate
+```
+
+For video work also follow [MISTAKES_AND_FIXES.md](MISTAKES_AND_FIXES.md). Update this README with each architecture change. Record what runs in production, what remains experimental, the test evidence and the next unresolved dependency. Never copy secrets or unpublished scripts into this document.

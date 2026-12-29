@@ -37,8 +37,8 @@ def check(st):
     if not k or not c.get("evidence"): f("RETENTION-004", "no earlier clue supports the final reveal")
     elif r and k >= r: f("RETENTION-004", f"the clue (shot {k}) must come before the final reveal (shot {r})")
     elif isinstance(k, int) and 1 <= k <= n and c["evidence"] not in sh[k-1].get("narration", "") + " " + sh[k-1].get("action", ""): f("RETENTION-004", f"the clue '{c['evidence']}' is not really said or shown in shot {k}")
-    se = st.get("series") or {}; of, p = se.get("of", 0), se.get("part", 0)               # 005 (owner, 2026-12-25): every story is a serial
-    if not isinstance(of, int) or not 4 <= of <= 5: f("RETENTION-005", "a story must have 4 or 5 parts")
+    se = st.get("series") or {}; of, p = se.get("of", 0), se.get("part", 0)               # 005 (owner, 2026-12-29): the finished story decides how many parts it needs; one part is a complete story
+    if not isinstance(of, int) or not 1 <= of <= 8: f("RETENTION-005", "a story has 1 to 8 parts")
     else:
         pl = se.get("parts") or []
         if len(pl) != of or any(not str(x.get("reveal", "")).strip() for x in pl): f("RETENTION-005", f"plan all {of} parts now, each with its own reveal")

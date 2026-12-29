@@ -55,7 +55,7 @@ def used_words(history,n=4):
     "title words of the last serials, so the next one does not feel like the same story again"
     return {w for h in history[-n:] for w in re.findall(r"[\u0900-\u097F]+",h.split(":")[0]) if len(w)>3}
 def plan_series(history):
-    p=f"""You are the head writer of short Hindi horror-mystery serials for Instagram and Facebook Reels. Plan ONE new, original serial of 4 or 5 parts (about one minute each, one part a day).
+    p=f"""You are the head writer of short Hindi horror-mystery serials for Instagram and Facebook Reels. Think of ONE new, original story, complete with its ending. Then plan it in as few parts as it really needs (about one minute each, one part a day): one strong incident is 1 part, a mystery with several clues 2 to 4, only a rich story more, never more than 6. Never stretch it.
 It must be clearly different from everything already told:
 {chr(10).join('- '+h for h in history[-40:]) or '- (nothing yet)'}
 The title must not use these words again: {', '.join(sorted(used_words(history))) or '-'}. The main place must also be a new one (a forest path, a village lane, a dry well, an old rest house...), not the place of the last serial.
@@ -72,7 +72,7 @@ The last part has no "cliffhanger"."""
         d=ask(p+err,1.0); F=[]
         if not isinstance(d,dict): continue
         c=d.get("cast") or {}; ps=d.get("parts") or []
-        if not 4<=len(ps)<=5: F.append("4 or 5 parts are needed")
+        if not 1<=len(ps)<=6: F.append("1 to 6 parts are possible")
         if not 2<=len(c)<=6 or any(v.get("type") not in VS.TYPES for v in c.values()) or "narrator" in c: F.append("cast must be 2 to 6 people with allowed types")
         for x in ps[:-1]:
             if not x.get("cliffhanger"): F.append(f"part {x.get('part')} needs a cliffhanger")
@@ -94,7 +94,7 @@ Cast (use these names; you may leave some out, never add new ones): {json.dumps(
 Whole plan: {json.dumps(ps,ensure_ascii=False)}
 Already told: {told or '(this is the first part)'}
 This part: {json.dumps(x,ensure_ascii=False)}
-{"This is the LAST part: answer every open question, end in peace; the last shot has purpose 'end' and is not a cliffhanger." if last else "The LAST shot has purpose 'cliffhanger', asks the open question (with a ?) and has scene.scare = true. Do not answer it."}
+{"This is the COMPLETE story in one reel: leave out 'Part X/Y' in the caption and end it; the last shot has purpose 'end'." if of==1 else "This is the LAST part: answer every open question, end in peace; the last shot has purpose 'end' and is not a cliffhanger." if last else "The LAST shot has purpose 'cliffhanger', asks the open question (with a ?) and has scene.scare = true. Do not answer it."}
 {"" if part==1 else "New viewers arrive every day: within the first three shots, remind them in a few words who is who and what is at stake, without a boring recap."}
 
 {TOOLBOX}

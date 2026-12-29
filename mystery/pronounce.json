@@ -1,0 +1,20 @@
+{
+ "_": "words = how a word is written -> how it is said (only for the voice). sounds = corrections of the phonetic text, in this order.",
+ "words": {
+  "वह": "वो",
+  "यह": "ये",
+  "Dr.": "डॉक्टर",
+  "Dr": "डॉक्टर",
+  "डॉ.": "डॉक्टर",
+  "CCTV": "सी सी टी वी",
+  "PIN": "पिन",
+  "OTP": "ओ टी पी",
+  "WhatsApp": "व्हाट्सऐप",
+  "फॉलो": "फ़ॉलो"
+ },
+ "sounds": [
+  ["([ʌə])h(ə|(?=[ˌˈ]?[bcdfɡklmnprstʃʋjɾʈɖɟ]))", "ɛh\\2"],
+  ["ɛhə(?=[nɾlt]\\b)", "ɛhɛ"],
+  ["ɛhə([nɾlt][ˌˈ]?[aeiou])", "ɛh\\1"]
+ ]
+}
