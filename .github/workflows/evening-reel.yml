@@ -84,6 +84,10 @@ jobs:
         continue-on-error: true
         run: python mystery/qa_evening.py out/final.mp4 out/story.json out/qa.txt
 
+      - name: Measure the first ten seconds (a note only, it never stops the reel)
+        continue-on-error: true
+        run: python mystery/qa_opening.py out/final.mp4
+
       - name: Keep the reel for posting (3 days)
         uses: actions/upload-artifact@v4
         with:

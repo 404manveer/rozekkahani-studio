@@ -1,7 +1,7 @@
 name: Story Studio offline regression
 on:
   push:
-    branches: [experiment/evening-story-studio, experiment/dynamic-episodes, experiment/story-research-engine]
+    branches: [experiment/evening-story-studio, experiment/dynamic-episodes, experiment/story-research-engine, experiment/studio-reliability]
     paths: [.github/workflows/story-studio-regression.yml, 'mystery/studio*', 'mystery/*.py', 'mystery/tests/**', 'research_engine/**', deploy/worker-next.js, 'tests/**']
 permissions:
   contents: read

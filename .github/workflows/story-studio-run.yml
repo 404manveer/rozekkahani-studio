@@ -3,7 +3,7 @@ name: Evening Story Studio private run
 # It has no page, Instagram or YouTube keys and never writes to the repository or the live queue.
 on:
   push:
-    branches: [experiment/evening-story-studio, experiment/dynamic-episodes, experiment/story-research-engine]
+    branches: [experiment/evening-story-studio, experiment/dynamic-episodes, experiment/story-research-engine, experiment/studio-reliability]
     paths: [.github/studio.request]
 permissions:
   contents: read
@@ -37,7 +37,7 @@ jobs:
         env: {STUDIO_D1_ID: '', GEMINI_API_KEY: '', GROQ_API_KEY: '', CF_ACCOUNT_ID: '', CF_API_TOKEN: '', BOT_TOKEN: '', OWNER_CHAT_ID: '', STUDIO_D1_TOKEN: ''}
         run: |
           python -m pip install -q pytest groq==1.7.0
-          python -m pytest mystery/tests/test_studio_flow.py mystery/tests/test_studio_episodes.py mystery/tests/test_story_studio.py mystery/tests/test_studio_run.py -q
+          python -m pytest mystery/tests/test_studio_flow.py mystery/tests/test_studio_episodes.py mystery/tests/test_story_studio.py mystery/tests/test_studio_run.py mystery/tests/test_studio_reliability.py mystery/tests/test_studio_story.py mystery/tests/test_studio_chaos.py -q
           python -m pip install -q jsonschema && python -m pytest research_engine/tests -q
       - name: Prepare subscription CLI if enabled
         if: vars.STUDIO_CLAUDE_ENABLED == 'yes'
@@ -64,9 +64,12 @@ jobs:
             [ $round = 3 ] || { echo "Paused; the saved story continues later in this job"; sleep $((1800 * round + 60)); }
           done
           python -m mystery.studio health | grep -v '^[a-z]\{3\}-'
-          if [ $code = 3 ]; then python -m mystery.studio tell; fi
+          if [ $code = 3 ]; then python -m mystery.studio tell || true; fi          # an unfinished story: a copy of its state
           if [ "$STORY_RESEARCH" = on ] && [ -n "$STUDIO_D1_ID" ]; then
             for kind in daily weekly monthly; do python -m research_engine report $kind > /dev/null; done      # only into the private database
           fi
+          # Nothing is thrown away before the owner has it. With D1 it also waits there for the next run.
+          left=0; python -m mystery.studio deliver --tries 7 || left=$?
+          if [ $left != 0 ]; then echo "::error::The report was not delivered to Telegram"; exit 4; fi
           rm -f "$STUDIO_DB"
           exit $code
