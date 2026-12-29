@@ -973,8 +973,8 @@ async function studioButton(env, cq) {
 
 async function stQueue(env, chatId) {
   const rows = await stAll(env, "SELECT e.story_id,e.part,e.status,e.title,s.title AS series,s.genre FROM episodes e JOIN stories s ON s.id=e.story_id WHERE s.status='ready' AND e.status<>'published' ORDER BY s.seq,e.part");
-  const icon = { ready: "✅", publishing: "📤", unclear: "❓" }, stock = rows.filter(r => r.status === "ready").length;
-  let text = `🌙 Reserve (test): ${stock} of 7 evenings\n`, last = "";
+  const icon = { ready: "✅", publishing: "📤", unclear: "❓" }, lostAt = rows.findIndex(r => r.status === "unclear"), ready = rows.filter(r => r.status === "ready").length, stock = rows.filter((r, i) => r.status === "ready" && (lostAt < 0 || i < lostAt)).length;
+  let text = `🌙 Reserve (test): ${stock} of 7 evenings can be shown now\n` + (ready > stock ? `⛔ ${ready - stock} more wait behind an unconfirmed episode\n` : ""), last = "";
   for (const r of rows.slice(0, 40)) {
     if (r.story_id !== last) text += `\n${r.genre}: ${r.series} (${r.story_id})\n`;
     last = r.story_id;
@@ -994,15 +994,15 @@ async function stHealth(env, chatId) {
 }
 
 async function stUsage(env, chatId) {
-  const day = new Date(Date.now()).toISOString().slice(0, 10);
-  const rows = await stAll(env, "SELECT * FROM usage WHERE day=? ORDER BY provider", day);
+  const day = new Date(Date.now()).toISOString().slice(0, 10), google = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now()));
+  const rows = await stAll(env, "SELECT * FROM usage WHERE (provider<>'gemini' AND day=?) OR (provider='gemini' AND day=?) ORDER BY provider", day, google);       // every provider counts by its own day
   const [c] = await stAll(env, "SELECT value FROM meta WHERE key='claude_usage'");
   let claude = "not available";
   try {
     const u = JSON.parse(c.value), old = Date.now() / 1000 - u.at > 900;
     if (u.weekly !== undefined) claude = `week ${u.weekly}% (limit 80%), five hours ${u.session}% (limit 70%), read ${stAgo(u.at)}${old ? ". Too old, so Claude is skipped" : ""}`;
   } catch { /* no reading yet */ }
-  return sendMessage(env, chatId, "📊 What the studio itself used today (UTC day)\n" + (rows.map(r => `${r.provider}: ${r.calls} calls, ${Number(r.tokens_in) + Number(r.tokens_out)} tokens${r.provider === "cloudflare" ? `, about ${Math.round(r.neurons)} neurons` : ""}`).join("\n") || "nothing yet")
+  return sendMessage(env, chatId, "📊 What the studio itself used today\n" + (rows.map(r => `${r.provider}: ${r.calls} calls, ${Number(r.tokens_in) + Number(r.tokens_out)} tokens${r.provider === "cloudflare" ? `, about ${Math.round(r.neurons)} neurons` : ""}`).join("\n") || "nothing yet")
     + `\n\nClaude plan: ${claude}\nHow much free allowance Gemini, Groq and Cloudflare have left in total: not available (they do not tell us).`);
 }
 
@@ -1093,7 +1093,7 @@ async function researchText(env, chatId, text) {
       const [open] = await stAll(env, "SELECT id FROM research_sessions WHERE status='open' AND started>? LIMIT 1", rsNow() - 43200);
       const id = open?.id || `S${new Date(Date.now() + 19800000).toISOString().slice(0, 10).replaceAll("-", "")}-${await rsHash(String(Date.now()), 4)}`;
       if (!open) { await stRun(env, "UPDATE research_sessions SET status='closed',ended=? WHERE status='open'", rsNow()); await stRun(env, "INSERT OR IGNORE INTO research_sessions (id,objective,started) VALUES (?,?,?)", id, "Started in Telegram", rsNow()); }
-      return await sendMessage(env, chatId, `🔎 Research session ${open ? "is open" : "started"}.\nSend: /research <link of a reel>\nThen rate it. More: /researchpending /researchhook /researchsearch /researchtoday /researchweekly /researchlibrary /researchtrend /researchstats /researchsuggest /researchfeedback /researchadd`);
+      return await sendMessage(env, chatId, `🔎 Research session ${open ? "is open" : "started"}.\nSend: /research <link of a reel>\nThen rate it. More: /researchpending /researchhook /researchsearch /researchtoday /researchweekly /researchlibrary /researchtrend /researchstats /researchsuggest /researchfeedback /researchadd /researchresult`);
     }
     if (!cmd) {
       const found = rsLink(rest);
@@ -1132,6 +1132,16 @@ async function researchText(env, chatId, text) {
       }
       if (free) { await rsRate(env, id, free[1], null, free[2].trim()); n++; }
       return await sendMessage(env, chatId, n ? `✅ ${n} answer(s) saved.` : "How interesting was it for you?", n ? {} : rsScale(id));
+    }
+    if (cmd === "result") {
+      const names = ["retention_3s", "retention_10s", "avg_watch_seconds", "avg_percent", "completion", "replays", "views", "comments", "shares", "followers", "returning_viewers", "series_continuation"];
+      const [story, part, platform, metric, value, more] = rest.split(/\s+/), num = Number(String(value || "").replace("%", ""));
+      if (more || !/^[a-z0-9-]{3,40}$/.test(story || "") || !/^[1-8]$/.test(part || "") || !["facebook", "instagram", "youtube"].includes(platform) || !names.includes(metric) || !value || !(num >= 0)) {
+        return await sendMessage(env, chatId, "Like this, exactly as the app shows it:\n/researchresult hor-261229-1a2b3c 2 instagram retention_10s 61\n(story, episode, platform, measure, number)\n\nMeasures: " + names.join(", ") + "\nNumbers of different platforms are never compared with each other, because every platform counts a play in its own way.");
+      }
+      const day = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+      await rsJob(env, "result", "", JSON.stringify({ item: `${story}:${part}`, story, part: Number(part), platform, metric, value: num, day }));
+      return await sendMessage(env, chatId, `✅ Noted for ${story}, episode ${part}. The next research run checks and saves it.`);
     }
     if (["search", "hook"].includes(cmd)) return cmd === "search" && !rest ? await sendMessage(env, chatId, "Like this: /researchsearch evidence object") : await rsShow(env, chatId, cmd, 0, rest);
     if (["today", "weekly", "library", "trend", "stats", "pending", "suggest"].includes(cmd)) return await rsShow(env, chatId, cmd);
