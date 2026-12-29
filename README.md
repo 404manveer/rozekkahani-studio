@@ -8,7 +8,7 @@ Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, th
 
 - **No posting until the new story and script setup works** (owner). The owner turns the two Telegram switches off (`/autopilot off`, `/evening off`); the code does not do this by itself.
 - **The repository holds code and rules only.** No stories, scripts or story data. Stories and saved characters live in the private database (Cloudflare D1).
-- **Story style approved** for all story types: [docs/STORY_STYLE.md](docs/STORY_STYLE.md). The writer code does not follow it yet.
+- **Story style approved** for all story types: [docs/STORY_STYLE.md](docs/STORY_STYLE.md). The evening writer and its checks follow it (`mystery/validate_style.py`); not yet judged on a test reel. Studio prompts and the morning story are unchanged.
 
 | Part | State |
 | --- | --- |
@@ -26,8 +26,8 @@ Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, th
 
 ### Next, one step at a time
 
-1. Make the writer and the checks follow the approved story style.
-2. One test reel to the owner's Telegram only.
+1. One test reel to the owner's Telegram only (test runs keep no downloadable files and log no story text).
+2. The owner judges it; fix what is wrong.
 3. Connect the evening reel and the Telegram bot to the database, then remove `evening-state`.
 4. Choose a better Hindi voice from short samples.
 
