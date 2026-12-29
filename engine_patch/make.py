@@ -73,6 +73,8 @@ def main():
     if total > maxs: sys.exit(f"story is {total:.1f}s even at speed {speed}; the limit is {maxs:.0f}s: shorten the text")
     audio = [dict(path=p, src=os.path.relpath(p, rdir) if p.startswith(rdir) else p, start=round(t0 + (LEAD_FIRST if i == 0 else LEAD), 3), dur=round(L, 3))
              for i, ((p, L), (t0, t1)) in enumerate(zip(lens, spans)) if p]
+    json.dump([dict(shot=i, file=p, start=round(spans[i][0] + (LEAD_FIRST if i == 0 else LEAD), 3), words=len(sh_.get("text", "").split()))      # for the check that every line can be heard
+               for i, (sh_, (p, L)) in enumerate(zip(shots, lens)) if p or (sh_.get("text") and engine != "none")], open(out + ".voices.json", "w"))
     for a in audio:
         if not a["path"].startswith(rdir): dst = os.path.join(adir, os.path.basename(a["path"])); shutil.copy(a["path"], dst); a["src"] = os.path.relpath(dst, rdir)
     timing["narration_s"] = round(time.time() - t, 1)
