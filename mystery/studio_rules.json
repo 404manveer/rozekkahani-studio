@@ -20,8 +20,8 @@
   "urgency": "URGENCY: there is a meaningful reason to act now and to keep watching; something is lost otherwise.",
   "proof": "PROOF: evidence is shown by an object or an action, not explained by the narrator."
  },
- "opening": ["Start inside an interesting situation: no greeting, no introduction, no 'once upon a time'.", "The first line has at most 12 words and raises one concrete question.", "Within the first ten seconds (about 25 spoken words) show one physical clue and what the hero personally stands to lose.", "The hook must be honest: what it promises really happens in the story."],
- "language": ["Natural spoken Hindi in Devanagari, as people talk at home. No bookish or translated phrases.", "Short, emotional dialogue in quotes. No unnecessary explanation of what was just shown.", "Avoid words that are hard to say aloud. Correct grammar and gender."],
+ "opening": ["Start inside an interesting situation: no greeting, no introduction, no 'once upon a time'.", "The first line has at most 12 words and raises one concrete question.", "Within the first ten seconds (about 25 spoken words) show one physical clue and what the hero personally stands to lose.", "Before you write, think of five different first lines (an impossible object, a forbidden act, a wrong sentence, a choice, a contradiction) and use the most concrete one: a person, a thing and something that does not fit.", "No weather, no description of a place and no name list before something strange has happened.", "The hook must be honest: what it promises really happens in the story."],
+ "language": ["Natural spoken Hindi in Devanagari, as people talk at home. No bookish or translated phrases.", "Short, emotional dialogue in quotes. No unnecessary explanation of what was just shown.", "Avoid words that are hard to say aloud. Correct grammar and gender.", "Sentences for the ear: usually 5 to 9 words, never more than 18. One thought per sentence.", "Vary the beginnings of sentences. The storyteller never explains a feeling that a gesture already shows.", "Every person speaks differently: grandmother, child and guard do not use the same words."],
  "structure": [
   "The story is as long as its idea needs, no longer. One strong incident may need only 130 words; a mystery with many clues needs more. Never think about episodes while writing.",
   "Every scene brings information, action, emotion, evidence or a consequence. Cut everything else.",
@@ -29,7 +29,8 @@
   "The ending answers the central question with evidence the audience has already seen.",
   "No moral lesson, no meaningless jump scare, no forced twist, no stretching.",
   "Never an old plot with new names.",
-  "Remove every sentence that repeats what was already said, shown or felt."
+  "Remove every sentence that repeats what was already said, shown or felt.",
+  "The four principles are one chain: a REVEAL breaks what we believed (CONTRAST), therefore something must happen now (URGENCY), and an object or act makes it believable (PROOF)."
  ],
  "safety": ["Scary is wanted. Never blood, wounds, gore, weapons used on people, suicide, abuse, alcohol, religion, caste or real people.", "Original only: no retelling of films, books or known tales."],
  "focus": {
@@ -41,14 +42,34 @@
   "min_words": 110,
   "max_words": 1100,
   "opening_words": 12,
-  "min_dialogue_lines": 3
+  "min_dialogue_lines": 3,
+  "sentence_words": 18,
+  "average_sentence_words": 11
  },
  "banned_openings": ["एक बार की बात", "एक समय की बात", "बहुत समय पहले", "बहुत पुरानी बात", "एक था राजा", "नमस्ते", "दोस्तों", "आज की कहानी", "once upon"],
  "worn_phrases": ["रोंगटे खड़े", "दिल दहला", "सन्नाटा छा गया", "पैरों तले ज़मीन", "पैरों तले जमीन", "खून जम", "साँसें थम", "सांसें थम", "अचानक से", "तभी अचानक", "किसी ने सोचा भी नहीं"],
+ "stiff_words": ["तत्पश्चात", "अतः", "किंतु", "किन्तु", "परंतु", "परन्तु", "यद्यपि", "तथापि", "उपरांत", "अत्यंत", "अत्यन्त", "प्रतीत", "एवं", "तथा", "समक्ष", "वार्तालाप", "प्रस्थान", "भयभीत", "आश्चर्यचकित", "निःशब्द"],
+ "generic_words": ["कुछ", "नया", "नई", "अजीब", "रहस्य", "राज़", "सच", "सच्चाई", "बात", "चीज़", "पता", "चला", "चलता", "होता", "हुआ", "हुई", "बहुत", "डर", "डरावना", "डरावनी", "ख़तरा", "सबूत", "मोड़", "ट्विस्ट", "something", "new", "reveal", "twist", "danger", "mystery", "none"],
  "moral_phrases": ["इस कहानी से हमें", "हमें यह सीख", "हमें ये सीख", "शिक्षा मिलती", "सीख मिलती है", "नैतिक शिक्षा"],
  "bait": ["लाइक करें", "लाइक करो", "शेयर करें", "शेयर करो", "सब्सक्राइब", "फॉलो करें", "फ़ॉलो करें", "टैग करें", "like करें", "share करें", "subscribe"],
  "false_control": ["कमेंट तय", "कमेंट से तय", "आपके कमेंट से", "आपका कमेंट तय", "वोट से", "वोट करें", "आप तय करेंगे", "आप चुनेंगे", "अगला भाग आप", "अंत आप"],
  "question_examples": ["अगर आप उसकी जगह होते, तो क्या करते?", "आपके हिसाब से असली अपराधी कौन है?", "कहानी में एक सुराग छिपा था। क्या आपने उसे देखा?", "अगर आपके पास सिर्फ एक मौका होता, तो आप किसे बचाते?"],
+ "steps": {
+  "_": "How often one step may be repeated inside one story before the next decision is made.",
+  "repairs": 2,
+  "cuts": 2,
+  "shot_tries": 6,
+  "faith_rounds": 2,
+  "pauses": 12
+ },
+ "story_budget": {
+  "_": "The share of the free daily allowances that ONE story may use in its whole life. A usual story needs 15 to 35 questions. /storyretry adds half of it once more.",
+  "calls": 80,
+  "tokens": 600000,
+  "neurons": 5000,
+  "claude": 5,
+  "seconds": 14400
+ },
  "reserve": {
   "evenings": 7,
   "max_new_stories_per_run": 2,
@@ -63,6 +84,7 @@
  "story_types": {
   "horror": {
    "brief": "HORROR: a threat that seems impossible, dread that grows, and a human secret behind it.",
+   "central": "always",
    "slot": "evening",
    "hook": "A sign that something is here that cannot be here.",
    "emotional_goal": "Dread first, then unexpected pity or relief.",
@@ -77,6 +99,7 @@
   },
   "mystery": {
    "brief": "MYSTERY: one puzzling question, suspects with reasons, fair clues, and an answer that surprises but was provable.",
+   "central": "always",
    "slot": "evening",
    "hook": "A fact that contradicts another fact.",
    "emotional_goal": "Curiosity and the joy of guessing.",
@@ -91,6 +114,7 @@
   },
   "suspense": {
    "brief": "SUSPENSE: the audience knows the danger before the hero does, time runs out, and one hard decision settles it.",
+   "central": "always",
    "slot": "evening",
    "hook": "The audience sees the danger before the hero does.",
    "emotional_goal": "Tension and care for one person.",
@@ -105,6 +129,7 @@
   },
   "psychological": {
    "brief": "PSYCHOLOGICAL TWIST: memory, perception or an unreliable storyteller. The hero believes something about the past or about what they see; small physical details do not fit; the truth turns the first scene around. Play fair: the audience can see every detail that does not fit before the truth comes. Explain it by memory, guilt, fear, a trick or a hidden favour. Never 'it was only a dream', never make fun of illness.",
+   "central": "always",
    "slot": "evening",
    "hook": "A detail that the storyteller cannot explain.",
    "emotional_goal": "Unease, then a clear and kind understanding.",
@@ -119,6 +144,7 @@
   },
   "interactive": {
    "brief": "INTERACTIVE STORY: made for guessing along. In every quarter of the story stands one fair clue that attentive viewers can see before the hero does, two believable explanations compete, and the hero must take one real decision that viewers would argue about. The story itself is finished and answers everything; viewers predict and judge, they do not control it.",
+   "central": "always",
    "slot": "evening",
    "hook": "A clear scene with one thing that is wrong.",
    "emotional_goal": "The pleasure of having noticed it.",
@@ -133,6 +159,7 @@
   },
   "emotional": {
    "brief": "EMOTIONAL STORY: relationships, sacrifice, regret or unexpected kindness. Two people who matter to each other, something left unsaid, one act that costs something, and an object that proves the love. Feelings are shown by what people do, never announced. Hopeful at the end, never a lecture.",
+   "central": "optional",
    "slot": "morning",
    "hook": "A small act that nobody understands yet.",
    "emotional_goal": "Tenderness, regret, hope.",
@@ -146,6 +173,26 @@
    "safety": "No cruelty and no lecture."
   }
  },
+ "forms": {
+  "_": "HOW a story is told. Any form can be used with the genres named in it; the studio takes turns, so two stories in a row never feel the same.",
+  "storyteller": {"genres": "all", "brief": "Told by the storyteller from outside, close to one person."},
+  "first_person": {"genres": "horror mystery suspense psychological emotional", "brief": "The hero tells it himself: मैं. He only knows what he sees at that moment, and he does not say at the start how it ends."},
+  "hidden_clue": {"genres": "horror mystery suspense interactive", "brief": "The deciding clue is openly visible in the first quarter and looks unimportant. The ending shows exactly this clue again."},
+  "two_versions": {"genres": "mystery suspense psychological interactive", "brief": "Two people tell the same moment differently. One visible object shows who is wrong."},
+  "backwards": {"genres": "mystery suspense psychological emotional", "brief": "Begin with the strange final picture, then tell how it came to it. The last scene returns to that picture, which now means something else."},
+  "wrong_witness": {"genres": "horror mystery psychological", "brief": "The person we trust remembers something wrongly. Two small visible things do not fit, long before the truth comes out."},
+  "one_choice": {"genres": "suspense interactive emotional horror", "brief": "One decision with two real losses. The clock is visible, and the hero has to choose before he knows everything."}
+ },
+ "building_blocks": {
+  "_": "The structure of a story in fixed words, so that an old plot is recognised even when every name and word is new.",
+  "place": ["front", "court", "lane", "pit", "room", "corridor", "forest"],
+  "object": ["lantern", "slipper", "key", "lock", "ring", "letter", "book", "photo", "diya", "bell", "doll", "clock", "footprints", "stick", "rope", "other"],
+  "hides_the_truth": ["hero", "parent", "child", "sibling", "grandparent", "partner", "friend", "neighbour", "elder", "stranger", "the_dead", "nobody"],
+  "why": ["protect", "guilt", "greed", "love", "fear", "shame", "revenge", "promise", "mistake"],
+  "twist": ["helper_is_guilty", "suspect_is_innocent", "ghost_is_human", "human_is_ghost", "dead_is_alive", "hero_caused_it", "object_means_something_else", "time_is_wrong", "memory_is_wrong", "warning_not_threat", "two_people_are_one"],
+  "ending": ["reunion", "confession", "sacrifice", "escape", "justice", "farewell", "forgiveness", "warning"],
+  "feeling": ["relief", "sadness", "fear", "warmth", "shock", "hope", "regret"]
+ },
  "episodes": {
   "_": "How the finished story becomes episodes. One reel holds 15 to 20 shots and 105 to 175 spoken words (validate_scene.py).",
   "max": 8,
@@ -153,7 +200,9 @@
   "good_words": 150,
   "full_words": 205,
   "max_words": 235,
-  "words_per_second": 2.4,
+  "words_per_second": 2.9,
+  "shot_pause": 0.55,
+  "usual_shots": 17,
   "spoken_max": 165,
   "cost": {
    "episode": 10,

@@ -3,6 +3,7 @@
 python -m mystery.studio refill [--new 1] [--live-state state.json] [--anyway]   continue open stories, then fill the reserve
 python -m mystery.studio report ID [--dir PRIVATE_DIR]      Markdown + JSON for one story (default: newest)
 python -m mystery.studio health | queue | requests | cleanup [--really]
+python -m mystery.studio deliver [--tries 5]                send what the owner has not received yet (exit code 4: still waiting)
 python -m mystery.studio status | tell                       status of the newest story (no story text) | send its report to the owner again
 python -m mystery.studio ask ID approve|reject|regenerate|retry [--note TEXT]"""
 import argparse
@@ -51,11 +52,42 @@ def telegram(method, fields, document=None):
 
 def tell(s):
     "a finished, held or rejected story: summary, and the full report as a private file"
-    telegram("sendMessage", {"text": "🧪 Story studio test (nothing is published)\n\n" + report.summary(s)})
-    telegram("sendDocument", {"caption": "Private story report"}, (f"story_{s['id']}.md", report.markdown(s).encode()))
-    if not os.getenv("STUDIO_D1_ID"):                     # no private store yet: this file is the only complete copy
-        telegram("sendDocument", {"caption": "Complete data of this story (scenes included). Keep this file"},
-                 (f"story_{s['id']}.json", json.dumps(report.structured(s), ensure_ascii=False, indent=1).encode()))
+    good = telegram("sendMessage", {"text": "🧪 Story studio test (nothing is published)\n\n" + report.summary(s)})
+    good = good and telegram("sendDocument", {"caption": "Private story report"}, (f"story_{s['id']}.md", report.markdown(s).encode()))
+    if good and not os.getenv("STUDIO_D1_ID"):            # no private store yet: this file is the only complete copy
+        good = telegram("sendDocument", {"caption": "Complete data of this story (scenes included). Keep this file"},
+                        (f"story_{s['id']}.json", json.dumps(report.structured(s), ensure_ascii=False, indent=1).encode()))
+    return good
+
+
+def deliver(store, now, notify=tell, say=lambda text: telegram("sendMessage", {"text": text})):
+    """Sends what is still waiting for the owner. Only an accepted message is crossed off; after a failure the rest waits.
+    A message can arrive twice when Telegram accepts it and the line breaks at that moment, but it can never get lost. -> how many are left"""
+    waiting = store.unsent(now)
+    for n, row in enumerate(waiting):
+        s = store.load(row["story_id"]) if row["story_id"] else None
+        news = s and "drafts" in s and row["id"].endswith(f":{s['version']}")          # an older state of the story is no news any more
+        good = say(row["body"]) if not row["story_id"] else notify(s) if news else True
+        store.was_sent(row["id"], now, good is not False)
+        if good is False:
+            return len(waiting) - n
+    return 0
+
+
+def decision(store, studio, row, now):
+    "-> the answer to one tap of the owner"
+    if row["action"] not in ("posted", "notposted"):
+        return studio.owner(row)
+    part = int(row["note"]) if str(row["note"]).isdigit() else 0
+    x, wish = store.episode(row["story_id"], part), "published" if row["action"] == "posted" else "ready"
+    if not x or x["status"] == "publishing":
+        return "Nothing was waiting for that answer."
+    if x["status"] == "unclear":
+        (store.confirm if wish == "published" else store.give_back)(row["story_id"], part, x["token"], now)
+        x = store.episode(row["story_id"], part)
+    elif wish == "published" and x["status"] == wish:
+        store.confirm(row["story_id"], part, x["token"], now)              # completes a story that an interruption left open
+    return "Noted." if x["status"] == wish else "Nothing was waiting for that answer."
 
 
 def known_ideas(path):
@@ -82,18 +114,30 @@ def refill(store, ai, *, new=1, known=(), clock=time.time, notify=tell, say=lamb
     try:
         note_state(store, now)
         studio = flow.Studio(store, ai, clock=clock, known=known, research=research)
+
+        def still_mine():
+            "before every question: this job keeps its lock alive, or stops when another job has taken over"
+            if not store.lease("studio", me, clock(), LEASE):
+                raise Changed("another job has taken over")
+        ai.before = still_mine
         for row in store.requests():
-            if row["action"] in ("posted", "notposted"):
-                story, part = row["story_id"], int(row["note"] or 0)
-                token = next((x["token"] for x in store.stale(clock(), 1e6) if x["story_id"] == story and int(x["part"]) == part), None)
-                good = token is not None and (store.confirm if row["action"] == "posted" else store.give_back)(story, part, token, clock())
-                answer = "Noted." if good else "Nothing was waiting for that answer."
-            else:
-                answer = studio.owner(row)
-            if store.answered(row["id"], answer):
-                say(f"📖 {row['story_id']}: {answer}")
+            try:
+                answer = decision(store, studio, row, clock())
+            except Changed:
+                continue                                   # somebody saved the story at this moment: the request waits for the next run
+            except Unavailable:
+                raise
+            except Exception as exc:                       # one strange request must not stop the studio
+                answer = f"This could not be carried out ({type(exc).__name__})."
+            store.answered(row["id"], answer, f"📖 {row['story_id']}: {answer}", clock())
         for x in store.stale(clock(), R.RULES["reserve"]["stale_publish_hours"]):
-            say(f"⚠️ Nobody knows whether “{x['title']}” (part {x['part']} of {x['story_id']}) was really posted. Please look, then answer in /storyqueue. It is not posted again by itself.")
+            store.post(f"stale:{x['story_id']}:{x['part']}:{x['since']}:{int(clock()) // 86400}", f"⚠️ Nobody knows whether “{x['title']}” (part {x['part']} of {x['story_id']}) was really posted. Please look, then answer in /storyqueue. It is not posted again by itself.", clock())
+        deliver(store, clock(), notify, say)
+        if research:
+            try:
+                research.catch_up(store)
+            except Exception as exc:                       # research never stops the studio
+                print("Research note failed", type(exc).__name__)
         fresh = 0
         while True:
             open_now = [s for s in store.find("working", "paused") if s["status"] == "working" or s.get("next_try", 0) <= clock()]
@@ -101,26 +145,36 @@ def refill(store, ai, *, new=1, known=(), clock=time.time, notify=tell, say=lamb
                 s = open_now[0]
                 before = (s["status"], s.get("reason"))
                 studio.resume(s)
-                if s["status"] in ("ready", "held", "rejected"):
-                    notify(s)
-                elif before != (s["status"], s.get("reason")) and s["pauses"] in (1, 4, 12):
-                    say(f"⏳ Story “{s['title'] or s['id']}” is saved and waits: {s['reason'][:300]}")
+                if before != (s["status"], s.get("reason")) and s["pauses"] in (1, 4, 12):
+                    store.post(f"pause:{s['id']}:{s['version']}", f"⏳ Story “{s['title'] or s['id']}” is saved and waits: {s['reason'][:300]}", clock())
+                deliver(store, clock(), notify, say)
                 if s["status"] == "paused":
                     break                                  # the providers are busy: more work now would only burn allowance
                 continue
-            if store.stock() >= want or fresh >= new or store.find("paused"):
+            if store.coverage()["prepared"] >= want or fresh >= new or store.find("paused"):
                 break
             studio.new(flow.sequence(store))
             fresh += 1
-        print("Reserve:", store.stock(), "of", want, "evenings")
+        print(reserve_line(store, want))
         return 0
     finally:
+        ai.before = lambda: None
         store.set("health", health(store, clock()), clock())
         store.unlease("studio", me)
 
 
+def reserve_line(store, want):
+    c = store.coverage()
+    text = f"Reserve: {c['evenings']} of {want} evenings can be shown now, from {c['stories']} stories"
+    if c["publishing"]:
+        text += f" · {c['publishing']} being published"
+    if c["unclear"]:                                       # more stories would not help: they would wait behind it too
+        text += f" · ⚠️ {c['blocked']} more are blocked by {c['unclear']} unconfirmed episode(s): answer in /storyqueue"
+    return text
+
+
 def health(store, now):
-    rows = [f"Reserve: {store.stock()} of {R.RULES['reserve']['evenings']} evenings", f"Next genre: {flow.sequence(store)}"]
+    rows = [reserve_line(store, R.RULES["reserve"]["evenings"]), f"Next genre: {flow.sequence(store)}"]
     ai = Providers(store, clock=lambda: now)
     for name in NEEDS:
         used = store.usage(name, now)
@@ -130,7 +184,8 @@ def health(store, now):
 
 def main(argv=None):
     p = argparse.ArgumentParser()
-    p.add_argument("command", choices="refill report health queue requests cleanup ask status tell".split())
+    p.add_argument("command", choices="refill report health queue requests cleanup ask status tell deliver".split())
+    p.add_argument("--tries", type=int, default=1, help="deliver: how often, with growing pauses")
     p.add_argument("args", nargs="*")
     p.add_argument("--new", type=int, default=R.RULES["reserve"]["max_new_stories_per_run"])
     p.add_argument("--live-state")
@@ -168,13 +223,23 @@ def main(argv=None):
         print(("Removed" if a.really else "Would remove"), store.cleanup(now, R.RULES["retention_days"], a.really))
     elif a.command == "ask":
         story, action = a.args
-        print("Saved" if store.request(f"cli:{story}:{action}:{int(now)}", story, action, a.note, now) else "Already there")
+        seen = store.load(story)
+        print("Saved" if store.request(f"cli:{story}:{action}:{seen['version'] if seen else 0}", story, action, a.note, now) else "Already there")
+    elif a.command == "deliver":                          # the last step of a job: exit code 4 = something is still undelivered
+        for n in range(max(1, a.tries)):
+            left = deliver(store, time.time())
+            if not left:
+                break
+            print("Not delivered yet:", left)
+            if n + 1 < a.tries:
+                time.sleep(min(600, 30 * 2 ** n))
+        return 4 if left else 0
     else:
         rows = [store.load(a.args[0])] if a.args else sorted(store.find("ready", "held", "rejected", "paused", "working"), key=lambda s: s["created"])[-1:]
         if not rows or not rows[0]:
             raise Hold("story not found")
         if a.command == "tell":
-            return tell(rows[0])
+            return 0 if tell(rows[0]) else 4
         if a.command == "status":
             s = rows[0]
             print("STATUS", s["status"], "stage", s["stage"], "revision", s["revision"], "drafts", len(s["drafts"]), "reviews", len(s["reviews"]), "parts", len(s["scripts"]))

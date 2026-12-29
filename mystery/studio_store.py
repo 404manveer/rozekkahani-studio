@@ -3,20 +3,35 @@
 The GitHub repository is public, so unpublished stories never go there. They live in a private Cloudflare D1 database
 (free plan) or, for tests and local work, in one SQLite file. Both speak the same SQL. No key or login is ever stored.
 
-Safe updates without relying on multi-statement transactions: every important change is ONE conditional statement
-whose number of changed rows is checked. An episode counts as stock only while its story is 'ready', and that is one write."""
-from datetime import datetime, timezone
+Safe updates: every important change is ONE conditional statement whose number of changed rows is checked. Changes that
+belong together go through batch(), which happens completely or not at all; each of its later statements also names the
+state that the first one created, so a repeated or interrupted group can never do half of its work twice.
+An episode counts as stock only while its story is 'ready', and that is one write."""
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import sqlite3
+import time
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import studio_run as net
 from .story_studio import BadConfig, Hold, Outage
 
-SCHEMA = [q.strip() for q in (Path(__file__).with_name("studio_schema.sql")).read_text(encoding="utf-8").split(";\n") if q.strip()]
+HERE = Path(__file__).parent
+try:
+    PACIFIC = ZoneInfo("America/Los_Angeles")            # knows summer and winter time
+except ZoneInfoNotFoundError:                             # a machine without time zone data: winter time, at most one hour too careful
+    PACIFIC = timezone(timedelta(hours=-8))
+
+
+def statements(path):
+    return [q.strip().rstrip(";") for q in re.sub(r"^--.*$", "", path.read_text(encoding="utf-8"), flags=re.M).split(";\n") if q.strip()]
+
+
+MIGRATIONS = [("0001_base", HERE / "studio_schema.sql")] + [(p.stem, p) for p in sorted((HERE / "studio_migrations").glob("*.sql"))]
 D1 = "https://api.cloudflare.com/client/v4/accounts/{}/d1/database/{}/query"
 SECRET = re.compile(r"(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|AIza[\w-]{30,}|gsk_\w{20,}|sk-ant-[\w-]{20,}|EAA[A-Za-z0-9]{30,}|\b\d{8,10}:[\w-]{35}\b|Bearer\s+[\w.-]{20,})")
 KEYS = ("GEMINI_API_KEY", "GROQ_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "CF_API_TOKEN", "CF_ACCOUNT_ID", "BOT_TOKEN",
@@ -58,6 +73,17 @@ class SQLite:
         rows = [dict(r) for r in cur.fetchall()] if cur.description else []
         return rows, max(cur.rowcount, 0)
 
+    def batch(self, rows):
+        "[(sql, value, ...)] -> [(rows, changes)]. All of them or none"
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            out = [self.run(*row) for row in rows]
+        except BaseException:
+            self.db.execute("ROLLBACK")
+            raise
+        self.db.execute("COMMIT")
+        return out
+
 
 class CloudflareD1:
     def __init__(self, account, database, token):
@@ -65,12 +91,23 @@ class CloudflareD1:
             raise BadConfig("wrong D1 account or database id")
         self.url, self.auth = D1.format(account, database), {"Authorization": "Bearer " + token}
 
-    def run(self, sql, *args):
-        got = net.post(self.url, self.auth, {"sql": sql, "params": [a if a is None else str(a) for a in args]})
-        if got.get("success") is not True or not got.get("result"):
+    def _ask(self, body, count):
+        got = net.post(self.url, self.auth, body)
+        rows = got.get("result")
+        if got.get("success") is not True or not isinstance(rows, list) or len(rows) != count or any(r.get("success") is False for r in rows):
             raise Outage("the private store did not answer")
-        first = got["result"][0]
-        return first.get("results") or [], int((first.get("meta") or {}).get("changes") or 0)
+        return [(r.get("results") or [], int((r.get("meta") or {}).get("changes") or 0)) for r in rows]
+
+    @staticmethod
+    def _one(sql, args):
+        return {"sql": sql, "params": [a if a is None else str(a) for a in args]}
+
+    def run(self, sql, *args):
+        return self._ask(self._one(sql, args), 1)[0]
+
+    def batch(self, rows):
+        "D1 runs the statements of one batch as one transaction (developers.cloudflare.com/d1/worker-api/d1-database/#batch)"
+        return self._ask({"batch": [self._one(sql, args) for sql, *args in rows]}, len(rows))
 
 
 def connect(path=None):
@@ -87,29 +124,80 @@ def day(now):
     return datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%d")
 
 
+def usage_day(provider, now):
+    "the day by which the provider itself counts: Google's allowance starts again at midnight Pacific time, the others at midnight UTC"
+    return datetime.fromtimestamp(now, PACIFIC).strftime("%Y-%m-%d") if provider == "gemini" else day(now)
+
+
 class Store:
     def __init__(self, db, remote=False):
         self.db, self.remote = db, remote
-        for sql in SCHEMA:
-            db.run(sql)
+        self.migrate()
+
+    def migrate(self):
+        "every numbered file runs exactly once. Old stories stay readable: new facts are optional or get a default"
+        self.db.run("CREATE TABLE IF NOT EXISTS studio_migrations (version TEXT PRIMARY KEY, at INTEGER NOT NULL)")
+        done = lambda: {r["version"] for r in self.db.run("SELECT version FROM studio_migrations")[0]}
+        have = done()
+        for name, path in MIGRATIONS:
+            if name in have:
+                continue
+            try:
+                self.db.batch([(sql,) for sql in statements(path)] + [("INSERT INTO studio_migrations (version,at) VALUES (?,?)", name, int(time.time()))])
+            except Exception:
+                if name not in done():                    # not simply another job that was faster
+                    raise
 
     # ---- stories ----
     def create(self, s, now):
         "False when the same idea was already used: the unique key makes a double impossible, even for two jobs at once"
-        body = scrub(json.dumps(s, ensure_ascii=False))
-        _, n = self.db.run("INSERT OR IGNORE INTO stories (id,genre,status,stage,title,concept,idea_key,created,updated,data) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                           s["id"], s["genre"], s["status"], s["stage"], s.get("title", ""), s.get("concept", ""), s["id"], int(now), int(now), body)
+        _, n = self.db.run(*self._create(s, now))
         if n:
             s["version"] = 1
         return bool(n)
 
-    def save(self, s, now):
+    def _create(self, s, now, after=None):
+        "after=(story id, version): only when that story really reached that version"
+        only = (" WHERE EXISTS (SELECT 1 FROM stories WHERE id=? AND version=?)", *after) if after else ("",)
+        return ("INSERT OR IGNORE INTO stories (id,genre,status,stage,title,concept,idea_key,created,updated,form,data) SELECT ?,?,?,?,?,?,?,?,?,?,?" + only[0],
+                s["id"], s["genre"], s["status"], s["stage"], s.get("title", ""), s.get("concept", ""), s["id"], int(now), int(now), s.get("form", ""), scrub(json.dumps(s, ensure_ascii=False)), *only[1:])
+
+    def _save(self, s, now, only=""):
         idea = key_of(s["concept"]) if s.get("concept") else s["id"]
         body = scrub(json.dumps({k: v for k, v in s.items() if k != "version"}, ensure_ascii=False))
         if len(body.encode()) > 1_800_000:
             raise Hold("the story record is too big for the private store")
-        _, n = self.db.run("UPDATE OR IGNORE stories SET status=?,stage=?,title=?,concept=?,idea_key=?,updated=?,data=?,version=version+1 WHERE id=? AND version=?",
-                           s["status"], s["stage"], s.get("title", ""), s.get("concept", ""), idea, int(now), body, s["id"], s["version"])
+        return ("UPDATE OR IGNORE stories SET status=?,stage=?,title=?,concept=?,idea_key=?,build=?,updated=?,data=?,version=version+1 WHERE id=? AND version=?" + only,
+                s["status"], s["stage"], s.get("title", ""), s.get("concept", ""), idea, json.dumps(s["build"]) if s.get("build") else "", int(now), body, s["id"], s["version"])
+
+    def decide(self, s, now, *, request="", answer="", message="", withdraw=False, fresh=None):
+        """The owner's decision in one piece: the story, its episodes, a new story, the 'done' mark and the answer.
+        -> False when an episode is already out. Changed when somebody else saved the story in the meantime."""
+        nothing_out = " AND NOT EXISTS (SELECT 1 FROM episodes x WHERE x.story_id=stories.id AND x.status<>'ready')" if withdraw else ""
+        now_is, reached = (s["id"], s["version"] + 1), "EXISTS (SELECT 1 FROM stories WHERE id=? AND version=?)"
+        rows = [self._save(s, now, nothing_out)]
+        if withdraw:
+            rows.append(("DELETE FROM episodes WHERE story_id=? AND " + reached, s["id"], *now_is))
+        if fresh:
+            rows.append(self._create(fresh, now, now_is))
+        if request:
+            rows.append(("UPDATE requests SET done=1,answer=? WHERE id=? AND done=0 AND " + reached, answer[:300], request, *now_is))
+        if message:
+            rows.append(("INSERT OR IGNORE INTO outbox (id,story_id,body,at) SELECT ?,'',?,? WHERE " + reached, "answer:" + request, scrub(message), int(now), *now_is))
+        got = self.db.batch(rows)
+        if got[0][1] != 1:
+            if withdraw and self.db.run("SELECT 1 AS x FROM episodes WHERE story_id=? AND status<>'ready' LIMIT 1", s["id"])[0]:
+                return False
+            raise Changed(s["id"])
+        s["version"] += 1
+        if fresh:
+            if got[1 + bool(withdraw)][1] != 1:
+                raise Hold("could not create the new story")
+            fresh["version"] = 1
+        return True
+
+    def save(self, s, now):
+        _, n = self.db.run(*self._save(s, now))
         if n != 1:
             rows, _ = self.db.run("SELECT version FROM stories WHERE id=?", s["id"])
             if rows and int(rows[0]["version"]) == s["version"]:
@@ -132,6 +220,15 @@ class Store:
     def ideas(self, most=60):
         rows, _ = self.db.run("SELECT id,title,concept,genre,status FROM stories WHERE concept<>'' ORDER BY created DESC LIMIT ?", most)
         return rows
+
+    def builds(self, most, but=""):
+        "the structures of the last stories, also of cleaned ones"
+        rows, _ = self.db.run("SELECT build FROM stories WHERE build<>'' AND id<>? ORDER BY created DESC,rowid DESC LIMIT ?", but, most)
+        return [json.loads(r["build"]) for r in rows]
+
+    def forms(self, most):
+        rows, _ = self.db.run("SELECT form FROM stories WHERE form<>'' ORDER BY created DESC,rowid DESC LIMIT ?", most)
+        return [r["form"] for r in rows]
 
     def release(self, story_id, version, now):
         "the ONE statement that turns a checked story into stock, and gives it its place in the queue"
@@ -161,14 +258,23 @@ class Store:
         rows, _ = self.db.run("SELECT e.story_id,e.part,e.status,e.title,e.since,s.genre,s.title AS series,s.seq FROM episodes e JOIN stories s ON s.id=e.story_id WHERE s.status='ready' AND e.status<>'published' ORDER BY s.seq,e.part")
         return rows
 
+    def coverage(self):
+        """What the reserve is really worth. An unconfirmed episode blocks everything behind it (the order is never broken).
+        evenings = can be shown one after another from now on; prepared = finished episodes, also blocked ones"""
+        rows, blocked = self.queue(), False
+        out = dict(prepared=0, evenings=0, blocked=0, publishing=0, unclear=0, stories=len({r["story_id"] for r in rows}), next=bool(rows) and rows[0]["status"] == "ready")
+        for row in rows:
+            if row["status"] == "ready":
+                out["prepared"] += 1
+                out["blocked" if blocked else "evenings"] += 1
+            else:
+                out[row["status"]] += 1
+                blocked = blocked or row["status"] == "unclear"
+        return out
+
     def stock(self):
-        "evenings that can be shown without a gap"
-        n = 0
-        for row in self.queue():
-            if row["status"] != "ready":
-                continue
-            n += 1
-        return n
+        "evenings that can be shown without a gap and without a person's help"
+        return self.coverage()["evenings"]
 
     def take(self, token, now):
         "the next episode for publishing. Only one job can win it; it is NOT published yet"
@@ -184,13 +290,19 @@ class Store:
         return dict(a, status="publishing", script=json.loads(got[0]["script"]))
 
     def confirm(self, story_id, part, token, now):
-        "only the job that took the episode may call it published, and only after the post was really seen"
-        _, n = self.db.run("UPDATE episodes SET status='published',since=? WHERE story_id=? AND part=? AND token=? AND status IN ('publishing','unclear')",
-                           int(now), story_id, part, token)
-        if n == 1:
-            self.db.run("UPDATE stories SET status='published',updated=?,version=version+1 WHERE id=? AND NOT EXISTS (SELECT 1 FROM episodes WHERE story_id=? AND status<>'published')",
-                        int(now), story_id, story_id)
-        return n == 1
+        """Only the job that took the episode may call it published, and only after the post was really seen.
+        Asking again with the same token is a success too, and completes a story that an interruption left open."""
+        if not token:
+            return False
+        self.db.batch([
+            ("UPDATE episodes SET status='published',since=? WHERE story_id=? AND part=? AND token=? AND status IN ('publishing','unclear')", int(now), story_id, part, token),
+            ("UPDATE stories SET status='published',updated=?,version=version+1 WHERE id=? AND status='ready' AND EXISTS (SELECT 1 FROM episodes WHERE story_id=? AND status='published') AND NOT EXISTS (SELECT 1 FROM episodes WHERE story_id=? AND status<>'published')",
+             int(now), story_id, story_id, story_id)])
+        return bool(self.db.run("SELECT 1 AS x FROM episodes WHERE story_id=? AND part=? AND token=? AND status='published'", story_id, part, token)[0])
+
+    def episode(self, story_id, part):
+        rows, _ = self.db.run("SELECT status,token,title,since FROM episodes WHERE story_id=? AND part=?", story_id, part)
+        return rows[0] if rows else None
 
     def give_back(self, story_id, part, token, now):
         "the post certainly did not happen: the episode is stock again"
@@ -201,7 +313,7 @@ class Store:
     def stale(self, now, hours):
         "a job died while publishing. Nobody knows whether it was posted, so a person must look: never guess, never post twice"
         self.db.run("UPDATE episodes SET status='unclear' WHERE status='publishing' AND since<?", int(now - hours * 3600))
-        rows, _ = self.db.run("SELECT story_id,part,title,token FROM episodes WHERE status='unclear'")
+        rows, _ = self.db.run("SELECT story_id,part,title,token,since FROM episodes WHERE status='unclear'")
         return rows
 
     def withdraw_episodes(self, story_id):
@@ -219,9 +331,24 @@ class Store:
         rows, _ = self.db.run("SELECT * FROM requests WHERE done=0 ORDER BY at,id")
         return rows
 
-    def answered(self, request_id, answer):
-        _, n = self.db.run("UPDATE requests SET done=1,answer=? WHERE id=? AND done=0", answer[:300], request_id)
-        return n == 1
+    def answered(self, request_id, answer, message="", now=0):
+        "the 'done' mark and the message to the owner belong together"
+        got = self.db.batch([("UPDATE requests SET done=1,answer=? WHERE id=? AND done=0", answer[:300], request_id)] +
+                            ([("INSERT OR IGNORE INTO outbox (id,story_id,body,at) VALUES (?,'',?,?)", "answer:" + request_id, scrub(message), int(now))] if message else []))
+        return got[0][1] == 1
+
+    # ---- messages to the owner: kept until Telegram has accepted them ----
+    def post(self, key, body, now):
+        "the same key is sent only once"
+        return self.db.run("INSERT OR IGNORE INTO outbox (id,story_id,body,at) VALUES (?,'',?,?)", key, scrub(body), int(now))[1] == 1
+
+    def unsent(self, now):
+        "finished stories that nobody was told about are found here again, also after a crash"
+        self.db.run("INSERT OR IGNORE INTO outbox (id,story_id,at) SELECT 'story:'||id||':'||version,id,? FROM stories WHERE status IN ('ready','held','rejected') AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.id='story:'||stories.id||':'||stories.version)", int(now))
+        return self.db.run("SELECT id,story_id,body,tries FROM outbox WHERE sent=0 ORDER BY at,id")[0]
+
+    def was_sent(self, key, now, good=True):
+        self.db.run("UPDATE outbox SET tries=tries+1,sent=? WHERE id=?", int(now) if good else 0, key)
 
     # ---- one job at a time ----
     def lease(self, name, owner, now, seconds):
@@ -248,10 +375,25 @@ class Store:
 
     def add_usage(self, provider, now, tokens_in, tokens_out, neurons=0):
         self.db.run("INSERT INTO usage (day,provider,calls,tokens_in,tokens_out,neurons) VALUES (?,?,1,?,?,?) ON CONFLICT(day,provider) DO UPDATE SET calls=calls+1,tokens_in=tokens_in+excluded.tokens_in,tokens_out=tokens_out+excluded.tokens_out,neurons=neurons+excluded.neurons",
-                    day(now), provider, int(tokens_in), int(tokens_out), round(neurons, 1))
+                    usage_day(provider, now), provider, int(tokens_in), int(tokens_out), round(neurons, 1))
+
+    def reserve(self, provider, now, cap, tokens_in, tokens_out, neurons):
+        """Books the most that a question can cost BEFORE it is asked, in one conditional write, so two jobs can never both
+        take the last free call. -> False when it does not fit any more"""
+        when, num = usage_day(provider, now), "CAST(? AS REAL)"          # values arrive as text, so numbers are named as numbers
+        got = self.db.batch([
+            ("INSERT OR IGNORE INTO usage (day,provider) VALUES (?,?)", when, provider),
+            (f"UPDATE usage SET calls=calls+1,tokens_in=tokens_in+CAST(? AS INTEGER),tokens_out=tokens_out+CAST(? AS INTEGER),neurons=neurons+{num} WHERE day=? AND provider=? AND calls+1<={num} AND tokens_in+tokens_out+{num}<={num} AND neurons+{num}<={num}",
+             int(tokens_in), int(tokens_out), neurons, when, provider, cap.get("calls", 1e9), int(tokens_in) + int(tokens_out), cap.get("tokens", 1e12), neurons, cap.get("neurons", 1e12))])
+        return got[1][1] == 1
+
+    def settle(self, provider, now, tokens_in, tokens_out, neurons):
+        "afterwards: the difference between what was booked and what was really used (usually negative)"
+        self.db.run("UPDATE usage SET tokens_in=MAX(0,tokens_in+CAST(? AS INTEGER)),tokens_out=MAX(0,tokens_out+CAST(? AS INTEGER)),neurons=MAX(0,ROUND(neurons+CAST(? AS REAL),1)) WHERE day=? AND provider=?",
+                    int(tokens_in), int(tokens_out), neurons, usage_day(provider, now), provider)
 
     def usage(self, provider, now):
-        rows, _ = self.db.run("SELECT * FROM usage WHERE day=? AND provider=?", day(now), provider)
+        rows, _ = self.db.run("SELECT * FROM usage WHERE day=? AND provider=?", usage_day(provider, now), provider)
         return rows[0] if rows else dict(calls=0, tokens_in=0, tokens_out=0, neurons=0)
 
     # ---- small facts ----
@@ -277,11 +419,17 @@ class Store:
             out[state] = len(rows)
             for row in rows if really else []:
                 # the idea and the title stay, so the same story is never written again; the texts go
-                self.db.run("UPDATE stories SET status='cleaned',data='{}',version=version+1 WHERE id=? AND status=? AND updated<?", row["id"], state, old)
-                self.db.run("UPDATE episodes SET script='{}' WHERE story_id=? AND status='published'", row["id"])
-                self.db.run("DELETE FROM episodes WHERE story_id=? AND status<>'published'", row["id"])
-                self.db.run("DELETE FROM reports WHERE story_id=?", row["id"])
+                self.db.batch([("UPDATE stories SET status='cleaned',data='{}',version=version+1 WHERE id=? AND status=? AND updated<?", row["id"], state, old), *self._sweep(row["id"])])
         if really:
+            for row in self.db.run("SELECT id FROM stories WHERE status='cleaned' AND (EXISTS (SELECT 1 FROM reports r WHERE r.story_id=stories.id) OR EXISTS (SELECT 1 FROM episodes e WHERE e.story_id=stories.id AND e.status<>'published'))")[0]:
+                self.db.batch(self._sweep(row["id"]))     # an earlier cleanup was interrupted
+            self.db.run("DELETE FROM outbox WHERE sent>0 AND at<?", int(now - days["usage"] * 86400))
             self.db.run("DELETE FROM usage WHERE day<?", day(now - days["usage"] * 86400))
             self.db.run("DELETE FROM requests WHERE done=1 AND at<?", int(now - days["usage"] * 86400))
         return out
+
+    @staticmethod
+    def _sweep(story_id):
+        "only ever for a story that really is 'cleaned'; a story that was approved at the last moment keeps everything"
+        really = "EXISTS (SELECT 1 FROM stories WHERE id=? AND status='cleaned')"
+        return [(sql + really, story_id, story_id) for sql in ("UPDATE episodes SET script='{}' WHERE story_id=? AND status='published' AND ", "DELETE FROM episodes WHERE story_id=? AND status<>'published' AND ", "DELETE FROM reports WHERE story_id=? AND ")]

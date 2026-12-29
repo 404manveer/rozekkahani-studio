@@ -25,6 +25,30 @@ KINDS = sorted(CRITICAL | {"hook", "curiosity", "originality", "logic", "predict
                            "ending", "interaction", "language", "motivation", "staging"})
 
 
+def forms_for(genre):
+    "the ways of telling that fit this type"
+    return [n for n, f in RULES["forms"].items() if n != "_" and (f["genres"] == "all" or genre in f["genres"].split())]
+
+
+def seconds(count, shots, rate=None):
+    "length of a spoken reel. Measured on 29 Dec 2026 with the real voice: 2.9 words a second plus 0.55 s for every shot; within 3% on three finished parts"
+    e = RULES["episodes"]
+    return round(count / (rate or e["words_per_second"]) + shots * e["shot_pause"])
+
+
+BLOCKS = {k: v for k, v in RULES["building_blocks"].items() if k != "_"}
+
+
+def blocks(raw):
+    "the structure in fixed words; unknown words are left out"
+    return {k: raw[k] for k, allowed in BLOCKS.items() if isinstance(raw, dict) and raw.get(k) in allowed}
+
+
+def same_build(a, b):
+    "how many of the named building blocks are equal -> 0 to 7. Only counts when both structures are complete"
+    return sum(a[k] == b[k] for k in BLOCKS) if len(a) == len(b) == len(BLOCKS) else 0
+
+
 def threshold():
     value = float(os.getenv("STUDIO_THRESHOLD") or RULES["approval_threshold"])
     if not 0 <= value <= 100:
@@ -47,9 +71,12 @@ STAGE = f"""Our film engine can only draw these things, so tell the story with t
 - objects in the hand or in close-up: {", ".join(scene.PROPS)}"""
 
 
-def writer_rules(genre):
+FORM = "\nWAY OF TELLING for this story: {}"
+
+
+def writer_rules(genre, form=""):
     t = TYPES[genre]
-    return f"""{t["brief"]}
+    return f"""{t["brief"]}{FORM.format(RULES["forms"][form]["brief"]) if form else ""}
 Opening for this type: {t["hook"]} Feeling: {t["emotional_goal"]} Pace: {t["pacing"]} Reveals: {t["reveals"]} Ending: {t["ending"]} Care: {t["safety"]}
 
 THE FOUR ANTI-BOREDOM PRINCIPLES (every part of the story needs all four)
@@ -73,7 +100,8 @@ def reviewer_rules(provider):
 You did not write this story. Judge the whole Hindi story strictly, as a first-time viewer who can swipe away.
 THE STORY MUST FOLLOW THESE RULES
 {_lines("principles", "opening", "language", "structure", "safety")}
-Scoring points: {points}. How to score: 0 = missing, half of the points = ordinary, 85% or more = really ready for viewers. Give points only for what you can prove with words from the story."""
+Scoring points: {points}. How to score: 0 = missing, half of the points = ordinary, 85% or more = really ready for viewers. Give points only for what you can prove with words from the story.
+Also check, and raise an issue when it is not so: (1) the chain reveal → contrast → urgency → proof really hangs together, it is not four separate things; (2) every clue fits the ending and no two clues contradict each other; (3) somebody who hears only the first 25 words can say what is strange and what is at stake; (4) the text sounds like a person talking, not like a book."""
 
 
 def words(text):
@@ -132,6 +160,13 @@ def check_story(draft):
     worn = _found(story, "worn_phrases")
     if worn:
         out.append(("language", "worn suspense phrases: " + ", ".join(worn)))
+    lengths = [len(words(s)) for s in sentences(story)]
+    longest, usual = max(lengths, default=0), sum(lengths) / max(1, len(lengths))
+    if longest > limits["sentence_words"] or usual > limits["average_sentence_words"]:
+        out.append(("language", f"written for the eye, not for the ear: the longest sentence has {longest} words (at most {limits['sentence_words']}), the average is {usual:.0f} (at most {limits['average_sentence_words']})"))
+    stiff = sorted(set(words(story)) & set(RULES["stiff_words"]))
+    if stiff:
+        out.append(("language", "nobody says these words at home: " + ", ".join(stiff)))
     said = len(re.findall(r"[\"“][^\"”]+[\"”]", story))
     if said < limits["min_dialogue_lines"]:
         out.append(("language", f"only {said} spoken lines in quotes; at least {limits['min_dialogue_lines']}"))
@@ -144,6 +179,21 @@ def check_story(draft):
             or not all(re.fullmatch("[a-z_]{2,20}", n) and n != "narrator" for n in cast)):
         out.append(("staging", "cast must be 2 to 5 people: {\"latin_name\":{\"type\":one of " + ", ".join(scene.TYPES) + "}}"))
     return out + [("staging", p) for p in _staging(draft.get("staging"))]
+
+
+STOP = set("और एक यह वह ये वो वे था थी थे है हैं को का की के में से पर ने तो भी ही कि जो अब the a an of is in and to".split())
+
+
+def generic(text, least=2):
+    "True for a field that is filled but says nothing: 'कुछ नया पता चला'"
+    real = {w for w in words(text) if w not in STOP and w.lower() not in RULES["generic_words"]}
+    return len(real) < least
+
+
+def shares_words(text, scene_text):
+    "does the claim have at least one meaningful word (or its beginning) in common with the scene?"
+    stems = {w[:3] for w in words(scene_text) if w not in STOP and len(w) > 2}
+    return any(w[:3] in stems for w in words(text) if w not in STOP and len(w) > 2)
 
 
 def check_parts(story, parts, genre=""):

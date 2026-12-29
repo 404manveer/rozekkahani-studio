@@ -36,7 +36,7 @@ def compare(old, new):
 def structured(s):
     "everything worth keeping, as plain data"
     out = {k: s.get(k) for k in ("id", "genre", "status", "stage", "title", "concept", "secret", "cast", "revision", "score", "threshold", "reason", "created", "finished",
-                                 "seconds", "drafts", "reviews", "issues", "fallbacks", "plan", "parts", "scripts", "split_by", "faith_by", "owner_ok", "notes", "research")}
+                                 "seconds", "drafts", "reviews", "issues", "fallbacks", "plan", "parts", "scripts", "split_by", "faith_by", "owner_ok", "notes", "research", "form", "build", "refusals", "faith_open", "techniques_used", "spent")}
     pairs = reviewed_drafts(s)
     out["comparisons"] = [dict(compare(a, b), from_draft=n, to_draft=m) for (n, a), (m, b) in zip(pairs, pairs[1:])]
     calls = [d["writer"] for d in s["drafts"]] + s["reviews"] + [x["writer"] for x in s["scripts"]]
@@ -78,6 +78,13 @@ def markdown(s):
         f"tokens reported by the providers: {d['tokens_reported']['tokens_in']} in, {d['tokens_reported']['tokens_out']} out")
     if s.get("owner_ok"):
         add("- Approved by the owner")
+    if s.get("form"):
+        add("- Way of telling: " + s["form"].replace("_", " "))
+    if s.get("build"):
+        add("- Structure: " + ", ".join(f"{k.replace('_', ' ')} = {v.replace('_', ' ')}" for k, v in s["build"].items()))
+    if s.get("spent"):
+        most = R.RULES["story_budget"]
+        add(f"- Used of its share: {s['spent']['calls']} of {most['calls']} questions, {s['spent']['tokens']} of {most['tokens']} tokens, {round(s['spent']['neurons'])} of {most['neurons']} neurons")
     if s.get("research"):
         r = s["research"]
         add(f"\n## Research behind the idea\n\n- Evidence: {r['evidence']}")
@@ -127,10 +134,10 @@ def markdown(s):
     if s.get("plan"):
         p = s["plan"]
         add(f"\n## Episode plan\n\n- Story type: {p['story_type']}\n- Story: {p['story_words']} words\n- Episodes: **{p['episode_count']}**, together about {p['estimated_total_duration_seconds']} seconds (estimate)\n- Why: {p['planning_reason']}\n"
-            f"- Continuity: text complete and in order: {'yes' if p['continuity']['text_complete'] else 'NO'}; {p['continuity']['questions_opened']} questions opened, left open on purpose: {'; '.join(p['continuity']['questions_left_open']) or 'none'}\n")
+            f"- Central question: {p['continuity'].get('central_question') or 'none (allowed for this type)'}\n- Continuity: text complete and in order: {'yes' if p['continuity']['text_complete'] else 'NO'}; {p['continuity']['questions_opened']} questions opened, left open on purpose: {'; '.join(p['continuity']['questions_left_open']) or 'none'}\n")
         for e in p["episodes"]:
-            add(f"- Episode {e['episode_number']}: about {e['estimated_duration_seconds']} s, {e['words']} words. Feeling: {e['emotional_progression'] or 'not named'}. Answers: {'; '.join(e['resolved_questions']) or 'nothing earlier'}. "
-                f"{'Payoff: ' + e['payoff'] if e['is_final'] else 'Ends on: ' + e['cliffhanger']}\n  - Checks: " + ", ".join(("✅ " if ok else "⚠️ ") + name for name, ok in e["checks"].items())
+            add(f"- Episode {e['episode_number']}: about {e['estimated_duration_seconds']} s, {e['words']} words{' (' + str(e['words_to_shorten']) + ' of them must be shortened for speaking)' if e.get('words_to_shorten') else ''}. Feeling: {e['emotional_progression'] or 'not named'}. Answers: {'; '.join(e['resolved_questions']) or 'nothing earlier'}. "
+                f"{'Payoff: ' + e['payoff'] if e['is_final'] else 'Ends on: ' + e['cliffhanger']}\n  - Checks: " + ", ".join(("✅ " if ok else "⚠️ ") + name for name, ok in e["checks"].items()) + ("\n  - Please look at: " + "; ".join(e["look_at"]) if e.get("look_at") else "")
                 + "".join(f"\n  - No break after scene {m['after_scene']}: {m['why']}" for m in e["merged_scenes"]))
     if s["parts"]:
         add("\n## Episodes\n")
@@ -138,6 +145,9 @@ def markdown(s):
             add(f"### {p['part']}. {p['title']}\n- Opening: {p['hook']}\n- Reveal: {p['reveal']}\n- Contrast: {p['contrast']}\n- Urgency: {p['urgency']}\n- Proof: {p['proof']}\n- Payoff: {p['payoff']}\n"
                 f"- Cliffhanger: {p['cliffhanger'] or '– (finale)'}\n- Question for viewers: {p['question'] or '–'}\n\n{p['text']}\n")
     for x in s["scripts"]:
+        count = len(R.words(" ".join(q["narration"] for q in x["script"]["shots"])))
+        source = len(R.words(s["parts"][x["part"] - 1]["text"])) if len(s["parts"]) >= x["part"] else 0
+        add(f"\nEpisode {x['part']}: {source} words approved, {count} spoken, about {R.seconds(count, len(x['script']['shots']))} s (estimate; the finished sound is measured when the film is made)\n")
         add(f"Shot script part {x['part']}: {len(x['script']['shots'])} shots by {NAMES[x['writer']['provider']]}, all scene and retention rules passed after {x['tries']} try/tries")
     if s.get("faith_by"):
         add(f"\nFaithfulness of the episodes checked by {NAMES[s['faith_by']['provider']]}: {'faithful' if s['faith_by']['faithful'] else 'problems found'}")

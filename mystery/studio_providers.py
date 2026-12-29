@@ -11,7 +11,9 @@ import re
 import time
 
 from . import studio_run as net
+from . import studio_rules as R
 from .story_studio import AuthFailed, BadConfig, Hold, Malformed, Outage, Quota, Refusal, Unavailable
+from .studio_store import PACIFIC
 
 WRITERS = ("gemini", "groq", "cloudflare")            # Claude is kept for reviews (the owner's coding allowance)
 REVIEWERS = ("claude", "groq", "cloudflare")
@@ -20,7 +22,7 @@ NEEDS = {"gemini": ("GEMINI_API_KEY",), "groq": ("GROQ_API_KEY",), "claude": ("C
 MODELS = {"gemini": ["gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"],
           "groq": ["openai/gpt-oss-120b"], "claude": ["sonnet"],
           "cloudflare": ["@cf/meta/llama-3.3-70b-instruct-fp8-fast"]}
-# Per UTC day, for the studio alone. Cloudflare's 10,000 free neurons also draw the morning pictures (5:05 AM India
+# Per day of the provider, for the studio alone. Cloudflare's 10,000 free neurons also draw the morning pictures (5:05 AM India
 # time is still the same UTC day), and Gemini also writes the live stories.
 BUDGET = {"gemini": {"calls": 40}, "groq": {"calls": 60, "tokens": 120000},
           "cloudflare": {"calls": 30, "neurons": 2500}, "claude": {"calls": 8}}
@@ -29,6 +31,14 @@ NEURONS = (26668 / 1e6, 204805 / 1e6)                 # per input and output tok
 TRIES, BASE, LONGEST = 3, 4.0, 60.0
 SAFETY_STOPS = {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION"}
 NO = re.compile(r"^\W*(i(’|'| a)?m sorry|i can(no|’|')t (help|assist|provide|create|write|comply)|i(’|')m unable to|मैं .{0,40}(मदद|सहायता) नहीं)", re.I)
+
+
+class TooLong(Quota):
+    """The question and its answer can never fit into the provider's limit. Waiting does not help, another question does."""
+
+
+class Spent(Hold):
+    """One story has used up its own share of the free allowances. A person decides whether it is worth more."""
 
 
 @dataclass(frozen=True)
@@ -74,10 +84,14 @@ def read_json(text):
 
 
 def next_reset(provider, now):
-    "when a daily free allowance comes back: Gemini at midnight Pacific time, the others at midnight UTC"
-    shift = timedelta(hours=8) if provider == "gemini" else timedelta()
-    day = datetime.fromtimestamp(now, timezone.utc) - shift
-    return (day.replace(hour=0, minute=5, second=0, microsecond=0) + timedelta(days=1) + shift).timestamp()
+    "when a daily free allowance comes back: Gemini at midnight Pacific time (summer and winter), the others at midnight UTC"
+    here = datetime.fromtimestamp(now, PACIFIC if provider == "gemini" else timezone.utc)
+    return datetime(here.year, here.month, here.day, 0, 5, tzinfo=here.tzinfo).__add__(timedelta(days=1)).timestamp()
+
+
+def cost(provider, tokens_in, tokens_out):
+    "Cloudflare neurons. An answer token costs almost eight times as much as a question token"
+    return tokens_in * NEURONS[0] + tokens_out * NEURONS[1] if provider == "cloudflare" else 0
 
 
 class Providers:
@@ -85,9 +99,31 @@ class Providers:
         self.store, self.clock, self.sleep, self.rnd, self.log = store, clock, sleep, rnd, log
         self.deadline = clock() + float(seconds or os.getenv("STUDIO_RUN_SECONDS") or 1080)
         self.recent, self.trouble = [], []
+        self.spending = None                               # the counter of the story that is worked on now, see story()
+        self.before = lambda: None                         # called before every question: does this job still hold its lock?
         self.budget = {k: dict(v) for k, v in BUDGET.items()}
         for name, extra in json.loads(os.getenv("STUDIO_BUDGETS") or "{}").items():
             self.budget[name].update(extra)
+
+    # ---- the share of one story ----
+    def story(self, s):
+        "from now on every question is also counted for this story"
+        self.spending = s.setdefault("spent", dict(calls=0, tokens=0, neurons=0, claude=0)) if s is not None else None
+        self.share = 1 + .5 * (s or {}).get("more_budget", 0)
+
+    def _story_pays(self, provider, tokens_in, tokens_out):
+        "books the most that this question can cost for the story"
+        have = self.spending
+        if have is None:
+            return
+        wants = dict(calls=1, tokens=tokens_in + tokens_out, neurons=cost(provider, tokens_in, tokens_out))
+        for name, more in wants.items():
+            most = R.RULES["story_budget"][name] * self.share
+            if have[name] + more > most:
+                raise Spent(f"this story has used its share of the free allowances ({name}: {round(have[name])} of {round(most)}). It is saved. /storyretry allows half as much again, /storyregenerate starts another idea")
+        for name, more in wants.items():
+            have[name] += more
+        have["claude"] += provider == "claude"
 
     # ---- who can work now ----
     def configured(self, provider):
@@ -105,6 +141,8 @@ class Providers:
             state = net.usage_state()["state"]
             if state != "ok":
                 return {"over": "usage protection", "stale": "usage reading too old", "missing": "no usage reading"}[state]
+            if self.spending and self.spending["claude"] >= R.RULES["story_budget"]["claude"] * self.share:
+                return "this story has used its share of Claude"
         if self.spent(provider):
             return "studio allowance for today used up"
         if all(self.store.cooling(f"{provider}/{m}", self.clock()) or self.store.cooling(provider, self.clock())
@@ -112,11 +150,15 @@ class Providers:
             return "cooling down"
         return ""
 
-    def spent(self, provider, more_tokens=0):
+    def spent(self, provider):
         used, cap = self.store.usage(provider, self.clock()), self.budget[provider]
-        total = used["tokens_in"] + used["tokens_out"]
-        return (used["calls"] >= cap.get("calls", 1e9) or total + more_tokens >= cap.get("tokens", 1e12)
-                or used["neurons"] + more_tokens * NEURONS[1] * .4 >= cap.get("neurons", 1e12))
+        return used["calls"] >= cap.get("calls", 1e9) or used["tokens_in"] + used["tokens_out"] >= cap.get("tokens", 1e12) or used["neurons"] >= cap.get("neurons", 1e12)
+
+    @staticmethod
+    def too_long(provider, question, room):
+        "'' when question and answer fit into the provider's limit, else the numbers. Known before anything is sent"
+        need, most = tokens(question) + room, MINUTE_TOKENS.get(provider)
+        return f"needs about {need} tokens, the free limit allows {most} a minute" if most and need > most else ""
 
     # ---- one question ----
     def ask(self, provider, system, user, *, room=4000, warmth=0.9, schema=None):
@@ -125,23 +167,31 @@ class Providers:
         reason = self.why_not(provider)
         if reason:
             raise Quota(f"{provider}: {reason}", daily="today" in reason)
-        need = tokens(system + user) + room
+        long = self.too_long(provider, system + user, room)
+        if long:
+            raise TooLong(f"{provider}: {long}")
+        asked = tokens(system + user)
+        need = asked + room
         last = Outage(f"{provider}: no model answered")
         for model in self.models(provider):
             name = f"{provider}/{model}"
             if self.store.cooling(name, self.clock()):
                 continue
             for n in range(TRIES):
-                if self.spent(provider, need):
-                    raise Quota(f"{provider}: studio allowance for today used up", daily=True)
-                if need > MINUTE_TOKENS.get(provider, 1e9):
-                    raise Quota(f"{provider}: question too long for the free limit")
                 self._pace(provider, need)
-                began, counted = self.clock(), False
+                self.before()
+                began, booked = self.clock(), (asked, room)
+                if not self.store.reserve(provider, began, self.budget[provider], *booked, cost(provider, *booked)):
+                    raise Quota(f"{provider}: studio allowance for today used up", daily=True)
+                try:
+                    self._story_pays(provider, *booked)
+                except Spent:
+                    self._settle(provider, began, booked, (0, 0), whole=False)
+                    raise
                 try:
                     text, seen, spent = self._send(provider, model, system, user, room, max(.2, warmth - .3 * n), schema)
-                    self._count(provider, spent)
-                    counted = True
+                    self._settle(provider, began, booked, spent)
+                    booked = None                          # settled: nothing below may change the count again
                     data = read_json(text)
                     if data.get("refusal"):
                         raise Refusal(f"{provider} declined")
@@ -150,22 +200,24 @@ class Providers:
                     self._note(name, "refusal", "declined for safety")
                     raise
                 except AuthFailed as exc:
+                    self._settle(provider, began, booked, (0, 0))
                     self._note(name, "auth", exc)
                     self.store.cool(provider, self.clock() + 6 * 3600, "login or permission problem")
                     raise
                 except BadConfig as exc:                      # e.g. a model that no longer exists: the next model may work
+                    self._settle(provider, began, booked, (0, 0))
                     self._note(name, "config", exc)
                     self.store.cool(name, self.clock() + 6 * 3600, "wrong model or request")
                     last = exc
                     break
                 except Malformed as exc:
-                    if not counted:                           # a cut-off answer also costs allowance
-                        self._count(provider, (tokens(system + user), room))
+                    # a cut-off answer also costs allowance, so what was booked stays booked
                     self._note(name, "malformed", exc)
                     last = exc
                     if n >= 1:
                         break
                 except Quota as exc:
+                    self._settle(provider, began, booked, (0, 0))
                     self._note(name, "quota", exc)
                     last, wait = exc, exc.retry_after
                     if exc.daily or n == TRIES - 1 or (wait or 0) > LONGEST:
@@ -174,6 +226,8 @@ class Providers:
                         break
                     self._rest(n, wait)
                 except Unavailable as exc:
+                    if "HTTP" in str(exc):                 # refused at the door. After a broken line nobody knows, so the full price stays booked
+                        self._settle(provider, began, booked, (0, 0))
                     self._note(name, "outage", exc)
                     last = exc
                     if n == TRIES - 1:
@@ -201,9 +255,16 @@ class Providers:
             self.sleep(max(1.0, 61 - (now - mine[0][0])))
         self.recent.append((provider, self.clock(), need))
 
-    def _count(self, provider, spent):
-        neurons = spent[0] * NEURONS[0] + spent[1] * NEURONS[1] if provider == "cloudflare" else 0
-        self.store.add_usage(provider, self.clock(), *spent, neurons)
+    def _settle(self, provider, when, booked, used, whole=True):
+        "replaces the booked maximum by what was really used, for the day and for the story. The call itself stays counted"
+        if not booked:
+            return
+        less = (used[0] - booked[0], used[1] - booked[1])
+        price = cost(provider, *used) - cost(provider, *booked)
+        self.store.settle(provider, when, *less, price)
+        if self.spending is not None and whole:
+            self.spending["tokens"] = max(0, self.spending["tokens"] + sum(less))
+            self.spending["neurons"] = max(0, round(self.spending["neurons"] + price, 1))
 
     def _note(self, name, kind, detail):
         self.trouble.append(dict(at=int(self.clock()), provider=name, kind=kind, detail=str(detail)[:120]))
