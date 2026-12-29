@@ -31,7 +31,9 @@ def build(*rows):
         out.append({**dict(start=line, title=f"दृश्य {i}", ask="", opens=[] if last else [dict(id=f"Q{i + 1}", text=f"सवाल {i + 1}?")], answers=[f"Q{n}" for n in range(1, i + 1)] if last else [f"Q{i}"] if i > 1 else []), **{k: v for k, v in r.items() if k != "text"}})
         line += len(E.lines_of(r["text"])[0])
         story += r["text"]
-    return story, dict(scenes=out)
+    if len(out) == 1:                                                    # a complete short story opens and answers its question in one scene
+        out[0].update(opens=[dict(id="Q1", text="सवाल 1?")], answers=["Q1"])
+    return story, dict(central=dict(question="Q1", clues=[" ".join(rows[0]["text"].split()[:3])]), scenes=out)
 
 
 def plan(*rows, genre="mystery", change=None):

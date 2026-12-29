@@ -121,10 +121,8 @@ def test_rewrite_by_groq_removes_groq_from_the_judges(w):
     s = w.run()
     assert [d["writer"]["provider"] for d in s["drafts"]] == ["gemini", "groq"]
     assert [r["provider"] for r in s["reviews"] if r["revision"] == 1] == ["cloudflare"]
-    assert s["status"] == "paused" and s["stage"] == "faith"            # Gemini rests, so Cloudflare wrote the scenes and Claude must compare them
-    w.clock.now += 7200
-    w.plan["claude", "review"] = []
-    assert w.fresh().resume(w.store.load(s["id"]))["status"] == "ready" and w.who("faith") == ["claude"]
+    assert s["status"] == "ready" and {x["writer"]["provider"] for x in s["scripts"]} == {"groq"}      # Gemini rests, and Groq gets the short form of the scenes
+    assert w.who("faith") == ["cloudflare"]                             # Groq wrote both, so it may not compare them
 
 
 def test_no_independent_reviewer_holds_and_never_approves(w):
@@ -440,7 +438,7 @@ def test_failed_publication_is_never_called_published_and_never_doubled(r):
     r.store.request("a", got["story_id"], "notposted", "1", r.clock())
     refill(r)
     again = r.store.take("job4", r.clock())
-    assert again["part"] == 1 and r.store.confirm(again["story_id"], 1, "job4", r.clock()) and not r.store.confirm(again["story_id"], 1, "job4", r.clock())
+    assert again["part"] == 1 and r.store.confirm(again["story_id"], 1, "job4", r.clock()) and not r.store.confirm(again["story_id"], 1, "job5", r.clock())
 
 
 def test_old_copy_cannot_overwrite_newer_work(w):

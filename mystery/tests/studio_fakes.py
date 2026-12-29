@@ -8,6 +8,7 @@ from mystery.studio_store import SQLite, Store
 
 BANK = Path(__file__).resolve().parents[1] / "bank"
 PART = [json.loads((BANK / f"haveli_{n}.json").read_text(encoding="utf-8")) for n in (2, 2, 3, 4)]      # part 1 of the real serial is a hand-made special
+PART[2]["shots"][1]["camera"]["view"] = "close"                          # the live part keeps the same view for eight seconds; the studio's rule for openings is stricter
 CAST = PART[1]["cast"]
 WORDS = "राजू लालटेन दरवाज़ा माँ चाबी रात कुआँ आवाज़ हाथ बाहर सुबह दादी संदूक गली काग़ज़ निशान पैर दीया आँगन घंटी".split()
 IDEAS = [("A postman finds his own handwriting on a letter sent forty years ago", "postman letter handwriting"),
@@ -59,7 +60,7 @@ def analysis(user, episodes=None):
         rows.append(dict(start=a, title=f"दृश्य {i}", reveal=REVEALS[(i - 1) % len(REVEALS)], contrast="उल्टा निकला", urgency="सुबह से पहले", proof="लालटेन", proof_words=lines[a - 1].split()[0], emotion=["fear", "doubt", "hope"][i % 3],
                          opens=[] if last else [dict(id=f"Q{i}", text=f"सवाल {i}: अंदर कौन था?")], answers=[f"Q{n}" for n in range(1, i)] if last else [f"Q{i - 1}"] if i > 2 else [], pull=0 if last else 3, ask="अगर आप उसकी जगह होते, तो क्या करते?"))
         assert first
-    return dict(scenes=rows)
+    return dict(central=dict(question="Q1" if len(rows) > 1 else "", clues=[" ".join(lines[0].split()[:3])]) if len(rows) > 1 else dict(question="Q1", clues=[" ".join(lines[0].split()[:3])]), scenes=rows if len(rows) > 1 else [dict(rows[0], opens=[dict(id="Q1", text="अंदर कौन था?")], answers=["Q1"])])
 
 
 PREMISES = ["A postman finds his own handwriting on a letter sent forty years ago", "A girl hears her missing brother counting inside a locked grain store", "A night guard must open one of two gates before the bridge floods",
@@ -132,12 +133,15 @@ class World:
             return draft(self.tag - 1)
         if stage == "split":
             return analysis(user)
+        if stage == "shots" and '"task":"repair"' in user:
+            return dict(shots=[dict(copy.deepcopy(PART[1]["shots"][x["n"] - 1])) for x in json.loads(user)["repair_these"]])
         if stage == "shots":
             asked = json.loads(user.split("\nYOUR LAST DRAFT")[0])
             number, last = asked["part"], asked["part"] == asked["of"]
             part = copy.deepcopy(PART[3] if last else PART[1 + number % 2])
             part["caption"] = "किसने छिपाया था सच?\n#DadiKiKahani" if last else f"किसने छिपाया था सच? Part {number}/{asked['of']}\n#DadiKiKahani"
-            word = f"{WORDS[(self.tag * 4 + number) % 20]} {WORDS[self.tag % 20]}"          # other words, so that every episode is different
+            self.repairs = getattr(self, "repairs", 0) + bool(asked["correct_this"])          # a repair really changes the words
+            word = f"{WORDS[(self.tag * 4 + number) % 20]} {WORDS[(self.tag + (self.repairs if asked['correct_this'] else 0)) % 20]}"          # other words, so that every episode is different
             v = part["shots"][5]["voices"][0]
             v["text"] = v["text"].rstrip("।") + " " + word + "।"
             return part
