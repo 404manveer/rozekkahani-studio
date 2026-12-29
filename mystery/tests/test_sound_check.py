@@ -125,3 +125,12 @@ def test_morning_job_checks_the_film_that_is_really_sent():
     check = job.index("qa_sound.py --morning")
     assert job.index("name: V2 animation") < check < job.index("name: Send video to Telegram")
     assert "voices.json" in open(os.path.join(ROOT, "engine_patch", "make.py"), encoding="utf-8").read()
+
+
+def test_every_workflow_file_can_be_read_by_github():
+    "one unquoted colon stopped the whole morning workflow from loading (29 Dec 2026)"
+    yaml = pytest.importorskip("yaml")
+    folder = os.path.join(ROOT, ".github", "workflows")
+    for name in os.listdir(folder):
+        if name.endswith((".yml", ".yaml")):
+            assert yaml.safe_load(open(os.path.join(folder, name), encoding="utf-8"))["jobs"], name

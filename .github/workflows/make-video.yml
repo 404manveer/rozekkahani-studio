@@ -215,7 +215,8 @@ jobs:
       # After V2, so the file that is checked is the file that is sent. A missing line holds the auto-post; you still get the video and the reason.
       - name: Check that every spoken line can be heard
         if: always() && steps.engine.outcome == 'success' && hashFiles('out/final.mp4') != ''
-        run: python3 mystery/qa_sound.py --morning out/final.mp4 out || grep -q '^Voice:' out/stop.txt || echo "Voice: the voice was not checked" >> out/stop.txt
+        run: |
+          python3 mystery/qa_sound.py --morning out/final.mp4 out || grep -q '^Voice:' out/stop.txt || echo "Voice: the voice was not checked" >> out/stop.txt
 
       - name: Title, description, tags and cover (SEO engine; a problem here never stops the reel)
         if: vars.SEO_ENGINE != 'off'
