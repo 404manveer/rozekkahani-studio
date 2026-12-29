@@ -212,11 +212,27 @@ jobs:
             out/final_current_engine.mp4
           retention-days: 3
 
+      # After V2, so the file that is checked is the file that is sent. A missing line holds the auto-post; you still get the video and the reason.
+      - name: Check that every spoken line can be heard
+        if: always() && steps.engine.outcome == 'success' && hashFiles('out/final.mp4') != ''
+        run: python3 mystery/qa_sound.py --morning out/final.mp4 out || grep -q '^Voice:' out/stop.txt || echo "Voice: the voice was not checked" >> out/stop.txt
+
+      - name: Title, description, tags and cover (SEO engine; a problem here never stops the reel)
+        if: vars.SEO_ENGINE != 'off'
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 -m seo.make morning story.txt out/final.mp4 out
+
       - name: Keep the video for posting (3 days)
         uses: actions/upload-artifact@v4
         with:
           name: video-${{ github.event.client_payload.id }}
-          path: out/final.mp4
+          path: |
+            out/final.mp4
+            out/seo.json
+            out/cover.jpg
           retention-days: 3
 
       - name: Keep the engine report
@@ -265,6 +281,13 @@ jobs:
             -H "X-Studio-Secret: ${SIG}" \
             -H "content-type: application/json" \
             -d "{\"id\":\"${STORY_ID}\",\"run_id\":\"${GITHUB_RUN_ID}\",\"msg_id\":\"${MSG_ID}\"}"
+
+      - name: Show the title and the cover in Telegram
+        if: hashFiles('out/seo_preview.txt') != ''
+        continue-on-error: true
+        run: |
+          if [ -f out/cover.jpg ]; then curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto" -F "chat_id=${CHAT_ID}" -F "photo=@out/cover.jpg" --form-string "caption=$(cat out/seo_preview.txt)" | cut -c1-60
+          else curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$(cat out/seo_preview.txt)" | cut -c1-60; fi
 
       - name: Tell Telegram if something failed
         if: failure()
