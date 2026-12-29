@@ -2,7 +2,7 @@
 
 Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, then read [AGENTS.md](AGENTS.md) for production rules and [the director guide](skills/video-director/SKILL.md) before changing scripts, animation or QA.
 
-**Branch status — 29 Dec 2026.** Story Studio V2 works on this branch with its own private store, reserve and Telegram commands. Production (main, both daily pipelines and the live bot) is unchanged. Nothing here can publish.
+**Reliability work — 29 Dec 2026.** This branch (`experiment/studio-reliability`) contains the corrections of the engineering audit: [what was wrong and what guards it now](mystery/AUDIT.md). **Branch status.** Story Studio V2 works on this branch with its own private store, reserve and Telegram commands. Production (main, both daily pipelines and the live bot) is unchanged. Nothing here can publish.
 
 ## Why we are changing evenings
 
@@ -35,10 +35,13 @@ write (Gemini → Groq → Cloudflare) → code check → independent reviews �
 | [studio_rules.json](mystery/studio_rules.json), [studio_rules.py](mystery/studio_rules.py) | One place for the permanent rules, scoring, story types and limits. Loaded by writers, reviewers and code checks |
 | [studio_providers.py](mystery/studio_providers.py) | One door to all providers: retries, pauses, cooldowns, own daily allowance, refusals |
 | [studio_flow.py](mystery/studio_flow.py) | The story's steps. Saves after every step and continues at the failed one |
+| [studio_policy.py](mystery/studio_policy.py), [studio_answers.py](mystery/studio_answers.py) | What blocks a story (one rule for every gate) and the strict readers for AI answers |
+| [studio_opening.py](mystery/studio_opening.py), [qa_opening.py](mystery/qa_opening.py) | The first ten seconds: checked in the script, measured in the finished film |
+| [pronounce.py](mystery/pronounce.py), [pronounce.json](mystery/pronounce.json) | What the Hindi voice really says: numbers, times, money, corrected sounds. Add wrong words to the list |
 | [studio_episodes.py](mystery/studio_episodes.py) | Decides the number of episodes from the finished story |
-| [studio_store.py](mystery/studio_store.py), [studio_schema.sql](mystery/studio_schema.sql) | Private archive and reserve. Cloudflare D1, or a local SQLite file with the same SQL |
+| [studio_store.py](mystery/studio_store.py), [studio_schema.sql](mystery/studio_schema.sql), [studio_migrations](mystery/studio_migrations) | Private archive and reserve. Cloudflare D1, or a local SQLite file with the same SQL |
 | [studio_report.py](mystery/studio_report.py) | Telegram summary, Markdown and JSON report, comparison of versions |
-| [studio.py](mystery/studio.py) | Commands: refill, report, health, queue, requests, ask, status, cleanup |
+| [studio.py](mystery/studio.py) | Commands: refill, deliver, report, health, queue, requests, ask, status, cleanup |
 | [worker-next.js](deploy/worker-next.js) | /story… commands. Off until the bot has the D1 binding STUDIO_DB |
 | [story_studio.py](mystery/story_studio.py), [studio_run.py](mystery/studio_run.py) | First version. Its error types and network calls are still used; its own trial runner stays for comparison |
 
@@ -66,12 +69,12 @@ Evening rotation, one step after each finished story (not after each episode): *
 
 The writer never hears about episodes. After approval ONE AI answer marks the natural scenes: where they start, what is new, which questions open and close, what proves it. Python does the rest ([studio_episodes.py](mystery/studio_episodes.py)):
 
-- It tries every possible cut and takes the cheapest: each episode costs 10 points, an ending without curiosity, a very uneven length, an episode that answers nothing and a series longer than five cost extra. So the fewest good episodes win.
+- It tries every possible cut and takes the cheapest: each episode costs 10 points, an ending without curiosity, a very uneven length, an episode that answers nothing and a series longer than five cost extra. So few, strong episodes win, and the report says what a smaller number would have lost.
 - An episode is only allowed with its own new reveal, contrast, urgency and proof, 95 to 235 story words (205 is comfortable) and, unless it is the last, an open question. The proof must be found word for word in the text. A repeated reveal does not count.
 - Weak scenes are merged into strong ones. If no cut is good, the story goes back to the writer with the reason (for example "only 2 new reveals for 690 words") and is reviewed again. Nothing is ever filled up.
-- The central question must be answered. Horror and psychological stories may leave one small extra question open (`open_ending`).
+- The analyst names the central question. It must be answered, and a clue for the answer must be visible before (optional only for emotional stories). Horror and psychological stories may leave one small extra question open (`open_ending`).
 - One episode means a complete story: no "Part", no "next episode". The last episode never has a cliffhanger.
-- Safeguards in `episodes` of studio_rules.json: at most 8 episodes, story 110 to 1,100 words. Seconds are estimates (2.4 words a second); a measured value can be stored as `words_per_second` in the table meta.
+- Safeguards in `episodes` of studio_rules.json: at most 8 episodes, story 110 to 1,100 words. Seconds are estimates (2.9 words a second plus 0.55 s per shot, measured with the real voice, one reel speaks at most about 165 words); a measured value can be stored as `words_per_second` in the table meta.
 - No new table: plan and checks are saved in the story record. Stories with four or five parts made earlier work unchanged. The live writer, the live queue, the checks and the evening workflow on this branch also accept 1 to 6 or 8 parts.
 - Ghost shots are now only demanded in horror (`scares` of the story type); scripts without that field keep the old rule.
 
@@ -92,7 +95,7 @@ working → paused (continues by itself) or held (needs a person) or rejected (r
 3. GitHub → Actions variables: STUDIO_D1_ID = the database id.
 4. Later, for the bot commands: Worker settings → bindings → D1, name STUDIO_DB. Then deploy worker-next.js. This changes the live bot, so it needs approval.
 
-Without steps 1–3 a run keeps its archive in a temporary file, sends the full report to the owner's Telegram and deletes the file. Old texts: rejected 45 days, paused 30, published 180 (`retention_days`), removed only by `cleanup --really`; titles and ideas stay so nothing is written twice. Recovery: D1 Time Travel (7 days on the free plan).
+Without steps 1–3 a run keeps its archive in a temporary file and deletes it only after Telegram has accepted the full report; otherwise the job fails visibly. Usage counts also start at zero in every run, so D1 is recommended before regular work. Old texts: rejected 45 days, paused 30, published 180 (`retention_days`), removed only by `cleanup --really`; titles and ideas stay so nothing is written twice. Recovery: D1 Time Travel (7 days on the free plan).
 
 ### Running it
 
@@ -100,7 +103,7 @@ A push that changes `.github/studio.request` on this branch starts [one private 
 
 ### Live test evidence, 29 Dec 2026
 
-[Run 1](https://github.com/404manveer/rozekkahani-studio/actions/runs/52377676667) (mystery, before dynamic episodes): Gemini wrote, Groq gave 19/100 and Cloudflare 88/100; after two rewrites Cloudflare approved with 88 (Groq's two answers were unusable, Claude was skipped by the usage protection). The first scene script went from 23 to 21 to 1 rule problem and was then **held**, so no episode reached the reserve. Gemini timed out seven times, answered 503 four times and reached its daily limit once. Fixed afterwards: mistakes 57, 58, 60.
+[Run 1](https://github.com/404manveer/rozekkahani-studio/actions/runs/52377676667) (mystery, before dynamic episodes): Gemini wrote, Groq gave 19/100 and Cloudflare 88/100; after two rewrites Cloudflare approved with 88 (Groq's two answers were unusable, Claude was skipped by the usage protection). The first scene script went from 23 to 21 to 1 rule problem and was then **held**, so no episode reached the reserve. Gemini timed out eight times, answered 503 four times and reached its daily limit once. Fixed afterwards: mistakes 57, 58, 60.
 
 ### Going live and rolling back
 
@@ -112,7 +115,7 @@ Not connected yet: schedule, publishing from the reserve, and the bot binding. B
 - For each part identify a new reveal, contrast, urgency with a consequence, and visible proof. Show the evidence on screen. A deadline without a consequence needs revision.
 - Use natural spoken Hindi. For mysteries, give viewers enough evidence to make a choice. An occasional question such as “अगर आप रघु की जगह होते, तो किसकी बात मानते और क्यों?” invites discussion. Predictions leave the approved ending intact.
 - Resolve a question in each episode. End intermediate parts on the next meaningful uncertainty. Pay off the central mystery in the finale.
-- Separately compare raw and normalized Hindi narration on the same lines before changing TTS. The cause of pronunciation errors is still unconfirmed.
+- Separately compare raw and normalized Hindi narration on the same lines before changing TTS. Found on 29 Dec 2026: numbers, times, money and abbreviations were read wrongly, and pehle, shehar, behan sounded like pahale, shahar, bahan. pronounce.py corrects them; the owner still has to confirm by ear.
 
 ## Private integration check
 
