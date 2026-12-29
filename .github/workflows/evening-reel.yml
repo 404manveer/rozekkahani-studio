@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       story:
-        description: "test: 'next' = today's part, or a bank story such as haveli_2, or 'write' = let Gemini write a new one"
+        description: "test: 'next' = today's part, or 'write' = let Gemini write a new one"
         default: "next"
         type: string
 
@@ -64,7 +64,7 @@ jobs:
           case "$WANT" in
             next) python episode.py pick ../out/state.json ../out/story.json $([ "$SKIP" = "true" ] && echo --skip) ;;
             write) cp ../out/state.json ../out/test_state.json 2>/dev/null || true; python episode.py pick ../out/test_state.json ../out/story.json --skip ;;
-            *) [[ "$WANT" =~ ^[a-z0-9_]+$ ]] && cp "bank/$WANT.json" ../out/story.json ;;
+            *) echo "story must be 'next' or 'write'"; exit 1 ;;
           esac
           python check.py ../out/story.json
 
