@@ -4,7 +4,7 @@ from collections import Counter
 SETS="front court lane pit room corridor forest".split(); TYPES="man woman old_man old_woman boy girl ghost_child white_lady".split()
 DO="stand walk run sneak back_away crouch point raise_lamp pull_rope wave cover_face reach talk fall hug glide reveal lunge".split(); MOVE="walk run sneak back_away glide lunge".split(); MOOD="calm happy worried scared shocked angry sad thinking".split()
 FX="window_lit door_open shadow eyes lamp_dying dark thunder rain fog memory day shake".split(); PROPS="lantern slipper key lock ring letter book photo diya bell doll clock footprints stick rope".split(); VIEW="wide medium close".split(); CMOVE="push pull pan snap still".split()
-PURPOSES="hook stakes contrast urgency build first_reveal reaction clue decision obstacle proof evidence turn race memory emotion final_reveal lesson twist cliffhanger end".split()
+PURPOSES="hook stakes contrast urgency build first_reveal reaction clue decision obstacle proof evidence turn race memory emotion final_reveal twist cliffhanger end".split()
 UNSAFE=["ख़ून","खून","लहू","आत्महत्या","फाँसी","फांसी","गला काट","गला घोंट","चाकू","बलात्कार","लाश के टुकड़े","शराब","सिगरेट","blood","gore","suicide","kill"]
 words=lambda t:len(re.findall(r"[\u0900-\u097F\w]+",t))
 def check(st):

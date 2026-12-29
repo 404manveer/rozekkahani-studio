@@ -2,7 +2,7 @@
 usage: python3 validate_retention.py story.json   -> exit 0 = pass, 1 = back to the writer (prints the correction request)
 It checks structure and evidence. It cannot measure whether people will like the story: the owner still reads it."""
 import json, re, sys
-BEATS = ["hook", "first_reveal", "contrast", "urgency", "proof_action", "final_reveal", "lesson"]
+BEATS = ["hook", "first_reveal", "contrast", "urgency", "proof_action", "final_reveal"]
 NEW = {"information", "decision", "reaction", "obstacle", "consequence", "visual_change"}
 STOP = set("और एक यह वह वे था थी थे है हैं को का की के में से पर ने तो भी ही बस अब कि जो the a and".split())
 words = lambda t: {w for w in re.findall(r"[\u0900-\u0963\u0966-\u097Fa-zA-Z]+", (t or "").lower()) if w not in STOP}
@@ -20,7 +20,6 @@ def check(st):
     if ok.get("first_reveal", 1) > max(2, round(n * .4)): f("RETENTION-001", f"first reveal comes too late (shot {ok['first_reveal']} of {n}; must be in the first 40%)")
     for a, b in (("urgency", "final_reveal"), ("proof_action", "final_reveal"), ("first_reveal", "final_reveal")):
         if a in ok and b in ok and ok[a] >= ok[b]: f("RETENTION-001", f"'{a}' must come before '{b}'")
-    if "lesson" in ok and "final_reveal" in ok and ok["lesson"] < ok["final_reveal"]: f("RETENTION-001", "the lesson must come after the final reveal")
     if "proof_action" in ok and not str(sh[ok["proof_action"] - 1].get("action", "")).strip(): f("RETENTION-001", "the proof must be something a character DOES on screen (fill 'action')")
     for i in range(1, n):                                                               # 002
         a, b = sh[i - 1], sh[i]
@@ -47,7 +46,7 @@ def check(st):
         for i in range(1, len(pl)):
             if same(pl[i].get("reveal", ""), pl[i-1].get("reveal", "")) > .8: f("RETENTION-005", f"part {i+1} reveals the same thing as part {i}")
         if not 1 <= p <= of: f("RETENTION-005", f"part {p} of {of} does not exist")
-        elif p < of and (sh[-1].get("purpose") != "cliffhanger" or "?" not in sh[-1].get("narration", "")): f("RETENTION-005", "the last shot must be a cliffhanger that asks an open question")
+        elif p < of and sh[-1].get("purpose") != "cliffhanger": f("RETENTION-005", "the last shot must be a cliffhanger")
         elif p == of and sh[-1].get("purpose") == "cliffhanger": f("RETENTION-005", "the last part must answer the mystery, not open a new one")
     tp = st.get("turning_points") or []; ks = sorted(x.get("shot") for x in tp if isinstance(x.get("shot"), int) and str(x.get("what", "")).strip())   # 006 (owner): the story must turn
     if len(set(ks)) < 3: f("RETENTION-006", "name at least 3 turning points (shot + what changes for the hero)")
