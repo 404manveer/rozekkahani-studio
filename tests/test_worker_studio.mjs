@@ -38,7 +38,25 @@ await say(`/storyreject ${ready.id} more fear at the end`); assert.equal(wishes(
 await tap(`st:regenerate:${ready.id}:${ready.version}`); assert(last().text.includes("cannot be undone")); await tap(`st:no:${ready.id}:${ready.version}`); assert.equal(wishes().length, 2);
 await tap(`st:regenerate!:${ready.id}:${ready.version - 1}`); assert(last().text.includes("button is old")); await tap(`st:retry:${ready.id}:${ready.version}`); assert(last().text.includes("Not possible")); await tap("st:drop:x:1"); await tap("st:approve:' OR 1=1:1"); assert.equal(wishes().length, 2);
 // an evening nobody confirmed
-db.prepare("UPDATE episodes SET status='unclear',token='z' WHERE story_id=? AND part=1").run(ready.id); await say("/storyqueue"); await tap(last().reply_markup.inline_keyboard[0][1].callback_data); assert.equal(wishes().at(-1).action, "notposted");
+const unclear = attempt => db.prepare("UPDATE episodes SET status='unclear',token='private-job-token',attempt_id=? WHERE story_id=? AND part=1").run(attempt, ready.id);
+const buttons = () => last().reply_markup.inline_keyboard[0].map(b => b.callback_data);
+const before = wishes().length;
+unclear("a".repeat(24));
+await say("/storyqueue");
+const [oldPosted, oldNotPosted] = buttons();
+unclear("b".repeat(24));
+for (const stale of [oldPosted, oldNotPosted, `st:posted:${ready.id}:1`]) {
+  await tap(stale);
+  assert.equal(wishes().length, before);
+}
+await say("/storyqueue");
+const [posted, notPosted] = buttons();
+assert(Buffer.byteLength(notPosted) <= 64 && !notPosted.includes("private-job-token"));
+await tap(notPosted);
+await tap(posted);
+assert.equal(wishes().length, before + 1);
+assert.equal(wishes().at(-1).action, "notposted");
+assert.equal(wishes().at(-1).id, `${ready.id}:out:1:${"b".repeat(24)}`);
 // without the binding nothing changes for the live bot
 const { STUDIO_DB, ...old } = env; await say("/storyreview", 1, old); assert(last().text.includes("not connected")); await say("/help", 1, old); assert(!last().text.includes("/storyreview") && last().text.includes("/evening"));
 env.STUDIO_DB = { prepare: () => { throw new Error("secret detail"); } }; await say("/storyreview"); assert(last().text.includes("did not answer") && !last().text.includes("secret"));

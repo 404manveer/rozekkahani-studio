@@ -949,9 +949,14 @@ async function studioButton(env, cq) {
     if (action === "no") { await clear(); return await sendMessage(env, chatId, "Nothing was changed."); }
     if (action === "posted" || action === "notposted") {
       await clear();
-      const open = await stAll(env, "SELECT since FROM episodes WHERE story_id=? AND part=? AND status IN ('publishing','unclear')", id, Number(version));
-      if (!open.length) return await sendMessage(env, chatId, "This episode is not waiting for an answer.");
-      const n = await stRun(env, "INSERT OR IGNORE INTO requests (id,story_id,action,note,at) VALUES (?,?,?,?,?)", `${id}:out:${version}:${open[0].since}`, id, action, version, Math.floor(Date.now() / 1000));
+      // Bind the decision to the attempt shown in this keyboard, never the latest token.
+      const attempt = page;
+      const expired = () => sendMessage(env, chatId, "This button is old. Please check /storyqueue again.");
+      if (!/^[0-9a-f]{24}$/.test(attempt || "")) return await expired();
+      const key = `${id}:out:${version}:${attempt}`;
+      const n = await stRun(env, "INSERT OR IGNORE INTO requests (id,story_id,action,note,at) SELECT ?,story_id,?,part,? FROM episodes WHERE story_id=? AND part=? AND status='unclear' AND attempt_id=?",
+        key, action, Math.floor(Date.now() / 1000), id, Number(version), attempt);
+      if (!n && !(await stAll(env, "SELECT 1 FROM requests WHERE id=?", key)).length) return await expired();
       return await sendMessage(env, chatId, n ? "✅ Noted." : "Already noted.");
     }
     const s = await stStory(env, id);
@@ -972,7 +977,7 @@ async function studioButton(env, cq) {
 }
 
 async function stQueue(env, chatId) {
-  const rows = await stAll(env, "SELECT e.story_id,e.part,e.status,e.title,s.title AS series,s.genre FROM episodes e JOIN stories s ON s.id=e.story_id WHERE s.status='ready' AND e.status<>'published' ORDER BY s.seq,e.part");
+  const rows = await stAll(env, "SELECT e.story_id,e.part,e.status,e.title,e.attempt_id,s.title AS series,s.genre FROM episodes e JOIN stories s ON s.id=e.story_id WHERE s.status='ready' AND e.status<>'published' ORDER BY s.seq,e.part");
   const icon = { ready: "✅", publishing: "📤", unclear: "❓" }, lostAt = rows.findIndex(r => r.status === "unclear"), ready = rows.filter(r => r.status === "ready").length, stock = rows.filter((r, i) => r.status === "ready" && (lostAt < 0 || i < lostAt)).length;
   let text = `🌙 Reserve (test): ${stock} of 7 evenings can be shown now\n` + (ready > stock ? `⛔ ${ready - stock} more wait behind an unconfirmed episode\n` : ""), last = "";
   for (const r of rows.slice(0, 40)) {
@@ -982,7 +987,7 @@ async function stQueue(env, chatId) {
   }
   const lost = rows.filter(r => r.status === "unclear").slice(0, 5);
   if (lost.length) text += "\n❓ = nobody knows if it was posted. Look at the Page first, then answer:";
-  const extra = lost.length ? { reply_markup: { inline_keyboard: lost.map(r => [{ text: `Part ${r.part} is posted`, callback_data: `st:posted:${r.story_id}:${r.part}` }, { text: "It is not posted", callback_data: `st:notposted:${r.story_id}:${r.part}` }]) } } : {};
+  const extra = lost.length ? { reply_markup: { inline_keyboard: lost.map(r => [{ text: `Part ${r.part} is posted`, callback_data: `st:posted:${r.story_id}:${r.part}:${r.attempt_id}` }, { text: "It is not posted", callback_data: `st:notposted:${r.story_id}:${r.part}:${r.attempt_id}` }]) } } : {};
   return sendMessage(env, chatId, (rows.length ? text : text + "\nEmpty.") + "\nThe live 7 PM serial has its own queue and is not changed by this.", extra);
 }
 

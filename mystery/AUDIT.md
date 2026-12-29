@@ -35,3 +35,13 @@ Baseline: commit e249e8b. Every row had a failing check before the change. Tests
 Not done on purpose: moving code into many small files (P2-01, P2-02). It would have hidden mistakes in this change. The live writer stays as it is (P2-05).
 
 Open: D1 itself, all AI steps with real providers after this change, and whether viewers stay longer. Only real numbers can show the last one.
+
+## Owner decisions and publication attempts (migration 0004)
+
+- P0-09. Dependent writes require the exact decision marker on the updated story. A concurrent save reaching the same version no longer authorizes deletion, a replacement, a completion receipt or a success message.
+- P0-10. A replacement ID conflict leaves the original and the pending request intact. Regeneration uses a strict insert inside the batch so an insertion error rolls back the withdrawal.
+- P0-11. Each publication attempt gets a new public identifier separate from the job token. The queue, callback, request and final database write check that same attempt. An expired decision cannot settle a later attempt.
+
+Upgrade the studio database with the new Python code before enabling the corresponding Worker. Keep the old publisher and consumers stopped during the upgrade. Existing publishing and unclear attempts get handles once. Old publication buttons and pending timestamp-only answers expire intentionally. Check the actual post and use a fresh /storyqueue message to answer again. Do not retry a post just because an old button expired.
+
+Verify with mystery/tests/test_studio_decisions.py and tests/test_worker_studio.mjs. These exercise local SQLite. Verify migration and batch rollback on an isolated D1 database before enabling live publishing.

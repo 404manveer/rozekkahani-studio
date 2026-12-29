@@ -80,14 +80,18 @@ def decision(store, studio, row, now):
         return studio.owner(row)
     part = int(row["note"]) if str(row["note"]).isdigit() else 0
     x, wish = store.episode(row["story_id"], part), "published" if row["action"] == "posted" else "ready"
-    if not x or x["status"] == "publishing":
-        return "Nothing was waiting for that answer."
-    if x["status"] == "unclear":
-        (store.confirm if wish == "published" else store.give_back)(row["story_id"], part, x["token"], now)
+    # Never infer the intended attempt from the newest job. Old, unbound
+    # buttons and requests must be answered again from the current queue.
+    attempt = x and x["attempt_id"]
+    if not attempt or row.get("id") != f"{row['story_id']}:out:{part}:{attempt}":
+        return "This publication decision is old. Please check /storyqueue again."
+    if x["status"] == "unclear" or (wish == "published" and x["status"] == wish):
+        apply = store.confirm if wish == "published" else store.give_back
+        apply(row["story_id"], part, x["token"], now, attempt=attempt)
         x = store.episode(row["story_id"], part)
-    elif wish == "published" and x["status"] == wish:
-        store.confirm(row["story_id"], part, x["token"], now)              # completes a story that an interruption left open
-    return "Noted." if x["status"] == wish else "Nothing was waiting for that answer."
+    if x and x["attempt_id"] == attempt and x["status"] == wish:
+        return "Noted."
+    return "Nothing was waiting for that answer."
 
 
 def known_ideas(path):

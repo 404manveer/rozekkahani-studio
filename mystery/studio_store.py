@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import sqlite3
 import time
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -157,25 +158,37 @@ class Store:
         return bool(n)
 
     def _create(self, s, now, after=None):
-        "after=(story id, version): only when that story really reached that version"
-        only = (" WHERE EXISTS (SELECT 1 FROM stories WHERE id=? AND version=?)", *after) if after else ("",)
-        return ("INSERT OR IGNORE INTO stories (id,genre,status,stage,title,concept,idea_key,created,updated,form,data) SELECT ?,?,?,?,?,?,?,?,?,?,?" + only[0],
+        "A replacement must insert or abort the batch, including the withdrawal."
+        only = (" WHERE EXISTS (SELECT 1 FROM stories WHERE id=? AND version=? AND decision_id=?)", *after) if after else ("",)
+        insert = "INSERT" if after else "INSERT OR IGNORE"
+        return (insert + " INTO stories (id,genre,status,stage,title,concept,idea_key,created,updated,form,data) SELECT ?,?,?,?,?,?,?,?,?,?,?" + only[0],
                 s["id"], s["genre"], s["status"], s["stage"], s.get("title", ""), s.get("concept", ""), s["id"], int(now), int(now), s.get("form", ""), scrub(json.dumps(s, ensure_ascii=False)), *only[1:])
 
-    def _save(self, s, now, only=""):
+    def _save(self, s, now, only="", decision_id=""):
         idea = key_of(s["concept"]) if s.get("concept") else s["id"]
         body = scrub(json.dumps({k: v for k, v in s.items() if k != "version"}, ensure_ascii=False))
         if len(body.encode()) > 1_800_000:
             raise Hold("the story record is too big for the private store")
-        return ("UPDATE OR IGNORE stories SET status=?,stage=?,title=?,concept=?,idea_key=?,build=?,updated=?,data=?,version=version+1 WHERE id=? AND version=?" + only,
-                s["status"], s["stage"], s.get("title", ""), s.get("concept", ""), idea, json.dumps(s["build"]) if s.get("build") else "", int(now), body, s["id"], s["version"])
+        return ("UPDATE OR IGNORE stories SET status=?,stage=?,title=?,concept=?,idea_key=?,build=?,updated=?,data=?,decision_id=?,version=version+1 WHERE id=? AND version=?" + only,
+                s["status"], s["stage"], s.get("title", ""), s.get("concept", ""), idea, json.dumps(s["build"]) if s.get("build") else "", int(now), body, decision_id, s["id"], s["version"])
 
     def decide(self, s, now, *, request="", answer="", message="", withdraw=False, fresh=None):
         """The owner's decision in one piece: the story, its episodes, a new story, the 'done' mark and the answer.
         -> False when an episode is already out. Changed when somebody else saved the story in the meantime."""
         nothing_out = " AND NOT EXISTS (SELECT 1 FROM episodes x WHERE x.story_id=stories.id AND x.status<>'ready')" if withdraw else ""
-        now_is, reached = (s["id"], s["version"] + 1), "EXISTS (SELECT 1 FROM stories WHERE id=? AND version=?)"
-        rows = [self._save(s, now, nothing_out)]
+        # A competing save can reach version + 1. Only this write can set this
+        # marker, so a failed compare-and-swap makes every later statement a no-op.
+        mutation = secrets.token_hex(16)
+        now_is = (s["id"], s["version"] + 1, mutation)
+        reached = "EXISTS (SELECT 1 FROM stories WHERE id=? AND version=? AND decision_id=?)"
+        claim = self._save(s, now, nothing_out, mutation)
+        if fresh:
+            # Do not start a withdrawal if a generated ID is taken. Changed
+            # leaves the request pending so a later run can draw a new ID.
+            sql, *params = claim
+            claim = (sql + " AND NOT EXISTS (SELECT 1 FROM stories WHERE id=? OR idea_key=?)",
+                     *params, fresh["id"], fresh["id"])
+        rows = [claim]
         if withdraw:
             rows.append(("DELETE FROM episodes WHERE story_id=? AND " + reached, s["id"], *now_is))
         if fresh:
@@ -278,36 +291,45 @@ class Store:
 
     def take(self, token, now):
         "the next episode for publishing. Only one job can win it; it is NOT published yet"
+        if not token:
+            return None
         rows = self.queue()
         if not rows or rows[0]["status"] != "ready":
             return None                                       # empty, or the evening before is still unconfirmed
         a = rows[0]
-        _, n = self.db.run("UPDATE episodes SET status='publishing',token=?,since=? WHERE story_id=? AND part=? AND status='ready'",
-                           token, int(now), a["story_id"], a["part"])
+        _, n = self.db.run("UPDATE episodes SET status='publishing',token=?,attempt_id=?,since=? WHERE story_id=? AND part=? AND status='ready'",
+                           token, secrets.token_hex(12), int(now), a["story_id"], a["part"])
         if n != 1:
             return None
         got, _ = self.db.run("SELECT script FROM episodes WHERE story_id=? AND part=?", a["story_id"], a["part"])
         return dict(a, status="publishing", script=json.loads(got[0]["script"]))
 
-    def confirm(self, story_id, part, token, now):
+    def confirm(self, story_id, part, token, now, *, attempt=None):
         """Only the job that took the episode may call it published, and only after the post was really seen.
         Asking again with the same token is a success too, and completes a story that an interruption left open."""
         if not token:
             return False
+        guard = " AND attempt_id=?" if attempt is not None else ""
+        identity = (story_id, part, token) + ((attempt,) if attempt is not None else ())
+        confirmed = "EXISTS (SELECT 1 FROM episodes WHERE story_id=? AND part=? AND token=? AND status='published'" + guard + ")"
         self.db.batch([
-            ("UPDATE episodes SET status='published',since=? WHERE story_id=? AND part=? AND token=? AND status IN ('publishing','unclear')", int(now), story_id, part, token),
-            ("UPDATE stories SET status='published',updated=?,version=version+1 WHERE id=? AND status='ready' AND EXISTS (SELECT 1 FROM episodes WHERE story_id=? AND status='published') AND NOT EXISTS (SELECT 1 FROM episodes WHERE story_id=? AND status<>'published')",
-             int(now), story_id, story_id, story_id)])
-        return bool(self.db.run("SELECT 1 AS x FROM episodes WHERE story_id=? AND part=? AND token=? AND status='published'", story_id, part, token)[0])
+            ("UPDATE episodes SET status='published',since=? WHERE story_id=? AND part=? AND token=? AND status IN ('publishing','unclear')" + guard, int(now), *identity),
+            ("UPDATE stories SET status='published',updated=?,version=version+1 WHERE id=? AND status='ready' AND " + confirmed +
+             " AND NOT EXISTS (SELECT 1 FROM episodes WHERE story_id=? AND status<>'published')",
+             int(now), story_id, *identity, story_id)])
+        return bool(self.db.run("SELECT 1 AS x FROM episodes WHERE story_id=? AND part=? AND token=? AND status='published'" + guard, *identity)[0])
 
     def episode(self, story_id, part):
-        rows, _ = self.db.run("SELECT status,token,title,since FROM episodes WHERE story_id=? AND part=?", story_id, part)
+        rows, _ = self.db.run("SELECT status,token,title,since,attempt_id FROM episodes WHERE story_id=? AND part=?", story_id, part)
         return rows[0] if rows else None
 
-    def give_back(self, story_id, part, token, now):
+    def give_back(self, story_id, part, token, now, *, attempt=None):
         "the post certainly did not happen: the episode is stock again"
-        _, n = self.db.run("UPDATE episodes SET status='ready',token='',since=? WHERE story_id=? AND part=? AND token=? AND status IN ('publishing','unclear')",
-                           int(now), story_id, part, token)
+        if not token:
+            return False
+        guard = " AND attempt_id=?" if attempt is not None else ""
+        _, n = self.db.run("UPDATE episodes SET status='ready',token='',since=? WHERE story_id=? AND part=? AND token=? AND status IN ('publishing','unclear')" + guard,
+                           int(now), story_id, part, token, *((attempt,) if attempt is not None else ()))
         return n == 1
 
     def stale(self, now, hours):

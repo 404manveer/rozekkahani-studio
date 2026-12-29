@@ -435,7 +435,8 @@ def test_failed_publication_is_never_called_published_and_never_doubled(r):
     r.clock.now += 7 * 3600                                             # the job died: nobody knows
     refill(r)
     assert any("really posted" in t for t in r.said) and r.store.take("job3", r.clock()) is None
-    r.store.request("a", got["story_id"], "notposted", "1", r.clock())
+    attempt = r.store.episode(got["story_id"], 1)["attempt_id"]
+    r.store.request(f"{got['story_id']}:out:1:{attempt}", got["story_id"], "notposted", "1", r.clock())
     refill(r)
     again = r.store.take("job4", r.clock())
     assert again["part"] == 1 and r.store.confirm(again["story_id"], 1, "job4", r.clock()) and not r.store.confirm(again["story_id"], 1, "job5", r.clock())
