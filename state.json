@@ -2884,6 +2884,1270 @@
      }
     }
    ]
+  },
+  "soona-bhatiyar-sarai:1": {
+   "title": "पहला कमरा",
+   "series_title": "सूना बथियार सराय",
+   "caption": "क्या रोहन इस सराय से बच पाएगा?\nPart 1/4\n#DadiKiKahani #HorrorStory #Mystery #GhostStory",
+   "cast": {
+    "rohan": {
+     "type": "man",
+     "color": "blue"
+    },
+    "sohan": {
+     "type": "old_man",
+     "color": "brown"
+    },
+    "maya": {
+     "type": "woman",
+     "color": "red"
+    },
+    "chhotu": {
+     "type": "boy",
+     "color": "green"
+    }
+   },
+   "series": {
+    "id": "soona-bhatiyar-sarai",
+    "part": 1,
+    "of": 4,
+    "parts": [
+     {
+      "part": 1,
+      "title": "पहला कमरा",
+      "reveal": "सराय का दरवाज़ा रात को खुद बंद हो जाता है।",
+      "cliffhanger": "सोहन अंदर क्यों छुपा है?",
+      "beats": {
+       "hook": 1,
+       "first_reveal": 3,
+       "contrast": 2,
+       "urgency": 4,
+       "proof_action": 3,
+       "final_reveal": 15,
+       "lesson": 17
+      },
+      "turning_points": [
+       {
+        "shot": 4,
+        "new": "obstacle",
+        "what_is_new": "दरवाज़ा बंद होने से रास्ता रुक गया।"
+       },
+       {
+        "shot": 8,
+        "new": "information",
+        "what_is_new": "कमरे में पुराना बक्सा मिला।"
+       },
+       {
+        "shot": 12,
+        "new": "consequence",
+        "what_is_new": "चाबी खोने से खतरा बढ़ गया।"
+       }
+      ],
+      "shots": [
+       {
+        "number": 1,
+        "purpose": "hook",
+        "new": "information",
+        "what_is_new": "सराय में रात को कोई नहीं रुकता।",
+        "camera": {
+         "view": "wide",
+         "on": [
+          "rohan"
+         ],
+         "move": "still"
+        },
+        "set": "corridor",
+        "fx": "dark",
+        "cast": [
+         {
+          "name": "rohan",
+          "x": 0.5,
+          "do": "stand",
+          "mood": "scared",
+          "face": "left"
+         }
+        ],
+        "narration": "यहाँ रुकने वाला हर मुसाफ़िर सुबह गायब हो जाता है।"
+       },
+       {
+        "number": 2,
+        "purpose": "setup",
+        "new": "reaction",
+        "what_is_new": "रोहन डरकर पीछे हटता है।",
+        "camera": {
+         "view": "medium",
+         "on": [
+          "rohan",
+          "sohan"
+         ],
+         "move": "push"
+        },
+        "set": "corridor",
+        "fx": "shadow",
+        "cast": [
+         {
+          "name": "rohan",
+          "x": 0.4,
+          "do": "back_away",
+          "mood": "scared",
+          "face": "right"
+         },
+         {
+          "name": "sohan",
+          "x": 0.6,
+          "do": "stand",
+          "mood": "calm",
+          "face": "left"
+         }
+        ],
+        "narration": "सोहन ने कहा, रास्ता बंद हो चुका है।"
+       },
+       {
+        "number": 3,
+        "purpose": "first_reveal",
+        "new": "decision",
+        "what_is_new": "रोहन अंदर जाने का फैसला करता है।",
+        "camera": {
+         "view": "close",
+         "on": [
+          "rohan"
+         ],
+         "move": "snap"
+        },
+        "set": "corridor",
+        "fx": "lamp_dying",
+        "cast": [
+         {
+          "name": "rohan",
+          "x": 0.5,
+          "do": "point",
+          "mood": "worried",
+          "face": "right"
+         }
+        ],
+        "clue": "चाबी",
+        "narration": "मुझे कमरा नंबर तीन की चाबी चाहिए।"
+       },
+       {
+        "number": 4,
+        "purpose": "urgency",
+        "new": "obstacle",
+        "what_is_new": "दिया बुझने से अंधेरा छा गया।",
+        "camera": {
+         "view": "wide",
+         "on": [
+          "sohan"
+         ],
+         "move": "pan"
+        },
+        "set": "room",
+        "fx": "dark",
+        "cast": [
+         {
+          "name": "sohan",
+          "x": 0.5,
+          "do": "raise_lamp",
+          "mood": "angry",
+          "face": "left"
+         }
+        ],
+        "narration": "अंधेरा होते ही डर और बढ़ जाता है।"
+       }
+      ],
+      "caption": "क्या रोहन को कमरा मिल पाएगा?\nPart 1/4\n#DadiKiKahani #HorrorStory #Mystery #GhostStory"
+     },
+     {
+      "part": 2,
+      "title": "गुप्त संदूक",
+      "reveal": "बक्से के अंदर पुरानी चिट्ठी मिली।",
+      "cliffhanger": "चिट्ठी में किसका नाम लिखा है?",
+      "beats": {
+       "hook": 5,
+       "first_reveal": 6,
+       "contrast": 7,
+       "urgency": 8,
+       "proof_action": 6,
+       "final_reveal": 15,
+       "lesson": 17
+      },
+      "turning_points": [
+       {
+        "shot": 6,
+        "new": "information",
+        "what_is_new": "संदूक में एक गुप्त चिट्ठी मिली।"
+       },
+       {
+        "shot": 7,
+        "new": "obstacle",
+        "what_is_new": "सोहन ने चिट्ठी छीनने की कोशिश की।"
+       },
+       {
+        "shot": 8,
+        "new": "reaction",
+        "what_is_new": "माया ने रोहन को सच बताया।"
+       }
+      ],
+      "shots": [
+       {
+        "number": 5,
+        "purpose": "hook",
+        "new": "information",
+        "what_is_new": "संदूक को कोई नहीं खोलता।",
+        "camera": {
+         "view": "wide",
+         "on": [
+          "maya"
+         ],
+         "move": "still"
+        },
+        "set": "room",
+        "fx": "shadow",
+        "cast": [
+         {
+          "name": "maya",
+          "x": 0.5,
+          "do": "crouch",
+          "mood": "thinking",
+          "face": "left"
+         }
+        ],
+        "narration": "इस बक्से को खोलने वाले कभी नहीं लौटते।"
+       },
+       {
+        "number": 6,
+        "purpose": "first_reveal",
+        "new": "decision",
+        "what_is_new": "माया ने बक्से से चिट्ठी निकाली।",
+        "camera": {
+         "view": "medium",
+         "on": [
+          "maya"
+         ],
+         "move": "push"
+        },
+        "set": "room",
+        "fx": "window_lit",
+        "cast": [
+         {
+          "name": "maya",
+          "x": 0.5,
+          "do": "reach",
+          "mood": "shocked",
+          "face": "right",
+          "hold": {
+           "prop": "letter"
+          }
+         }
+        ],
+        "clue": "चिट्ठी",
+        "narration": "देखो, यहाँ एक पुरानी चिट्ठी छिपी है।"
+       },
+       {
+        "number": 7,
+        "purpose": "escalates",
+        "escalates": {
+         "kind": "urgency",
+         "how": "sohan enters suddenly to stop them"
+        },
+        "new": "obstacle",
+        "what_is_new": "सोहन ने आकर चिट्ठी रोकी।",
+        "camera": {
+         "view": "medium",
+         "on": [
+          "maya",
+          "sohan"
+         ],
+         "move": "snap"
+        },
+        "set": "room",
+        "fx": "dark",
+        "cast": [
+         {
+          "name": "maya",
+          "x": 0.35,
+          "do": "back_away",
+          "mood": "scared",
+          "face": "right"
+         },
+         {
+          "name": "sohan",
+          "x": 0.55,
+          "do": "snatch",
+          "mood": "angry",
+          "face": "left"
+         }
+        ],
+        "narration": "सोहन ने गुस्से से पत्र छीनना चाहा।"
+       },
+       {
+        "number": 8,
+        "purpose": "setup",
+        "new": "reaction",
+        "what_is_new": "रोहन ने बीच में आकर रोका।",
+        "camera": {
+         "view": "close",
+         "on": [
+          "rohan"
+         ],
+         "move": "pull"
+        },
+        "set": "room",
+        "fx": "shadow",
+        "cast": [
+         {
+          "name": "rohan",
+          "x": 0.5,
+          "do": "stand",
+          "mood": "angry",
+          "face": "right"
+         }
+        ],
+        "narration": "रोहन ने कहा, सच बाहर आना चाहिए।"
+       }
+      ],
+      "caption": "चिट्ठी में क्या राज छिपा है?\nPart 2/4\n#DadiKiKahani #HorrorStory #Mystery #GhostStory"
+     },
+     {
+      "part": 3,
+      "title": "आईने का साया",
+      "reveal": "आईने में असली चेहरा दिखाई दिया।",
+      "cliffhanger": "छोटु ने क्या देखा?",
+      "beats": {
+       "hook": 9,
+       "first_reveal": 10,
+       "contrast": 11,
+       "urgency": 12,
+       "proof_action": 10,
+       "final_reveal": 15,
+       "lesson": 17
+      },
+      "turning_points": [
+       {
+        "shot": 10,
+        "new": "information",
+        "what_is_new": "आईने में परछਾਈ दिखने लगी।"
+       },
+       {
+        "shot": 11,
+        "new": "reaction",
+        "what_is_new": "माया डरकर चीख पड़ी।"
+       },
+       {
+        "shot": 12,
+        "new": "obstacle",
+        "what_is_new": "छोटु ने रास्ता रोक लिया।"
+       }
+      ],
+      "shots": [
+       {
+        "number": 9,
+        "purpose": "hook",
+        "new": "information",
+        "what_is_new": "आईना सच छुपा नहीं सकता।",
+        "camera": {
+         "view": "wide",
+         "on": [
+          "chhotu"
+         ],
+         "move": "still"
+        },
+        "set": "room",
+        "fx": "dark",
+        "cast": [
+         {
+          "name": "chhotu",
+          "x": 0.5,
+          "do": "point",
+          "mood": "scared",
+          "face": "left"
+         }
+        ],
+        "narration": "आईने में दिखती परछाई किसी इंसान की नहीं है।"
+       },
+       {
+        "number": 10,
+        "purpose": "first_reveal",
+        "new": "reaction",
+        "what_is_new": "रोहन ने आईने में देखा।",
+        "camera": {
+         "view": "medium",
+         "on": [
+          "rohan"
+         ],
+         "move": "push"
+        },
+        "set": "room",
+        "fx": "shadow",
+        "cast": [
+         {
+          "name": "rohan",
+          "x": 0.5,
+          "do": "crouch",
+          "mood": "shocked",
+          "face": "right"
+         }
+        ],
+        "clue": "आईना",
+        "narration": "आईने के अंदर कोई हमारी तरफ देख रहा है।"
+       },
+       {
+        "number": 11,
+        "purpose": "setup",
+        "new": "obstacle",
+        "what_is_new": "माया ने आँखें बंद कर लीं।",
+        "camera": {
+         "view": "close",
+         "on": [
+          "maya"
+         ],
+         "move": "snap"
+        },
+        "set": "room",
+        "fx": "lamp_dying",
+        "cast": [
+         {
+          "name": "maya",
+          "x": 0.5,
+          "do": "cover_face",
+          "mood": "scared",
+          "face": "left"
+         }
+        ],
+        "narration": "यह साया हमें यहां से जाने नहीं देगा।"
+       },
+       {
+        "number": 12,
+        "purpose": "urgency",
+        "new": "consequence",
+        "what_is_new": "छोटु ने दरवाजा बंद कर लिया।",
+        "camera": {
+         "view": "medium",
+         "on": [
+          "chhotu"
+         ],
+         "move": "pan"
+        },
+        "set": "room",
+        "fx": "dark",
+        "cast": [
+         {
+          "name": "chhotu",
+          "x": 0.5,
+          "do": "stand",
+          "mood": "calm",
+          "face": "right"
+         }
+        ],
+        "narration": "छोटु ने चुपके से बाहर का रास्ता रोक लिया।"
+       }
+      ],
+      "caption": "आईने के पीछे कौन है?\nPart 3/4\n#DadiKiKahani #HorrorStory #Mystery #GhostStory"
+     },
+     {
+      "part": 4,
+      "title": "सच्चाई का पर्दाफाश",
+      "reveal": "सोहन ही यात्रियों का सोना चुराता था।",
+      "beats": {
+       "hook": 13,
+       "first_reveal": 15,
+       "contrast": 14,
+       "urgency": 14,
+       "proof_action": 15,
+       "final_reveal": 15,
+       "lesson": 17
+      },
+      "turning_points": [
+       {
+        "shot": 14,
+        "new": "information",
+        "what_is_new": "तहखाने में सोना छिपा हुआ मिला।"
+       },
+       {
+        "shot": 15,
+        "new": "decision",
+        "what_is_new": "सोहन का सच सबके सामने आ गया।"
+       },
+       {
+        "shot": 16,
+        "new": "consequence",
+        "what_is_new": "सराय का डर हमेशा के लिए मिट गया।"
+       }
+      ],
+      "shots": [
+       {
+        "number": 13,
+        "purpose": "hook",
+        "new": "information",
+        "what_is_new": "कोई भूत नहीं, इंसान चोर था।",
+        "camera": {
+         "view": "wide",
+         "on": [
+          "rohan",
+          "sohan"
+         ],
+         "move": "pull"
+        },
+        "set": "room",
+        "fx": "window_lit",
+        "cast": [
+         {
+          "name": "rohan",
+          "x": 0.35,
+          "do": "point",
+          "mood": "angry",
+          "face": "right"
+         },
+         {
+          "name": "sohan",
+          "x": 0.55,
+          "do": "stand",
+          "mood": "scared",
+          "face": "left"
+         }
+        ],
+        "narration": "यहाँ कोई भूत नहीं, सिर्फ एक लालची चोर रहता है।"
+       },
+       {
+        "number": 14,
+        "purpose": "setup",
+        "new": "obstacle",
+        "what_is_new": "सोहन भागने की कोशिश करता है।",
+        "camera": {
+         "view": "medium",
+         "on": [
+          "sohan"
+         ],
+         "move": "snap"
+        },
+        "set": "room",
+        "fx": "shadow",
+        "cast": [
+         {
+          "name": "sohan",
+          "x": 0.5,
+          "do": "run",
+          "mood": "scared",
+          "face": "right"
+         }
+        ],
+        "narration": "सोहन ने छिपने के लिए अपनी चालाकी दिखाई।"
+       },
+       {
+        "number": 15,
+        "purpose": "proof_action",
+        "new": "reaction",
+        "what_is_new": "रोहन ने सोना बरामद कर लिया।",
+        "camera": {
+         "view": "close",
+         "on": [
+          "rohan"
+         ],
+         "move": "push"
+        },
+        "set": "room",
+        "fx": "day",
+        "cast": [
+         {
+          "name": "rohan",
+          "x": 0.5,
+          "do": "stand",
+          "mood": "happy",
+          "face": "left",
+          "hold": {
+           "prop": "ring"
+          }
+         }
+        ],
+        "clue": "सोना",
+        "narration": "यह रहा मुसाफ़िरों का चुराया हुआ सारा सोना।"
+       },
+       {
+        "number": 16,
+        "purpose": "setup",
+        "new": "consequence",
+        "what_is_new": "पुलिस ने सोहन को पकड़ लिया।",
+        "camera": {
+         "view": "medium",
+         "on": [
+          "maya",
+          "chhotu"
+         ],
+         "move": "still"
+        },
+        "set": "corridor",
+        "fx": "day",
+        "cast": [
+         {
+          "name": "maya",
+          "x": 0.4,
+          "do": "wave",
+          "mood": "happy",
+          "face": "right"
+         },
+         {
+          "name": "chhotu",
+          "x": 0.55,
+          "do": "stand",
+          "mood": "happy",
+          "face": "left"
+         }
+        ],
+        "narration": "अब यह सराय हमेशा के लिए सुरक्षित हो गई।"
+       },
+       {
+        "number": 17,
+        "purpose": "lesson",
+        "new": "reaction",
+        "what_is_new": "डर का पर्दाफाश हो गया।",
+        "camera": {
+         "view": "wide",
+         "on": [
+          "rohan"
+         ],
+         "move": "pull"
+        },
+        "set": "corridor",
+        "fx": "day",
+        "cast": [
+         {
+          "name": "rohan",
+          "x": 0.5,
+          "do": "stand",
+          "mood": "calm",
+          "face": "left"
+         }
+        ],
+        "narration": "हर डर के पीछे अक्सर इंसान का लालच होता है।"
+       }
+      ],
+      "caption": "सच्चाई सामने आ गई!\nPart 4/4\n#DadiKiKahani #HorrorStory #Mystery #GhostStory"
+     }
+    ]
+   },
+   "beats": {
+    "hook": {
+     "shot": 1,
+     "what": "सूनी सराय में रात को ठहरने वाला मुसाफ़िर कभी वापस नहीं लौटता"
+    },
+    "first_reveal": {
+     "shot": 4,
+     "what": "सराय का दरवाज़ा रात को खुद बंद हो जाता है"
+    },
+    "contrast": {
+     "shot": 3,
+     "what": "अंदर की खामोशी से रोहन का दिल तेज़ी से धड़कने लगा"
+    },
+    "urgency": {
+     "shot": 6,
+     "what": "दीया धीरे-धीरे बुझने लगा"
+    },
+    "proof_action": {
+     "shot": 12,
+     "what": "रोहन ने आगे बढ़कर सोहन से जवाब माँगना चाहा"
+    },
+    "final_reveal": {
+     "shot": 14,
+     "what": "रास्ता पूरी तरह बंद था और भागने का कोई मार्ग नहीं था"
+    },
+    "lesson": {
+     "shot": 15,
+     "what": "अंधेरे सन्नाटे में छिपे सच हमेशा डरावने होते हैं"
+    }
+   },
+   "turning_points": [
+    {
+     "shot": 4,
+     "what": "भारी दरवाज़ा अपने आप बंद हो गया"
+    },
+    {
+     "shot": 8,
+     "what": "अंधेरे कोने में परछाई दिखाई दी"
+    },
+    {
+     "shot": 12,
+     "what": "रोहन ने सोहन से सीधे सवाल करने का फैसला किया"
+    }
+   ],
+   "clue": {
+    "shot": 9,
+    "evidence": "चाबी",
+    "why": "The key dropped on the floor shows someone was trapped before Rohan"
+   },
+   "shots": [
+    {
+     "n": 1,
+     "purpose": "hook",
+     "new": "information",
+     "what_is_new": "सराय में ठहरने वाला गायब हो जाता है",
+     "narration": "सूनी सराय में रात को ठहरने वाला मुसाफ़िर कभी वापस नहीं लौटता।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "सूनी सराय में रात को ठहरने वाला मुसाफ़िर कभी वापस नहीं लौटता।"
+      }
+     ],
+     "action": "Rohan stands alone in the dark corridor of the inn",
+     "scene": {
+      "set": "corridor",
+      "actors": [
+       {
+        "name": "rohan",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "scared",
+        "face": "left"
+       }
+      ],
+      "fx": [
+       "dark",
+       "shadow"
+      ]
+     },
+     "camera": {
+      "view": "wide",
+      "move": "still"
+     }
+    },
+    {
+     "n": 2,
+     "purpose": "build",
+     "new": "decision",
+     "what_is_new": "रोहन कमरे की ओर बढ़ता है",
+     "narration": "रोहन कमरे की चाबी लेकर भारी कदमों से आगे बढ़ा।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "रोहन कमरे की चाबी लेकर भारी कदमों से आगे बढ़ा।"
+      }
+     ],
+     "action": "Rohan walks forward slowly holding a key",
+     "scene": {
+      "set": "corridor",
+      "actors": [
+       {
+        "name": "rohan",
+        "x": 0.2,
+        "to": 0.4,
+        "do": "walk",
+        "mood": "worried",
+        "hold": "key",
+        "face": "right"
+       }
+      ],
+      "fx": [
+       "shadow"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohan"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 3,
+     "purpose": "contrast",
+     "new": "reaction",
+     "what_is_new": "रोहन का दिल तेज़ी से धड़कने लगा",
+     "narration": "अंदर की खामोशी से उसका दिल तेज़ी से धड़कने लगा।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "अंदर की खामोशी से उसका दिल तेज़ी से धड़कने लगा।"
+      }
+     ],
+     "action": "Rohan backs away feeling scared",
+     "scene": {
+      "set": "corridor",
+      "actors": [
+       {
+        "name": "rohan",
+        "x": 0.4,
+        "to": 0.3,
+        "do": "back_away",
+        "mood": "scared",
+        "face": "right"
+       }
+      ],
+      "fx": [
+       "shadow"
+      ]
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "rohan"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 4,
+     "purpose": "first_reveal",
+     "new": "obstacle",
+     "what_is_new": "लकड़ी का दरवाज़ा अपने आप बंद हो गया",
+     "narration": "अचानक भारी लकड़ी का दरवाज़ा अपने आप ज़ोर से बंद हो गया!",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "अचानक भारी लकड़ी का दरवाज़ा अपने आप ज़ोर से बंद हो गया!"
+      }
+     ],
+     "action": "The heavy wooden door shuts tight behind him",
+     "scene": {
+      "set": "corridor",
+      "actors": [
+       {
+        "name": "rohan",
+        "x": 0.3,
+        "do": "stand",
+        "mood": "shocked",
+        "face": "left"
+       }
+      ],
+      "fx": [
+       "dark"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohan"
+      ],
+      "move": "snap"
+     }
+    },
+    {
+     "n": 5,
+     "purpose": "reaction",
+     "new": "consequence",
+     "what_is_new": "दरवाज़ा पूरी तरह लॉक हो गया",
+     "narration": "रोहन ने दरवाज़ा ढकेलने की कोशिश की, पर वह लॉक था।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "रोहन ने दरवाज़ा ढकेलने की कोशिश की, पर वह लॉक था।"
+      }
+     ],
+     "action": "Rohan tries pushing the door but retreats",
+     "scene": {
+      "set": "corridor",
+      "actors": [
+       {
+        "name": "rohan",
+        "x": 0.3,
+        "to": 0.2,
+        "do": "back_away",
+        "mood": "scared",
+        "face": "left"
+       }
+      ],
+      "fx": [
+       "shadow"
+      ]
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "rohan"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 6,
+     "purpose": "urgency",
+     "new": "obstacle",
+     "what_is_new": "दीया बुझने लगा है",
+     "narration": "हाथ में पकड़ा पुराना दीया भी धीरे-धीरे बुझने लगा।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "हाथ में पकड़ा पुराना दीया भी धीरे-धीरे बुझने लगा।"
+      }
+     ],
+     "action": "The flame in the lamp dies out",
+     "scene": {
+      "set": "corridor",
+      "actors": [
+       {
+        "name": "rohan",
+        "x": 0.4,
+        "do": "raise_lamp",
+        "mood": "worried",
+        "hold": "lantern",
+        "face": "right"
+       }
+      ],
+      "fx": [
+       "lamp_dying"
+      ]
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "rohan"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 7,
+     "purpose": "obstacle",
+     "new": "visual_change",
+     "what_is_new": "अंधेरा छा गया",
+     "narration": "अंधेरा होते ही गलियारे में अजीब सन्नाटा छा गया।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "अंधेरा होते ही गलियारे में अजीब सन्नाटा छा गया।"
+      }
+     ],
+     "action": "Darkness covers the long corridor",
+     "scene": {
+      "set": "corridor",
+      "actors": [
+       {
+        "name": "rohan",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "scared",
+        "face": "right"
+       }
+      ],
+      "fx": [
+       "dark"
+      ]
+     },
+     "camera": {
+      "view": "wide",
+      "move": "still"
+     }
+    },
+    {
+     "n": 8,
+     "purpose": "turn",
+     "new": "information",
+     "what_is_new": "कोने में बूढ़े इंसान की परछाई दिखी",
+     "narration": "तभी कोने में एक बूढ़े इंसान की परछाई दिखी।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "तभी कोने में एक बूढ़े इंसान की परछाई दिखी।"
+      }
+     ],
+     "action": "Sohan's shadow appears in the dark corner",
+     "scene": {
+      "set": "corridor",
+      "actors": [
+       {
+        "name": "rohan",
+        "x": 0.3,
+        "do": "stand",
+        "mood": "shocked",
+        "face": "right"
+       }
+      ],
+      "fx": [
+       "shadow"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohan"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 9,
+     "purpose": "clue",
+     "new": "information",
+     "what_is_new": "ज़मीन पर चाबी पड़ी मिली",
+     "narration": "ज़मीन पर सोने की चमकती चाबी पड़ी मिली।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "ज़मीन पर सोने की चमकती चाबी पड़ी मिली।"
+      }
+     ],
+     "action": "Close up of a key lying on the ground",
+     "scene": {
+      "set": "corridor",
+      "actors": [],
+      "fx": [],
+      "insert": {
+       "prop": "key"
+      }
+     },
+     "camera": {
+      "view": "close"
+     }
+    },
+    {
+     "n": 10,
+     "purpose": "emotion",
+     "new": "reaction",
+     "what_is_new": "सोहन अंधेरे से घूर रहा था",
+     "narration": "सोहन अंधेरे कोने से चुपचाप रोहन को घूर रहा था।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "सोहन अंधेरे कोने से चुपचाप रोहन को घूर रहा था।"
+      }
+     ],
+     "action": "Sohan watches Rohan silently from the shadows",
+     "scene": {
+      "set": "corridor",
+      "actors": [
+       {
+        "name": "sohan",
+        "x": 0.6,
+        "do": "stand",
+        "mood": "angry",
+        "face": "left"
+       }
+      ],
+      "fx": [
+       "eyes",
+       "dark"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "sohan"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 11,
+     "purpose": "evidence",
+     "new": "information",
+     "what_is_new": "माया ने खतरे की चेतावनी दी",
+     "narration": "यहाँ मत रुको, खतरा है!",
+     "voices": [
+      {
+       "who": "maya",
+       "text": "यहाँ मत रुको, खतरा है!"
+      }
+     ],
+     "action": "Maya warns Rohan softly",
+     "scene": {
+      "set": "corridor",
+      "actors": [
+       {
+        "name": "maya",
+        "x": 0.3,
+        "do": "talk",
+        "mood": "scared",
+        "face": "right"
+       }
+      ],
+      "fx": [
+       "shadow"
+      ]
+     },
+     "camera": {
+      "view": "close",
+      "on": [
+       "maya"
+      ],
+      "move": "snap"
+     }
+    },
+    {
+     "n": 12,
+     "purpose": "proof",
+     "new": "decision",
+     "what_is_new": "रोहन सोहन की तरफ बढ़ा",
+     "narration": "रोहन ने आगे बढ़कर सोहन से जवाब माँगना चाहा।",
+     "voices": [
+      {
+       "who": "rohan",
+       "text": "रोहन ने आगे बढ़कर सोहन से जवाब माँगना चाहा।"
+      }
+     ],
+     "action": "Rohan walks toward Sohan to confront him",
+     "scene": {
+      "set": "corridor",
+      "actors": [
+       {
+        "name": "rohan",
+        "x": 0.3,
+        "to": 0.45,
+        "do": "walk",
+        "mood": "angry",
+        "face": "right"
+       }
+      ],
+      "fx": [
+       "shadow"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohan"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 13,
+     "purpose": "decision",
+     "new": "information",
+     "what_is_new": "सोहन के पास चाबियों का गुच्छा था",
+     "narration": "सोहन के हाथ में पुराना लालटेन और चाबियों का गुच्छा था।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "सोहन के हाथ में पुराना लालटेन और चाबियों का गुच्छा था।"
+      }
+     ],
+     "action": "Sohan holds a lantern firmly",
+     "scene": {
+      "set": "corridor",
+      "actors": [
+       {
+        "name": "sohan",
+        "x": 0.6,
+        "do": "raise_lamp",
+        "mood": "calm",
+        "hold": "lantern",
+        "face": "left"
+       }
+      ],
+      "fx": [
+       "shadow"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "sohan"
+      ],
+      "move": "push"
+     }
+    },
+    {
+     "n": 14,
+     "purpose": "final_reveal",
+     "new": "consequence",
+     "what_is_new": "भागने का रास्ता बंद है",
+     "narration": "रास्ता पूरी तरह बंद था और भागने का कोई मार्ग नहीं था।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "रास्ता पूरी तरह बंद था और भागने का कोई मार्ग नहीं था।"
+      }
+     ],
+     "action": "Rohan realizes he is completely trapped inside",
+     "scene": {
+      "set": "corridor",
+      "actors": [
+       {
+        "name": "rohan",
+        "x": 0.4,
+        "do": "cover_face",
+        "mood": "scared",
+        "face": "left"
+       }
+      ],
+      "fx": [
+       "dark"
+      ]
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "rohan"
+      ],
+      "move": "pull"
+     }
+    },
+    {
+     "n": 15,
+     "purpose": "lesson",
+     "new": "reaction",
+     "what_is_new": "अंधेरे सन्नाटे का सच डरावना है",
+     "narration": "अंधेरे सन्नाटे में छिपे सच हमेशा डरावने होते हैं।",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "अंधेरे सन्नाटे में छिपे सच हमेशा डरावने होते हैं।"
+      }
+     ],
+     "action": "Rohan stands frozen in fear",
+     "scene": {
+      "set": "corridor",
+      "actors": [
+       {
+        "name": "rohan",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "sad",
+        "face": "left"
+       }
+      ],
+      "fx": [
+       "dark"
+      ]
+     },
+     "camera": {
+      "view": "wide",
+      "on": [
+       "rohan"
+      ],
+      "move": "pull"
+     }
+    },
+    {
+     "n": 16,
+     "purpose": "cliffhanger",
+     "new": "obstacle",
+     "what_is_new": "सोहन अंधेरे कमरे में छिपा है",
+     "narration": "दीया पूरी तरह बुझ गया। सोहन इस अंधेरे कमरे में क्यों छुपा है?",
+     "voices": [
+      {
+       "who": "narrator",
+       "text": "दीया पूरी तरह बुझ गया।"
+      },
+      {
+       "who": "rohan",
+       "text": "सोहन इस अंधेरे कमरे में क्यों छुपा है?"
+      }
+     ],
+     "action": "Sohan stands in the dark room with glowing eyes",
+     "scene": {
+      "set": "room",
+      "actors": [
+       {
+        "name": "sohan",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "angry",
+        "face": "left"
+       }
+      ],
+      "fx": [
+       "dark"
+      ],
+      "scare": true
+     },
+     "camera": {
+      "view": "medium",
+      "on": [
+       "sohan"
+      ],
+      "move": "push"
+     }
+    }
+   ]
   }
  },
  "history": [
@@ -2893,5 +4157,645 @@
   "haveli:1",
   "haveli:2",
   "haveli:3"
- ]
+ ],
+ "next_plan": {
+  "id": "soona-bhatiyar-sarai",
+  "series_title": "सूना बथियार सराय",
+  "premise": "A traveler finds a locked inn where people vanish every full moon night.",
+  "secret": "No one vanishes; the greedy innkeeper hides guests in the old cellar to steal their gold. The ghost sightings are just tricks using oil lamps and dark shadows. The innkeeper's wife uses a white shawl to scare away local villagers so no one discovers the trapped travelers.",
+  "cast": {
+   "rohan": {
+    "type": "man",
+    "color": "blue"
+   },
+   "sohan": {
+    "type": "old_man",
+    "color": "brown"
+   },
+   "maya": {
+    "type": "woman",
+    "color": "red"
+   },
+   "chhotu": {
+    "type": "boy",
+    "color": "green"
+   }
+  },
+  "parts": [
+   {
+    "part": 1,
+    "title": "पहला कमरा",
+    "reveal": "सराय का दरवाज़ा रात को खुद बंद हो जाता है।",
+    "cliffhanger": "सोहन अंदर क्यों छुपा है?",
+    "what_happens": "Rohan enters the old corridor and finds the heavy wooden door shut tight. Sohan watches him from the dark corner with a warning. Rohan realizes he cannot escape the locked building now. Maya whispers that the night will take his gold.",
+    "beats": {
+     "hook": 1,
+     "first_reveal": 3,
+     "contrast": 2,
+     "urgency": 4,
+     "proof_action": 3,
+     "final_reveal": 15,
+     "lesson": 17
+    },
+    "turning_points": [
+     {
+      "shot": 4,
+      "new": "obstacle",
+      "what_is_new": "दरवाज़ा बंद होने से रास्ता रुक गया।"
+     },
+     {
+      "shot": 8,
+      "new": "information",
+      "what_is_new": "कमरे में पुराना बक्सा मिला।"
+     },
+     {
+      "shot": 12,
+      "new": "consequence",
+      "what_is_new": "चाबी खोने से खतरा बढ़ गया।"
+     }
+    ],
+    "shots": [
+     {
+      "number": 1,
+      "purpose": "hook",
+      "new": "information",
+      "what_is_new": "सराय में रात को कोई नहीं रुकता।",
+      "camera": {
+       "view": "wide",
+       "on": [
+        "rohan"
+       ],
+       "move": "still"
+      },
+      "set": "corridor",
+      "fx": "dark",
+      "cast": [
+       {
+        "name": "rohan",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "scared",
+        "face": "left"
+       }
+      ],
+      "narration": "यहाँ रुकने वाला हर मुसाफ़िर सुबह गायब हो जाता है।"
+     },
+     {
+      "number": 2,
+      "purpose": "setup",
+      "new": "reaction",
+      "what_is_new": "रोहन डरकर पीछे हटता है।",
+      "camera": {
+       "view": "medium",
+       "on": [
+        "rohan",
+        "sohan"
+       ],
+       "move": "push"
+      },
+      "set": "corridor",
+      "fx": "shadow",
+      "cast": [
+       {
+        "name": "rohan",
+        "x": 0.4,
+        "do": "back_away",
+        "mood": "scared",
+        "face": "right"
+       },
+       {
+        "name": "sohan",
+        "x": 0.6,
+        "do": "stand",
+        "mood": "calm",
+        "face": "left"
+       }
+      ],
+      "narration": "सोहन ने कहा, रास्ता बंद हो चुका है।"
+     },
+     {
+      "number": 3,
+      "purpose": "first_reveal",
+      "new": "decision",
+      "what_is_new": "रोहन अंदर जाने का फैसला करता है।",
+      "camera": {
+       "view": "close",
+       "on": [
+        "rohan"
+       ],
+       "move": "snap"
+      },
+      "set": "corridor",
+      "fx": "lamp_dying",
+      "cast": [
+       {
+        "name": "rohan",
+        "x": 0.5,
+        "do": "point",
+        "mood": "worried",
+        "face": "right"
+       }
+      ],
+      "clue": "चाबी",
+      "narration": "मुझे कमरा नंबर तीन की चाबी चाहिए।"
+     },
+     {
+      "number": 4,
+      "purpose": "urgency",
+      "new": "obstacle",
+      "what_is_new": "दिया बुझने से अंधेरा छा गया।",
+      "camera": {
+       "view": "wide",
+       "on": [
+        "sohan"
+       ],
+       "move": "pan"
+      },
+      "set": "room",
+      "fx": "dark",
+      "cast": [
+       {
+        "name": "sohan",
+        "x": 0.5,
+        "do": "raise_lamp",
+        "mood": "angry",
+        "face": "left"
+       }
+      ],
+      "narration": "अंधेरा होते ही डर और बढ़ जाता है।"
+     }
+    ],
+    "caption": "क्या रोहन को कमरा मिल पाएगा?\nPart 1/4\n#DadiKiKahani #HorrorStory #Mystery #GhostStory"
+   },
+   {
+    "part": 2,
+    "title": "गुप्त संदूक",
+    "reveal": "बक्से के अंदर पुरानी चिट्ठी मिली।",
+    "cliffhanger": "चिट्ठी में किसका नाम लिखा है?",
+    "what_happens": "Maya opens the wooden chest in the old room. She finds a hidden letter left by a missing traveler. Sohan tries to snatch the letter away from her. Rohan steps in to read the secret warning.",
+    "beats": {
+     "hook": 5,
+     "first_reveal": 6,
+     "contrast": 7,
+     "urgency": 8,
+     "proof_action": 6,
+     "final_reveal": 15,
+     "lesson": 17
+    },
+    "turning_points": [
+     {
+      "shot": 6,
+      "new": "information",
+      "what_is_new": "संदूक में एक गुप्त चिट्ठी मिली।"
+     },
+     {
+      "shot": 7,
+      "new": "obstacle",
+      "what_is_new": "सोहन ने चिट्ठी छीनने की कोशिश की।"
+     },
+     {
+      "shot": 8,
+      "new": "reaction",
+      "what_is_new": "माया ने रोहन को सच बताया।"
+     }
+    ],
+    "shots": [
+     {
+      "number": 5,
+      "purpose": "hook",
+      "new": "information",
+      "what_is_new": "संदूक को कोई नहीं खोलता।",
+      "camera": {
+       "view": "wide",
+       "on": [
+        "maya"
+       ],
+       "move": "still"
+      },
+      "set": "room",
+      "fx": "shadow",
+      "cast": [
+       {
+        "name": "maya",
+        "x": 0.5,
+        "do": "crouch",
+        "mood": "thinking",
+        "face": "left"
+       }
+      ],
+      "narration": "इस बक्से को खोलने वाले कभी नहीं लौटते।"
+     },
+     {
+      "number": 6,
+      "purpose": "first_reveal",
+      "new": "decision",
+      "what_is_new": "माया ने बक्से से चिट्ठी निकाली।",
+      "camera": {
+       "view": "medium",
+       "on": [
+        "maya"
+       ],
+       "move": "push"
+      },
+      "set": "room",
+      "fx": "window_lit",
+      "cast": [
+       {
+        "name": "maya",
+        "x": 0.5,
+        "do": "reach",
+        "mood": "shocked",
+        "face": "right",
+        "hold": {
+         "prop": "letter"
+        }
+       }
+      ],
+      "clue": "चिट्ठी",
+      "narration": "देखो, यहाँ एक पुरानी चिट्ठी छिपी है।"
+     },
+     {
+      "number": 7,
+      "purpose": "escalates",
+      "escalates": {
+       "kind": "urgency",
+       "how": "sohan enters suddenly to stop them"
+      },
+      "new": "obstacle",
+      "what_is_new": "सोहन ने आकर चिट्ठी रोकी।",
+      "camera": {
+       "view": "medium",
+       "on": [
+        "maya",
+        "sohan"
+       ],
+       "move": "snap"
+      },
+      "set": "room",
+      "fx": "dark",
+      "cast": [
+       {
+        "name": "maya",
+        "x": 0.35,
+        "do": "back_away",
+        "mood": "scared",
+        "face": "right"
+       },
+       {
+        "name": "sohan",
+        "x": 0.55,
+        "do": "snatch",
+        "mood": "angry",
+        "face": "left"
+       }
+      ],
+      "narration": "सोहन ने गुस्से से पत्र छीनना चाहा।"
+     },
+     {
+      "number": 8,
+      "purpose": "setup",
+      "new": "reaction",
+      "what_is_new": "रोहन ने बीच में आकर रोका।",
+      "camera": {
+       "view": "close",
+       "on": [
+        "rohan"
+       ],
+       "move": "pull"
+      },
+      "set": "room",
+      "fx": "shadow",
+      "cast": [
+       {
+        "name": "rohan",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "angry",
+        "face": "right"
+       }
+      ],
+      "narration": "रोहन ने कहा, सच बाहर आना चाहिए।"
+     }
+    ],
+    "caption": "चिट्ठी में क्या राज छिपा है?\nPart 2/4\n#DadiKiKahani #HorrorStory #Mystery #GhostStory"
+   },
+   {
+    "part": 3,
+    "title": "आईने का साया",
+    "reveal": "आईने में असली चेहरा दिखाई दिया।",
+    "cliffhanger": "छोटु ने क्या देखा?",
+    "what_happens": "Chhotu points at the old mirror in the dim room. The glass shows a mysterious shadow standing right behind Rohan. Maya screams as the reflection moves on its own. Sohan smiles slyly in the corner.",
+    "beats": {
+     "hook": 9,
+     "first_reveal": 10,
+     "contrast": 11,
+     "urgency": 12,
+     "proof_action": 10,
+     "final_reveal": 15,
+     "lesson": 17
+    },
+    "turning_points": [
+     {
+      "shot": 10,
+      "new": "information",
+      "what_is_new": "आईने में परछਾਈ दिखने लगी।"
+     },
+     {
+      "shot": 11,
+      "new": "reaction",
+      "what_is_new": "माया डरकर चीख पड़ी।"
+     },
+     {
+      "shot": 12,
+      "new": "obstacle",
+      "what_is_new": "छोटु ने रास्ता रोक लिया।"
+     }
+    ],
+    "shots": [
+     {
+      "number": 9,
+      "purpose": "hook",
+      "new": "information",
+      "what_is_new": "आईना सच छुपा नहीं सकता।",
+      "camera": {
+       "view": "wide",
+       "on": [
+        "chhotu"
+       ],
+       "move": "still"
+      },
+      "set": "room",
+      "fx": "dark",
+      "cast": [
+       {
+        "name": "chhotu",
+        "x": 0.5,
+        "do": "point",
+        "mood": "scared",
+        "face": "left"
+       }
+      ],
+      "narration": "आईने में दिखती परछाई किसी इंसान की नहीं है।"
+     },
+     {
+      "number": 10,
+      "purpose": "first_reveal",
+      "new": "reaction",
+      "what_is_new": "रोहन ने आईने में देखा।",
+      "camera": {
+       "view": "medium",
+       "on": [
+        "rohan"
+       ],
+       "move": "push"
+      },
+      "set": "room",
+      "fx": "shadow",
+      "cast": [
+       {
+        "name": "rohan",
+        "x": 0.5,
+        "do": "crouch",
+        "mood": "shocked",
+        "face": "right"
+       }
+      ],
+      "clue": "आईना",
+      "narration": "आईने के अंदर कोई हमारी तरफ देख रहा है।"
+     },
+     {
+      "number": 11,
+      "purpose": "setup",
+      "new": "obstacle",
+      "what_is_new": "माया ने आँखें बंद कर लीं।",
+      "camera": {
+       "view": "close",
+       "on": [
+        "maya"
+       ],
+       "move": "snap"
+      },
+      "set": "room",
+      "fx": "lamp_dying",
+      "cast": [
+       {
+        "name": "maya",
+        "x": 0.5,
+        "do": "cover_face",
+        "mood": "scared",
+        "face": "left"
+       }
+      ],
+      "narration": "यह साया हमें यहां से जाने नहीं देगा।"
+     },
+     {
+      "number": 12,
+      "purpose": "urgency",
+      "new": "consequence",
+      "what_is_new": "छोटु ने दरवाजा बंद कर लिया।",
+      "camera": {
+       "view": "medium",
+       "on": [
+        "chhotu"
+       ],
+       "move": "pan"
+      },
+      "set": "room",
+      "fx": "dark",
+      "cast": [
+       {
+        "name": "chhotu",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "calm",
+        "face": "right"
+       }
+      ],
+      "narration": "छोटु ने चुपके से बाहर का रास्ता रोक लिया।"
+     }
+    ],
+    "caption": "आईने के पीछे कौन है?\nPart 3/4\n#DadiKiKahani #HorrorStory #Mystery #GhostStory"
+   },
+   {
+    "part": 4,
+    "title": "सच्चाई का पर्दाफाश",
+    "reveal": "सोहन ही यात्रियों का सोना चुराता था।",
+    "what_happens": "Rohan catches Sohan trying to hide stolen gold bags in the cellar. The ghost stories were just fake tricks to scare villagers away. Maya and Chhotu help tie up the greedy innkeeper. Justice finally arrives at the lonely inn.",
+    "beats": {
+     "hook": 13,
+     "first_reveal": 15,
+     "contrast": 14,
+     "urgency": 14,
+     "proof_action": 15,
+     "final_reveal": 15,
+     "lesson": 17
+    },
+    "turning_points": [
+     {
+      "shot": 14,
+      "new": "information",
+      "what_is_new": "तहखाने में सोना छिपा हुआ मिला।"
+     },
+     {
+      "shot": 15,
+      "new": "decision",
+      "what_is_new": "सोहन का सच सबके सामने आ गया।"
+     },
+     {
+      "shot": 16,
+      "new": "consequence",
+      "what_is_new": "सराय का डर हमेशा के लिए मिट गया।"
+     }
+    ],
+    "shots": [
+     {
+      "number": 13,
+      "purpose": "hook",
+      "new": "information",
+      "what_is_new": "कोई भूत नहीं, इंसान चोर था।",
+      "camera": {
+       "view": "wide",
+       "on": [
+        "rohan",
+        "sohan"
+       ],
+       "move": "pull"
+      },
+      "set": "room",
+      "fx": "window_lit",
+      "cast": [
+       {
+        "name": "rohan",
+        "x": 0.35,
+        "do": "point",
+        "mood": "angry",
+        "face": "right"
+       },
+       {
+        "name": "sohan",
+        "x": 0.55,
+        "do": "stand",
+        "mood": "scared",
+        "face": "left"
+       }
+      ],
+      "narration": "यहाँ कोई भूत नहीं, सिर्फ एक लालची चोर रहता है।"
+     },
+     {
+      "number": 14,
+      "purpose": "setup",
+      "new": "obstacle",
+      "what_is_new": "सोहन भागने की कोशिश करता है।",
+      "camera": {
+       "view": "medium",
+       "on": [
+        "sohan"
+       ],
+       "move": "snap"
+      },
+      "set": "room",
+      "fx": "shadow",
+      "cast": [
+       {
+        "name": "sohan",
+        "x": 0.5,
+        "do": "run",
+        "mood": "scared",
+        "face": "right"
+       }
+      ],
+      "narration": "सोहन ने छिपने के लिए अपनी चालाकी दिखाई।"
+     },
+     {
+      "number": 15,
+      "purpose": "proof_action",
+      "new": "reaction",
+      "what_is_new": "रोहन ने सोना बरामद कर लिया।",
+      "camera": {
+       "view": "close",
+       "on": [
+        "rohan"
+       ],
+       "move": "push"
+      },
+      "set": "room",
+      "fx": "day",
+      "cast": [
+       {
+        "name": "rohan",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "happy",
+        "face": "left",
+        "hold": {
+         "prop": "ring"
+        }
+       }
+      ],
+      "clue": "सोना",
+      "narration": "यह रहा मुसाफ़िरों का चुराया हुआ सारा सोना।"
+     },
+     {
+      "number": 16,
+      "purpose": "setup",
+      "new": "consequence",
+      "what_is_new": "पुलिस ने सोहन को पकड़ लिया।",
+      "camera": {
+       "view": "medium",
+       "on": [
+        "maya",
+        "chhotu"
+       ],
+       "move": "still"
+      },
+      "set": "corridor",
+      "fx": "day",
+      "cast": [
+       {
+        "name": "maya",
+        "x": 0.4,
+        "do": "wave",
+        "mood": "happy",
+        "face": "right"
+       },
+       {
+        "name": "chhotu",
+        "x": 0.55,
+        "do": "stand",
+        "mood": "happy",
+        "face": "left"
+       }
+      ],
+      "narration": "अब यह सराय हमेशा के लिए सुरक्षित हो गई।"
+     },
+     {
+      "number": 17,
+      "purpose": "lesson",
+      "new": "reaction",
+      "what_is_new": "डर का पर्दाफाश हो गया।",
+      "camera": {
+       "view": "wide",
+       "on": [
+        "rohan"
+       ],
+       "move": "pull"
+      },
+      "set": "corridor",
+      "fx": "day",
+      "cast": [
+       {
+        "name": "rohan",
+        "x": 0.5,
+        "do": "stand",
+        "mood": "calm",
+        "face": "left"
+       }
+      ],
+      "narration": "हर डर के पीछे अक्सर इंसान का लालच होता है।"
+     }
+    ],
+    "caption": "सच्चाई सामने आ गई!\nPart 4/4\n#DadiKiKahani #HorrorStory #Mystery #GhostStory"
+   }
+  ]
+ }
 }
