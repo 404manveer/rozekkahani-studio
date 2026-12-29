@@ -89,7 +89,7 @@ jobs:
         run: python mystery/qa_opening.py out/final.mp4 out/work/timeline.json
 
       - name: Title, description, tags and cover (SEO engine; a problem here never stops the reel)
-        if: vars.SEO_ENGINE != 'off'
+        if: vars.SEO_ENGINE != 'off' && github.event_name != 'workflow_dispatch'
         continue-on-error: true
         timeout-minutes: 8
         env:
@@ -97,6 +97,7 @@ jobs:
         run: python3 -m seo.make evening out/story.json out/final.mp4 out out/work/timeline.json
 
       - name: Keep the reel for posting (3 days)
+        if: github.event_name != 'workflow_dispatch'       # a test story must not be downloadable from a public repository
         uses: actions/upload-artifact@v4
         with:
           name: video-${{ env.STORY_ID }}
@@ -117,7 +118,9 @@ jobs:
           TITLE=$(jq -r 'if .series.of == 1 then .title else (.series_title // "हवेली की भूतनी") + ": " + .title end' out/story.json); PART=$(jq -r 'if .series.of == 1 then "Complete story" else "Part \(.series.part)/\(.series.of)" end' out/story.json)
           if [ "$IS_TEST" = "true" ]; then
             curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" -F "chat_id=${CHAT_ID}" -F "video=@out/preview.mp4" -F "supports_streaming=true" -F "width=720" -F "height=1280" \
-              --form-string "caption=🧪 TEST (not posted): ${TITLE} [${PART}] · check: $(cat out/qa.txt)" | cut -c1-200
+              --form-string "caption=🧪 TEST (not posted): ${TITLE} [${PART}] · check: $(cat out/qa.txt)" | jq -r '"telegram video ok: \(.ok)"'
+            (cd mystery && python -c 'import json,episode as E; print(E.readable(json.load(open("../out/story.json",encoding="utf-8")))[:3900])') > out/script.txt
+            curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text@out/script.txt" | jq -r '"telegram script ok: \(.ok)"'
             exit 0
           fi
           NOTE="Posts by itself at 7:00 PM. Tap Reject to stop it."; HOLD=false
