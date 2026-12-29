@@ -236,8 +236,7 @@ def test_repeated_and_doubtful_ideas(r):
 def numbers(r, n, tid=None, value=40, platform="facebook", start=0):
     for i in range(start, start + n):
         r.result(f"item{i}", platform, "retention_10s", value + i % 3, "2026-12-20", "Meta Insights", f"story{i}")
-        if tid:
-            r.used([tid], f"story{i}", "horror")
+        r.episode(f"story{i}", 1, 1, used={tid: "दो शब्द"} if tid else {})
 
 
 def test_foreign_popularity_never_proves_a_technique(r):
@@ -496,3 +495,118 @@ def test_command_line_day(r, tmp_path):
         go("backup", str(S.HERE / "b.json"))
     json.loads(json.dumps(cli.TEMPLATE))
     assert not check.fit({**cli.TEMPLATE, "reference": {**cli.TEMPLATE["reference"], "url": REEL.format(1)}}) or True
+
+
+# ---------- step 3: numbers belong to one episode on one platform ----------
+def series(r, story, parts, used_in, values, platform="facebook", checked=True):
+    for n in range(1, parts + 1):
+        r.episode(story, n, parts, genre="horror", planned=["HOOK_002"], used=({"HOOK_002": "दो शब्द"} if n in used_in else {}) if checked else None)
+        r.result(f"{story}:{n}", platform, "retention_10s", values[n - 1], "2026-12-20", "Meta Insights", story, part=n)
+
+
+def test_the_number_goes_to_the_episode_that_really_has_the_technique(r):
+    for i in range(5):
+        series(r, f"story{i}", 2, {1}, (60 + i, 40 + i))
+    f = learn.associations(r)["HOOK_002"]
+    assert f["verdict"] == "better" and f["n"] == (5, 5) and f["rows"][0]["a"] == 62 and f["rows"][0]["b"] == 42
+
+
+def test_many_reels_of_one_story_are_one_observation(r):
+    for story, used, v in (("one", set(range(1, 9)), 60), ("two", set(), 40)):
+        series(r, story, 8, used, [v] * 8)
+    assert learn.associations(r) == {}
+
+
+def test_planned_but_unchecked_techniques_prove_nothing(r):
+    for i in range(12):
+        series(r, f"story{i}", 1, {1}, (60,), checked=False)
+    assert learn.associations(r) == {} and all(not x["known"] for x in learn.items(r))
+
+
+@pytest.mark.parametrize("order", [("facebook", "instagram", "youtube"), ("youtube", "instagram", "facebook")])
+def test_platforms_that_disagree_prove_nothing_in_any_order(r, order):
+    for platform, yes, no in zip(order, (60, 30, 30), (40, 50, 50)):
+        for i in range(5):
+            r.episode(f"y{i}", 1, 1, used={"HOOK_002": "दो शब्द"}), r.episode(f"n{i}", 1, 1, used={})
+            r.result(f"y{i}:1", platform, "retention_10s", yes + i, "2026-12-20", "x", f"y{i}", part=1)
+            r.result(f"n{i}:1", platform, "retention_10s", no + i, "2026-12-20", "x", f"n{i}", part=1)
+    f = learn.associations(r)["HOOK_002"]
+    assert f["verdict"] == "mixed" and len(f["rows"]) == 3 and f["lift"] == 0 and "disagree" in f["words"]
+    assert not [p for p in learn.proposals(r) if p[2] in ("proven", "underperforming")]
+
+
+def test_a_difference_inside_the_noise_is_unclear(r):
+    for i, (yes, no) in enumerate(zip((20, 45, 60, 61, 90), (19, 44, 50, 80, 85))):
+        r.episode(f"y{i}", 1, 1, used={"HOOK_002": "दो शब्द"}), r.episode(f"n{i}", 1, 1, used={})
+        r.result(f"y{i}:1", "facebook", "retention_10s", yes, "2026-12-20", "x", f"y{i}", part=1)
+        r.result(f"n{i}:1", "facebook", "retention_10s", no, "2026-12-20", "x", f"n{i}", part=1)
+    assert learn.associations(r)["HOOK_002"]["verdict"] == "unclear"
+
+
+def test_a_number_without_its_episode_is_not_guessed(r):
+    r.episode("s", 1, 2, used={"HOOK_002": "x"}), r.episode("s", 2, 2, used={})
+    r.result("reel", "facebook", "retention_10s", 50, "2026-12-20", "x", "s")
+    r.result("hor-261229-1a2b3c:2", "facebook", "views", 50, "2026-12-20", "x")
+    rows = {x["item"]: x for x in learn.items(r)}
+    assert rows["reel"]["known"] is False and (rows["hor-261229-1a2b3c:2"]["story_id"], rows["hor-261229-1a2b3c:2"]["part"]) == ("hor-261229-1a2b3c", 2)
+    with pytest.raises(S.Problem):
+        r.result("x", "facebook", "views", 5, "2026-12-20", "x", "s", part=9)
+
+
+def test_breakdown_reports_facts_with_their_size(r):
+    for i in range(3):
+        series(r, f"story{i}", 2, {1}, (60 + i, 40 + i))
+    rows = learn.breakdown(r)
+    assert ("facebook", "place", "first episode", 61, 3) in rows and ("facebook", "genre", "horror", 51, 3) in rows
+    assert "first episode: middle value 61% from 3 stories" in reports.build(r, "weekly")[0]
+
+
+def test_only_words_that_are_really_spoken_count_as_used(r):
+    x = ideas.Research(r)
+    s = dict(research=dict(techniques=["HOOK_002", "PSY_014"]))
+    spoken = {1: "चाबी किसके हाथ में थी?", 2: "दीया बुझ गया।"}
+    row = lambda tid, part, quote: dict(id=tid, part=part, quote=quote)
+    assert x.really_used(s, dict(techniques=[row("HOOK_002", 1, "किसके हाथ में"), row("HOOK_002", 2, "किसके हाथ में"), row("PSY_014", 2, "दीया"), row("NOPE", 1, "किसके हाथ"), row("PSY_014", 9, "दीया बुझ"), 5]), spoken) == {1: {"HOOK_002": "किसके हाथ में"}, 2: {}}
+    assert x.really_used(s, {}, spoken) is None and "HOOK_002" in x.menu(s) and x.menu({}) == ""
+
+
+def test_owner_can_type_a_result_in_telegram(r):
+    r.job("result", "", json.dumps(dict(item="hor-261229-1a2b3c:2", story="hor-261229-1a2b3c", part=2, platform="instagram", metric="retention_10s", value=61, day="2026-12-20")))
+    r.job("result", "", json.dumps(dict(item="x", platform="tiktok", metric="love", value=61, day="2026-12-20")))
+    r.job("result", "", "[1]")
+    states = [x[2] for x in cli.work(r)]
+    assert sum("Saved" in x for x in states) == 1 and sum("Not possible" in x for x in states) == 2 and learn.items(r)[0]["part"] == 2
+
+
+def test_old_research_database_is_upgraded_and_keeps_its_rows(tmp_path):
+    from mystery.studio_store import SQLite, statements
+    from research_engine import store as S
+    db = SQLite(tmp_path / "old.db")
+    for sql in statements(S.MIGRATIONS[0]):
+        db.run(sql)
+    db.run("CREATE TABLE research_migrations (version TEXT PRIMARY KEY, at INTEGER NOT NULL)")
+    db.run("INSERT INTO research_migrations VALUES ('0001_research',1)")
+    db.run("INSERT INTO research_results (item,platform,metric,day,value,story_id,source,at) VALUES ('a','facebook','views','2026-12-01',5,'s','x',1)")
+    new = S.Research(db, lambda: 1_798_500_000)
+    assert learn.items(new)[0]["part"] == 0 and S.Research(db, lambda: 1_798_500_000).counts()["results"] == 1
+
+
+def test_the_whole_way_from_the_plan_to_the_verified_episode(monkeypatch, tmp_path):
+    w, r = with_research(monkeypatch, tmp_path)
+
+    def compare(user):
+        first = json.loads(user)["episodes"][0]
+        return dict(faithful=True, problems=[], techniques=[dict(id=t, part=1, quote=" ".join(first["narration"].split()[:3])) for t in w.planned])
+    real = ideas.Research.menu
+    monkeypatch.setattr(ideas.Research, "menu", lambda self, s: s["research"].update(techniques=["HOOK_002", "PSY_014"]) or setattr(w, "planned", s["research"]["techniques"]) or real(self, s))
+    w.plan["groq", "faith"] = compare
+    s = w.run("mystery")
+    rows = r.run("SELECT part,state,COUNT(*) AS n FROM research_episode_uses GROUP BY part,state ORDER BY part,state")[0]
+    k = len(w.planned)
+    assert k and [(x["part"], x["state"], x["n"]) for x in rows] == [(1, "planned", k), (1, "used", k), (2, "planned", k), (3, "planned", k)]
+    r.run("DELETE FROM research_episode_uses"), r.run("DELETE FROM research_episodes")          # as if the job had stopped right after the release
+    w.studio.research.catch_up(w.store)
+    assert r.counts()["episodes"] == 3 and all(x["checked"] for x in r.run("SELECT checked FROM research_episodes")[0])
+    monkeypatch.setattr(ideas.Research, "finished", lambda self, s: 1 / 0 if False else (_ for _ in ()).throw(KeyError("x")))
+    w.plan["groq", "faith"] = []
+    assert w.run("horror")["status"] == "ready"                              # a failed note never costs the finished story
