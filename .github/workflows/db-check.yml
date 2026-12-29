@@ -1,0 +1,37 @@
+name: Database check
+# Run by hand. Creates any missing tables in the private database and reads them back.
+# The log shows table names and row counts only, never what is stored.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+      STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Create tables and read them back
+        run: |
+          python - <<'PY'
+          import os, sys
+          from mystery import studio_store
+          if not os.getenv("STUDIO_D1_ID"):
+              sys.exit("STUDIO_D1_ID is empty")
+          db = studio_store.connect().db
+          names = [r["name"] for r in db.run("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")[0]]
+          for name in names:
+              if name.startswith(("sqlite_", "_cf")):
+                  continue
+              print(name, db.run(f'SELECT COUNT(*) AS n FROM "{name}"')[0][0]["n"])
+          print("PASS: connected to the private database")
+          PY
