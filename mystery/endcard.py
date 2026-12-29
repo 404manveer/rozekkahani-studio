@@ -22,7 +22,9 @@ def main(story,wd,prof):
     m=np.zeros(N); r=np.random.default_rng(2); w=sosfilt(butter(2,[180,700],"band",fs=48000,output="sos"),r.standard_normal(N)); m+=.10*w/np.abs(w).max()+.05*(np.sin(2*np.pi*55*T)+.7*np.sin(2*np.pi*58.3*T))
     for t in np.arange(.1,D-.4,.95):
         for d in(0,.23): i=int((t+d)*48000); u=np.arange(9600)/48000; n=min(9600,N-i); m[i:i+n]+=.22*(np.sin(2*np.pi*52*u)*np.exp(-u*20))[:n]
-    b=resample_poly(a,2,1); b=b/np.sqrt(np.mean(b[np.abs(b)>.02]**2))*.155; i=48000; m[:]=m*np.where((T>1)&(T<1+len(b)/48000),.55,1); m[i:i+len(b)]+=b[:N-i]; m*=np.clip(T/.3,0,1)*np.clip((D-T)/.5,0,1); sf.write(os.path.join(wd,"endmix.wav"),np.clip(m,-1,1)*.86,48000)
+    b=resample_poly(a,2,1)
+    if not (np.abs(b)>.02).any(): raise SystemExit("the closing voice is empty")
+    b=b/np.sqrt(np.mean(b[np.abs(b)>.02]**2))*.155; i=48000; m[:]=m*np.where((T>1)&(T<1+len(b)/48000),.55,1); m[i:i+len(b)]+=b[:N-i]; m*=np.clip(T/.3,0,1)*np.clip((D-T)/.5,0,1); sf.write(os.path.join(wd,"endmix.wav"),np.clip(m,-1,1)*.86,48000)
     s,c=surf(W,H); g=C.LinearGradient(0,0,0,H); [g.add_color_stop_rgb(q,*k) for q,k in((0,(.05,.02,.05)),(.5,(.20,.04,.07)),(1,(.03,.01,.03)))]; c.set_source(g); c.paint()
     g=C.RadialGradient(540,600,120,540,600,760); g.add_color_stop_rgba(0,.85,.16,.12,.75); g.add_color_stop_rgba(1,.5,.05,.08,0); c.set_source(g); c.paint(); c.arc(540,600,335,0,2*pi); rgb(c,(.78,.20,.15)); c.fill()
     for q in((430,480,60),(650,700,82),(690,460,34),(420,740,40)): c.arc(*q,0,2*pi); rgb(c,(.64,.14,.12),.7); c.fill()

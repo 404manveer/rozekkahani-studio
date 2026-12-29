@@ -3,11 +3,17 @@
 It measures what a viewer gets, not whether he likes it: light on the first picture, how often the picture really changes, how long
 it stands still, and when the first word is heard."""
 import json
+import os
 import subprocess
 import sys
 
 import cv2
 import numpy as np
+
+try:
+    import qa_sound
+except ImportError:
+    from mystery import qa_sound
 
 GOOD = {"first_picture_light": 14, "pictures": 4, "longest_picture": 4.0, "still": 1.0, "first_word": .5}
 
@@ -28,13 +34,16 @@ def measure(film, seconds=10.0, timeline=None):
             still = 0.0 if change > .12 else still + 1 / fps
             longest = max(longest, still)
         last = small
-    if timeline:
-        word = min(c["t"] for s in json.load(open(timeline)) for c in s["clips"])
-    else:                                                   # loudness of the finished sound; the wind is quieter than a voice
+    if timeline:                                            # the first line that can really be heard, not the first one that was planned
+        folder = os.path.dirname(os.path.abspath(timeline))
+        sound = qa_sound.sound_of(film)
+        clips = sorted((c for s in json.load(open(timeline)) for c in s["clips"] if c["t"] < seconds), key=lambda c: c["t"])
+        word = next((c["t"] for c in clips if os.path.exists(os.path.join(folder, c["f"])) and len(sound) and qa_sound.likeness(sound, qa_sound.clip(os.path.join(folder, c["f"])), c["t"]) >= qa_sound.HEARD), seconds)
+    else:                                                   # only an estimate from loudness: it cannot tell a voice from other sounds
         raw = subprocess.run(["ffmpeg", "-v", "error", "-i", film, "-t", str(seconds), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"], capture_output=True).stdout
         x = np.frombuffer(raw, np.int16).astype(np.float32)
         level = np.sqrt((x[:len(x) // 800 * 800].reshape(-1, 800) ** 2).mean(1)) if len(x) >= 800 else np.zeros(1)
-        word = round(float(np.argmax(level > .35 * level.max())) * .05, 2)
+        word = round(float(np.argmax(level > .35 * level.max())) * .05, 2) if level.max() > 330 else seconds      # below -40 dB nobody hears anything
     ends = cuts[1:] + [min(seconds, n / fps)]
     got = dict(first_picture_light=round(light or 0, 1), pictures=len(cuts), cuts=cuts, longest_picture=round(max(b - a for a, b in zip(cuts, ends)), 2), still=round(longest, 2), first_word=round(word, 2))
     weak = [k for k, most in GOOD.items() if (got[k] < most if k in ("first_picture_light", "pictures") else got[k] > most)]
