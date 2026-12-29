@@ -3,7 +3,7 @@ from collections import Counter
 from datetime import date, timedelta
 import json
 
-from .learn import associations, proposals
+from .learn import associations, breakdown, proposals
 from .store import CONFIG, day
 from .text import words
 
@@ -55,7 +55,9 @@ def build(store, kind="daily", on=None, save=True):
         worn = [t for t in names.values() if t["last_used"] >= store.now() - CONFIG["repeat_days"] * 86400 and t["uses"] >= 2]
         L += ["", "## Used often in our own stories, better pause", ""] + ([f"- {t['name']}: {t['uses']} stories" for t in worn[:8]] or ["- nothing"])
         found = associations(store)
-        L += ["", "## Our own numbers", ""] + ([f"- {f['name']}: {f['words']}" for f in found.values()] or ["- not enough of our own numbers yet (5 items with and 5 without a technique, same platform, same measure)"])
+        L += ["", "## Our own numbers", ""] + ([f"- {f['name']}: {f['words']}" for f in found.values()] or ["- not enough of our own numbers yet (5 stories with and 5 without a technique, same platform, same measure)"])
+        groups = breakdown(store)
+        L += ["", "## Ten-second retention by kind of episode (facts, no conclusion)", ""] + ([f"- {p}, {what} {name}: middle value {v:g}% from {n} stories" for p, what, name, v, n in groups] or ["- fewer than 3 stories in every group"])
     ours = {x["technique_id"] for r in studied if r["platform"] == "own" for x in r["ref_techniques"]}
     ideas = [f"Idea: {names[t]['name']} is not recorded in our own stories yet. Try it in one opening and compare the first ten seconds." for t, _ in shown.most_common() if not names[t]["uses"] and t not in ours][:3]
     L += ["", "## Next experiments", ""] + ([f"- {x}" for x in ideas] or ["- no new idea from this period"])

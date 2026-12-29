@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 
 from mystery.story_studio import Hold
-from mystery.studio_store import SQLite, connect as studio_connect, scrub
+from mystery.studio_store import SQLite, connect as studio_connect, scrub, statements
 
 from .check import honest
 from .text import normal, similar, words
@@ -17,7 +17,7 @@ from .urls import canonical
 HERE = Path(__file__).resolve().parent
 CONFIG = json.loads((HERE / "config.json").read_text(encoding="utf-8"))
 MIGRATIONS = sorted((HERE / "migrations").glob("*.sql"))
-TABLES = "sessions refs observations timeline metrics techniques ref_techniques feedback notes concepts uses results experiments reports jobs library".split()
+TABLES = "sessions refs observations timeline metrics techniques ref_techniques feedback notes concepts uses episodes episode_uses results experiments reports jobs library".split()
 SCORES = "interest hook story narration animation ending".split()
 YESNO = "next_episode watch_again would_share".split()
 WORDS = "favourite boring stopped_because stayed_because technique notes".split()
@@ -64,10 +64,11 @@ class Research:
         done = {r["version"] for r in self.run("SELECT version FROM research_migrations")[0]}
         for path in MIGRATIONS:
             if path.stem not in done:
-                for sql in re.sub(r"^--.*$", "", path.read_text(encoding="utf-8"), flags=re.M).split(";\n"):
-                    if sql.strip():
-                        self.run(sql.strip().rstrip(";"))
-                self.run("INSERT OR IGNORE INTO research_migrations (version,at) VALUES (?,?)", path.stem, self.now())
+                try:                                       # the whole file or nothing
+                    self.db.batch([(sql,) for sql in statements(path)] + [("INSERT INTO research_migrations (version,at) VALUES (?,?)", path.stem, self.now())])
+                except Exception:
+                    if not self.run("SELECT 1 AS x FROM research_migrations WHERE version=?", path.stem)[0]:
+                        raise                              # not simply another job that was faster
 
     def sync_library(self):
         "repository -> database. Status, uses and research results in the database are kept"
@@ -235,16 +236,33 @@ class Research:
             if self.run("INSERT OR IGNORE INTO research_uses (technique_id,story_id,genre,at) SELECT id,?,?,? FROM research_techniques WHERE id=?", story_id, genre, self.now(), tid)[1]:
                 self.run("UPDATE research_techniques SET uses=uses+1,last_used=? WHERE id=?", self.now(), tid)
 
+    def episode(self, story_id, part, parts, *, genre="", form="", words=0, seconds=0, planned=(), used=None):
+        """What one finished episode is made of. used=None: nobody checked it, so it says nothing about techniques.
+        used={technique: the words that show it}. Safe to repeat."""
+        now, known = self.now(), {t["id"]: t["kind"] for t in self.techniques()}
+        hook = next((t for t in used or {} if known.get(t) == "hook"), "")
+        self.db.batch([("INSERT INTO research_episodes (story_id,part,parts,genre,format,hook_type,words,seconds,checked,at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(story_id,part) DO UPDATE SET parts=excluded.parts,genre=excluded.genre,format=excluded.format,hook_type=excluded.hook_type,words=excluded.words,seconds=excluded.seconds,checked=excluded.checked,at=excluded.at",
+                        story_id, part, parts, genre, form, hook, int(words), seconds, int(used is not None), now),
+                       ("DELETE FROM research_episode_uses WHERE story_id=? AND part=?", story_id, part)] +
+                      [("INSERT INTO research_episode_uses (story_id,part,technique_id,state,quote,at) VALUES (?,?,?,?,?,?)", story_id, part, t, state, scrub(str(quote))[:80], now)
+                       for state, rows in (("planned", {t: "" for t in planned}), ("used", used or {})) for t, quote in rows.items() if t in known])
+
     # ---- our own numbers ----
-    def result(self, item, platform, metric, value, when, source, story_id="", about=None):
+    def result(self, item, platform, metric, value, when, source, story_id="", about=None, part=0):
+        "part: the episode of the story. 0 only when the number belongs to a whole story or to a reel of its own"
+        same = re.fullmatch(r"([a-z]{3}-\d{6}-[0-9a-f]{6}):(\d)", item)
+        if same:
+            story_id, part = same[1], int(same[2])
+        if not str(part).isdigit() or int(part) > 8:
+            raise Problem("the episode is a number from 1 to 8")
         if platform not in ("facebook", "instagram", "youtube") or metric not in METRICS:
             raise Problem("platform: facebook, instagram, youtube. metric: " + ", ".join(METRICS))
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", when) or when > day(self.now()) or not source.strip():
             raise Problem("a real date and the place where the number was read are needed")
         if not 0 <= float(value) <= (100 if METRICS[metric] == "%" and metric != "avg_percent" else 1e12):
             raise Problem("this value is impossible")
-        self.run("INSERT INTO research_results (item,platform,metric,day,value,story_id,source,about,at) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(item,platform,metric,day) DO UPDATE SET value=excluded.value,source=excluded.source,about=excluded.about,story_id=excluded.story_id,at=excluded.at",
-                 item[:80], platform, metric, when, float(value), story_id, source[:120], dump(about or {}), self.now())
+        self.run("INSERT INTO research_results (item,platform,metric,day,value,story_id,source,about,at,part) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(item,platform,metric,day) DO UPDATE SET value=excluded.value,source=excluded.source,about=excluded.about,story_id=excluded.story_id,part=excluded.part,at=excluded.at",
+                 item[:80], platform, metric, when, float(value), story_id, source[:120], dump(about or {}), self.now(), int(part))
 
     # ---- jobs: survive a crash, never run twice at once ----
     def job(self, kind, ref_id="", payload=""):

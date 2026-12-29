@@ -6,7 +6,7 @@
   study ID --transcript FILE             let a free AI read a transcript show ID | approve ID | reject ID
   feedback ID interest=8 hook=9 next_episode=yes favourite="..."         note like|dislike|mistake|rule_idea "text" [--genre horror]
   find "question" [--kind hook] [--genre horror] [-n 5]                  context GENRE             briefing for a new story
-  result ITEM PLATFORM METRIC VALUE --source "Meta Insights" [--day 2027-01-02] [--story ID]
+  result ITEM PLATFORM METRIC VALUE --source "Meta Insights" [--day 2027-01-02] [--story ID --part 2]   (ITEM = STORY:2 fills both in)
   report daily|weekly|monthly [--day 2026-12-29]                         learn [--apply]           proposed status changes
   jobs                                   work on wishes from Telegram    status | backup FILE | restore FILE | expire [--really]"""
 import argparse
@@ -81,11 +81,15 @@ def work(store, ai=None, most=6):
                     raise Unavailable("no AI provider in this run")
                 ideas.study(store, ai, j["ref_id"], j["payload"])
                 answer = f"{j['ref_id']} was analysed from its transcript. Please check and approve it"
+            elif j["kind"] == "result":
+                x = json.loads(j["payload"])
+                store.result(str(x["item"]), str(x["platform"]), str(x["metric"]), float(x["value"]), str(x["day"]), "typed by the owner in Telegram", str(x.get("story") or ""), part=int(x.get("part") or 0))
+                answer = f"Saved: {x['item']} {x['platform']} {x['metric']} {x['value']}"
             elif j["kind"] == "report":
                 answer = "Report ready" if reports.build(store, j["ref_id"])[1] else "Report ready, but there is little data"
             else:
                 answer = "Unknown wish"
-        except (Problem, BadLink, ValueError, KeyError) as exc:
+        except (Problem, BadLink, ValueError, KeyError, TypeError) as exc:
             answer = "Not possible: " + str(exc)[:500]
         except (Unavailable, Hold) as exc:
             answer, again = "Waiting: " + str(exc)[:200], True
@@ -100,6 +104,7 @@ def main(argv=None, store=None, out=print):
     for name in ("--genre", "--focus", "--transcript", "--kind", "--source", "--day", "--story"):
         p.add_argument(name, default="")
     p.add_argument("-n", type=int, default=5)
+    p.add_argument("--part", type=int, default=0)
     p.add_argument("--apply", action="store_true")
     p.add_argument("--really", action="store_true")
     a = p.parse_intermixed_args(argv)
@@ -158,7 +163,7 @@ def main(argv=None, store=None, out=print):
         out(retrieve.briefing(retrieve.context(s, a.args[0])))
     elif a.command == "result":
         item, platform, metric, value = need(4)[:4]
-        s.result(item, platform, metric, float(value), a.day or day(s.now()), a.source, a.story)
+        s.result(item, platform, metric, float(value), a.day or day(s.now()), a.source, a.story, part=a.part)
         out("Saved")
     elif a.command == "report":
         out(reports.build(s, need(1)[0], a.day or None)[0])

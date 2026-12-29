@@ -74,7 +74,7 @@ Return ONLY JSON: {{"concepts":[{{"title":"Hindi","premise":"one English sentenc
                 raise Malformed("fewer than three complete concepts")
             return rows[:n]
 
-        rows, by = studio.ask_writer(s, system, text, good, room=3600, warmth=1.0)
+        rows, by = studio.ask_writer(s, (system, text, good, 3600), warmth=1.0)
         s["idea_by"] = by
         fit = []
         for c in rows:
@@ -135,10 +135,39 @@ Return ONLY JSON: {{"ideas":[{{"number":1,{",".join(f'"{k}":0' for k in POINTS)}
         c = r["chosen"]
         return "\nCHOSEN CONCEPT (write exactly this idea, make it better, keep its logic):\n" + json.dumps({k: c.get(k) for k in FIELDS if k not in ("why", "feasibility")} | {"reveals": c.get("reveals")}, ensure_ascii=False) + "\n" + r["briefing"]
 
+    def menu(self, s):
+        "one more line for the independent checker of the episodes: which planned techniques can really be recognised, and where?"
+        planned = set((s.get("research") or {}).get("techniques") or [])
+        rows = [f"{t['id']} {t['name']}" for t in self.store.techniques() if t["id"] in planned]
+        return ("\nSeparately from your judgement: these techniques were planned: " + "; ".join(rows) + '. Add "techniques":[{"id":"...","part":1,"quote":"3 to 8 words copied exactly from that episode"}] for each place where one is really recognisable. Leave out what is not there.') if rows else ""
+
+    def really_used(self, s, answer, spoken):
+        "-> {part: {technique: quote}}, or None when the checker said nothing about it. A quote that is not in the episode does not count"
+        planned, rows = set((s.get("research") or {}).get("techniques") or []), answer.get("techniques")
+        if not planned or not isinstance(rows, list):
+            return None
+        flat, out = {n: " " + " ".join(R.words(t)) + " " for n, t in spoken.items()}, {n: {} for n in spoken}
+        for x in rows:
+            if isinstance(x, dict) and x.get("id") in planned and x.get("part") in flat:
+                quote = " ".join(R.words(str(x.get("quote") or "")))
+                if len(quote.split()) >= 2 and f" {quote} " in flat[x["part"]]:
+                    out[x["part"]][x["id"]] = quote
+        return out
+
     def finished(self, s):
-        "the story is in the reserve: remember what was used, so that it is not used again too soon"
-        r = s.get("research") or {}
+        "the story is in the reserve: remember what was planned and what was really found in each episode"
+        r, found = s.get("research") or {}, s.get("techniques_used")
         if r.get("chosen"):
             self.store.used(r["techniques"], s["id"], s["genre"])
+        for x in s["scripts"]:
+            count = len(R.words(" ".join(q["narration"] for q in x["script"]["shots"])))
+            self.store.episode(s["id"], x["part"], len(s["scripts"]), genre=s["genre"], form=s.get("form", ""), words=count, seconds=round(count / R.RULES["episodes"]["words_per_second"] + 3),
+                               planned=r.get("techniques") or [], used=(found.get(str(x["part"])) or {}) if isinstance(found, dict) else None)
+
+    def catch_up(self, studio_store):
+        "after an interruption between 'in the reserve' and 'remembered'"
+        for s in studio_store.find("ready"):
+            if not self.store.run("SELECT 1 AS x FROM research_episodes WHERE story_id=? LIMIT 1", s["id"])[0]:
+                self.finished(s)
 
 

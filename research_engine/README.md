@@ -72,7 +72,17 @@ A briefing holds five techniques, three openings, two twists, one ending, one vi
 
 ## Learning rules
 
-experimental → observed (approved reference) → promising (rated 7 or more in three references) → proven (own numbers: at least five reels with and five without it, same platform, same measure, 10% better) or underperforming. `learn` only proposes; `learn --apply` changes. Popular foreign reels can never make a technique proven. All results are called associations. The 70/20/10 mix starts with 12 of our own measured reels.
+experimental → observed (approved reference) → promising (rated 7 or more in three references) → proven or underperforming (own numbers).
+
+Own numbers count like this since step 3 (29 Dec 2026):
+
+- A number belongs to one episode on one platform: `result hor-261229-1a2b3c:2 instagram retention_10s 61 --source "Instagram Insights"`, or in Telegram `/researchresult hor-261229-1a2b3c 2 instagram retention_10s 61`.
+- Planned is not used. The independent checker of the episodes names where a technique can really be recognised, with words from that episode; code compares the words. Episodes that nobody checked never count as "without it".
+- Several reels of one story are one observation. Needed: five stories with and five without it, 10% better, and better in at least 70% of all single comparisons (`wins` in config.json).
+- Every platform and measure keeps its own result, because each platform counts a play in its own way. When they disagree, the verdict is "mixed" and nothing changes.
+- The weekly report also shows the ten-second retention by genre, form, place in the story, length and opening. These are facts with their number of stories, no conclusions.
+
+`learn` only proposes; `learn --apply` changes. Popular foreign reels can never make a technique proven. All results are called associations. The 70/20/10 mix starts with 12 own items.
 
 ## Set-up by the owner, once
 
