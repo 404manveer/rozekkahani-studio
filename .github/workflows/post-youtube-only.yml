@@ -32,6 +32,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RUN_ID: ${{ inputs.run_id }}
       KIND: ${{ inputs.kind }}
+      SEO_ENGINE: ${{ vars.SEO_ENGINE }}
     steps:
       - uses: actions/checkout@v5
       - name: Download the reel and its words
@@ -39,6 +40,7 @@ jobs:
           mkdir -p dl out; [[ "$RUN_ID" =~ ^[0-9]+$ ]]
           gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -D dl
           F=$(find dl -name final.mp4 | head -1); test -n "$F"; cp "$F" out/final.mp4; ls -l out/final.mp4
+          for n in seo.json cover.jpg; do X=$(find dl -name $n | head -1); [ -z "$X" ] || cp "$X" out/$n; done      # words and cover of the SEO engine, if this run made them
           S=$(find dl -name story.json | head -1); test -n "$S"
           jq '{title, caption}' "$S" > payload.json; cat payload.json; jq -e '.title and .caption' payload.json >/dev/null
       - name: Publish on YouTube

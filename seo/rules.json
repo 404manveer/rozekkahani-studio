@@ -1,0 +1,29 @@
+{
+ "_about": "What the SEO engine knows. Limits are the platforms' own (checked 29 Dec 2026, see seo/README.md); search words and points are our judgement and may be changed here without touching code.",
+ "limits": {"yt_title": 100, "yt_description": 4900, "yt_tags": 480, "ig_caption": 2200, "ig_hashtags": 5, "fb_hashtags": 5, "yt_hashtags": 5, "hook_letters": 34, "cover_words": 4, "cover_letters": 16},
+ "brand": "Dadi Ki Kahani", "brand_tag": "#DadiKiKahani", "ai_note": "🤖 AI-assisted story",
+ "groups": {
+  "horror":        {"suffix": ["Horror Story in Hindi", "Hindi Horror Story"], "hashtags": ["#HorrorStory", "#HindiKahani", "#BhootKiKahani", "#DarawaniKahani"], "emoji": ["👻", "😱", "🕯️", "👁️", "🌙"], "about": "डरावनी हिंदी कहानी, एनिमेशन के साथ।", "tags": ["horror story in hindi", "hindi horror story", "bhoot ki kahani", "darawani kahani", "bhutiya kahani", "भूत की कहानी", "डरावनी कहानी", "horror animation hindi", "suspense story in hindi"]},
+  "mystery":       {"suffix": ["Mystery Story in Hindi", "Hindi Mystery"], "hashtags": ["#MysteryStory", "#HindiKahani", "#SuspenseStory", "#RahasyaKahani"], "emoji": ["🔍", "🕯️", "🌙", "👁️"], "about": "रहस्य से भरी हिंदी कहानी, एनिमेशन के साथ।", "tags": ["mystery story in hindi", "suspense story in hindi", "rahasya kahani", "रहस्यमयी कहानी", "सस्पेंस कहानी", "hindi mystery story"]},
+  "emotional":     {"suffix": ["Emotional Story in Hindi", "Emotional Kahani"], "hashtags": ["#EmotionalStory", "#HindiKahani", "#EmotionalKahani", "#HeartTouching"], "emoji": ["❤️", "🥺", "💌"], "about": "दिल को छू लेने वाली हिंदी कहानी।", "tags": ["emotional story in hindi", "emotional kahani", "heart touching story in hindi", "भावुक कहानी", "दिल छू लेने वाली कहानी"]},
+  "psychological": {"suffix": ["Psychological Story in Hindi", "Suspense Story in Hindi"], "hashtags": ["#PsychologicalThriller", "#HindiKahani", "#SuspenseStory", "#MysteryStory"], "emoji": ["🧠", "👁️", "🪞"], "about": "दिमाग़ घुमा देने वाली हिंदी कहानी।", "tags": ["psychological story in hindi", "suspense story in hindi", "thriller story hindi", "सस्पेंस कहानी"]},
+  "interactive":   {"suffix": ["Paheli Story in Hindi", "Hindi Paheli Kahani"], "hashtags": ["#Paheli", "#HindiKahani", "#MysteryStory", "#HindiPaheli"], "emoji": ["🤔", "🔍", "❓"], "about": "एक पहेली, जिसे आप भी सुलझा सकते हैं।", "tags": ["paheli story in hindi", "hindi paheli", "पहेली कहानी", "mystery riddle hindi"]},
+  "moral":         {"suffix": ["Moral Story in Hindi", "Hindi Moral Story"], "hashtags": ["#MoralStory", "#HindiKahani", "#HindiMoralStories", "#KidsStory"], "emoji": ["🪔", "🌟", "❤️"], "about": "बच्चों और परिवार के लिए सीख वाली हिंदी कहानी।", "tags": ["moral story in hindi", "hindi moral stories", "naitik kahani", "नैतिक कहानी", "शिक्षाप्रद कहानी", "bacchon ki kahani", "बच्चों की कहानी"]},
+  "inspiring":     {"suffix": ["Motivational Story in Hindi", "Prernadayak Kahani"], "hashtags": ["#MotivationalStory", "#HindiKahani", "#PrernadayakKahani", "#MoralStory"], "emoji": ["🌟", "💪", "🪔"], "about": "हौसला देने वाली हिंदी कहानी।", "tags": ["motivational story in hindi", "inspirational story in hindi", "prernadayak kahani", "प्रेरणादायक कहानी"]},
+  "village":       {"suffix": ["Gaon Ki Kahani in Hindi", "Village Story in Hindi"], "hashtags": ["#GaonKiKahani", "#HindiKahani", "#VillageStory", "#LokKatha"], "emoji": ["🌾", "🪔", "🌳"], "about": "गाँव की मिट्टी से निकली हिंदी कहानी।", "tags": ["gaon ki kahani", "village story in hindi", "गाँव की कहानी", "lok katha style story", "hindi cartoon kahani"]},
+  "funny":         {"suffix": ["Funny Story in Hindi", "Majedar Kahani"], "hashtags": ["#FunnyStory", "#HindiKahani", "#MajedarKahani", "#HindiCartoon"], "emoji": ["😂", "😄", "🤭"], "about": "हँसाने वाली मज़ेदार हिंदी कहानी।", "tags": ["funny story in hindi", "majedar kahani", "मज़ेदार कहानी", "comedy cartoon hindi", "hindi cartoon"]},
+  "kids":          {"suffix": ["Kids Story in Hindi", "Bacchon Ki Kahani"], "hashtags": ["#KidsStory", "#HindiKahani", "#BacchonKiKahani", "#HindiCartoon"], "emoji": ["🌈", "🐾", "✨"], "about": "बच्चों के लिए प्यारी हिंदी कहानी।", "tags": ["kids story in hindi", "bacchon ki kahani", "बच्चों की कहानी", "hindi cartoon", "cartoon story in hindi", "bedtime story in hindi"]}
+ },
+ "brand_search": ["dadi ki kahani", "daadi ki kahani", "dadi maa ki kahani", "दादी की कहानी", "hindi kahani", "hindi kahaniya", "हिंदी कहानी", "animated story in hindi"],
+ "by_weekday": ["moral", "mystery", "emotional", "village", "funny", "kids", "inspiring"],
+ "banned": {
+  "asks for likes, shares or comments as bait": "like कर|लाइक|share कर|शेयर कर|subscribe|सब्सक्राइब|tag कर|टैग कर|दोस्तों को भेज",
+  "claims something that is not true": "सच्ची घटना|सत्य घटना|असली घटना|सच्ची कहानी|real story|true story|based on|100 ?%|वायरल|viral|trending|ट्रेंडिंग",
+  "too harsh for our audience": "ख़ूनी|खूनी|खून से|ख़ून से|लाश|आत्महत्या|suicide|बलात्कार|गला काट|नंगा",
+  "old name of the page": "roz ?ek ?kahani|रोज़? एक कहानी",
+  "a link or a tagged account": "https?:|www\\.|@\\w"
+ },
+ "latin_ok": ["part", "dadi", "ki", "kahani", "horror", "story", "hindi", "mystery", "in", "moral", "ai"],
+ "pull_words": ["किसने", "कौन", "क्यों", "क्या", "कहाँ", "कैसे", "किसकी", "किसका", "फिर भी", "लेकिन", "मगर", "आख़िरी", "बंद", "ग़ायब", "गायब", "मत", "रहस्य", "राज", "राज़", "अजीब", "अचानक", "सिर्फ़", "कभी नहीं"],
+ "small_words": ["है", "हैं", "था", "थी", "थे", "और", "का", "की", "के", "को", "से", "में", "पर", "ने", "एक", "यह", "वह", "वो", "ये", "जो", "तो", "भी", "ही", "हो", "गया", "गई", "गए", "रहा", "रही", "रहे", "कर", "कोई", "कुछ", "किसी", "अब", "तब", "जब", "नहीं", "ना", "इस", "उस", "इसे", "उसे", "अपना", "अपनी", "अपने", "आज", "फिर", "मगर", "लेकिन", "क्यों", "क्या", "कौन", "किसने", "कहाँ", "कैसे", "किसकी", "किसका", "मत", "आप", "तक", "वाला", "वाली", "वाले", "दिया", "दी", "लिया", "हुआ", "हुई", "बस", "साथ", "बाद", "पहले", "उसकी", "उसका", "उसके", "आख़िर", "सच", "राज", "राज़", "रहस्य"]
+}

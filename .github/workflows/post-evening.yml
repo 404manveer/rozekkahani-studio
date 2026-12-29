@@ -20,6 +20,7 @@ jobs:
     env:
       BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
       CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      SEO_ENGINE: ${{ vars.SEO_ENGINE }}      # "off" = titles, captions and covers as before the SEO engine
     steps:
       - uses: actions/checkout@v5
 
@@ -74,6 +75,11 @@ jobs:
         continue-on-error: true
         run: |
           MS=$(python3 scripts/cover.py out/final.mp4 out/story.json out/work/timeline.json); [[ "$MS" =~ ^[0-9]+$ ]] && echo "COVER_MS=$MS" >> "$GITHUB_ENV" || echo "no cover chosen"
+
+      - name: Put the cover on a public address (Instagram takes covers only from there)
+        continue-on-error: true
+        run: |
+          U=$(bash scripts/publish_cover.sh); [[ "$U" == https://* ]] && echo "COVER_URL=$U" >> "$GITHUB_ENV" || echo "no own cover for Instagram"
 
       - name: Publish on Instagram
         continue-on-error: true

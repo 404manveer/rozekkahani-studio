@@ -9,6 +9,8 @@ usage: post_youtube.py morning|evening [--check | --private]
 Never prints a key. Writes a short result to out/yt_result.txt.
 """
 import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import seo_pack
 
 KIND = "evening" if "evening" in sys.argv else "morning"
 PRIVACY = "private" if "--private" in sys.argv else "public"
@@ -93,6 +95,25 @@ def words(payload):
     return title + " #Shorts", text
 
 
+def set_cover(auth, vid):
+    "our own cover. -> a short note for the owner. The Short is already online, so a refused cover is only a note"
+    pic = seo_pack.cover()
+    if not pic:
+        return ""
+    for n in range(3):
+        try:
+            http("POST", f"https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId={vid}&uploadType=media", pic, {**auth, "Content-Type": "image/jpeg"})
+            return "\n🖼️ Own cover set."
+        except Refused as e:
+            if n < 2 and (e.code >= 500 or e.reason in ("videoNotFound", "rateLimitExceeded")):
+                time.sleep(20); continue
+            why = " Most likely the channel is not verified yet: do it once at youtube.com/verify with your phone number." if e.code == 403 else ""
+            return f"\n⚠️ YouTube did not take our cover ({e.reason}).{why}"
+        except OSError:
+            time.sleep(20)
+    return "\n⚠️ YouTube did not take our cover (no answer)."
+
+
 def channel(auth):
     "-> (name, handle) of the channel this login belongs to; stops if it is not our channel"
     items = json.loads(patient(lambda: http("GET", f"{API}/channels?part=snippet&mine=true", headers=auth))[2]).get("items") or []
@@ -146,28 +167,32 @@ def main():
     auth = login(); name, handle = channel(auth)
     if "--check" in sys.argv:
         result(f"✅ YouTube login works. Channel: {name} (@{handle}). Nothing was uploaded.")
-    title, text = words(json.loads(os.environ.get("PAYLOAD") or "{}"))
-    vid = upload(auth, {"snippet": {"title": title, "description": text, "categoryId": CATEGORY, "defaultLanguage": "hi", "defaultAudioLanguage": "hi"},
+    title, text = words(json.loads(os.environ.get("PAYLOAD") or "{}")); tags = {}
+    pack = seo_pack.load("youtube")                          # title, description and tags of our SEO engine; without it as before
+    if pack:
+        title, text, tags = pack["title"], pack["description"], {"tags": pack["tags"]}
+    vid = upload(auth, {"snippet": {"title": title, "description": text, "categoryId": CATEGORY, "defaultLanguage": "hi", "defaultAudioLanguage": "hi", **tags},
                         "status": {"privacyStatus": PRIVACY, "selfDeclaredMadeForKids": FOR_KIDS, "containsSyntheticMedia": True},
                         "paidProductPlacementDetails": {"hasPaidProductPlacement": False}})
-    link = f"https://www.youtube.com/shorts/{vid}"; print("uploaded:", link); s = {}
+    link = f"https://www.youtube.com/shorts/{vid}"; print("uploaded:", link); s, ready = {}, ""
     for _ in range(24):                                      # the video exists now: only look, never upload again
         time.sleep(15)
         try:
-            items = json.loads(http("GET", f"{API}/videos?part=status&id={vid}", headers=auth)[2]).get("items") or []
-            s = items[0]["status"] if items else s
+            items = json.loads(http("GET", f"{API}/videos?part=status,processingDetails&id={vid}", headers=auth)[2]).get("items") or []
+            s = items[0]["status"] if items else s; ready = ((items[0].get("processingDetails") or {}).get("processingStatus") if items else None) or ready
         except (OSError, RuntimeError, ValueError) as e:
             print("status question failed:", str(e)[:150]); continue
-        if s.get("uploadStatus") in ("processed", "rejected", "failed", "deleted"):
-            break
+        if s.get("uploadStatus") in ("rejected", "failed", "deleted") or s.get("uploadStatus") == "processed" and ready != "processing":
+            break                                            # YouTube: a Short takes an own cover only after processing has finished
     up = s.get("uploadStatus")
     if up in ("rejected", "failed", "deleted"):
         result(f"❌ YouTube did not accept the Short ({up}: {s.get('rejectionReason') or s.get('failureReason') or 'no reason given'}).\n{link}", 1)
+    note = set_cover(auth, vid)
     if PRIVACY == "private":
-        result(f"✅ Private YouTube test uploaded: only you can see it.\n{name}: https://studio.youtube.com/video/{vid}/edit")
+        result(f"✅ Private YouTube test uploaded: only you can see it.\n{name}: https://studio.youtube.com/video/{vid}/edit{note}")
     if s.get("privacyStatus") not in (None, "public"):
         result(f"⚠️ The Short is on YouTube but it is {s['privacyStatus']}, not public. Please look in YouTube Studio.\n{link}", 1)
-    result(f"✅ Posted on YouTube ({name})!\n{link}" + ("" if up == "processed" else "\n(YouTube is still processing it.)"))
+    result(f"✅ Posted on YouTube ({name})!\n{link}" + ("" if up == "processed" else "\n(YouTube is still processing it.)") + note)
 
 
 if __name__ == "__main__":

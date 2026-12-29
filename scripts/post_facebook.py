@@ -4,6 +4,8 @@ using Meta's Reels Publishing API:
   1) start an upload session  2) upload the file  3) publish  4) wait until it's live
 """
 import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import seo_pack
 
 VERSION = "v26.0"
 GRAPH = f"https://graph.facebook.com/{VERSION}"
@@ -11,7 +13,7 @@ GRAPH = f"https://graph.facebook.com/{VERSION}"
 page_id = os.environ["FB_PAGE_ID"].strip()
 token = os.environ["FB_PAGE_TOKEN"].strip()
 payload = json.loads(os.environ.get("PAYLOAD") or "{}")
-caption = (payload.get("caption") or payload.get("title") or "").strip()
+caption = ((seo_pack.load("facebook") or {}).get("caption") or payload.get("caption") or payload.get("title") or "").strip()
 # Transparency note for viewers (Meta also gets the AI flag below)
 AI_NOTE = "\U0001F916 AI-assisted story"
 if AI_NOTE not in caption:
@@ -91,6 +93,23 @@ for _ in range(36):
         state = "live"
         break
 
+def set_cover():
+    """our own cover as the preferred picture of the Reel. -> note for the owner; the Reel is already online, so nothing here may stop the job"""
+    pic = seo_pack.cover()
+    if not pic:
+        return ""
+    line = "----dadikikahani" + os.urandom(8).hex(); field = lambda k, v: f'--{line}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+    body = field("access_token", token) + field("is_preferred", "true") + f'--{line}\r\nContent-Disposition: form-data; name="source"; filename="cover.jpg"\r\nContent-Type: image/jpeg\r\n\r\n'.encode() + pic + f"\r\n--{line}--\r\n".encode()
+    try:
+        r = call("POST", f"{GRAPH}/{video_id}/thumbnails", headers={"content-type": f"multipart/form-data; boundary={line}"}, body=body, soft=True)
+    except Exception as e:
+        r = {"error": type(e).__name__}
+    if r.get("success"):
+        return "\n\U0001F5BC\ufe0f Own cover set."
+    print("cover refused:", str(r.get("error"))[:300])
+    return "\n\u26a0\ufe0f Facebook did not take our cover, it shows its own picture."
+
+cover_note = set_cover()
 os.makedirs("out", exist_ok=True)
 with open("out/post_result.txt", "w", encoding="utf-8") as f:
     if state == "live":
@@ -99,4 +118,5 @@ with open("out/post_result.txt", "w", encoding="utf-8") as f:
         f.write(f"📤 Uploaded. Facebook is still processing it, so it should appear in a few minutes.\n{link}")
     if pub.get("ai_label_missing"):
         f.write("\n\u26a0\ufe0f AI label could not be set automatically. Add it in the Reel's settings.")
+    f.write(cover_note)
 print("Done:", state, link)
