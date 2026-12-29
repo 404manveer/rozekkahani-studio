@@ -1,7 +1,5 @@
 {
- "queue": [
-  "haveli_4"
- ],
+ "queue": [],
  "plan": {
   "id": "jangal-ki-laalten",
   "series_title": "काली पगडंडी का राज",
@@ -4156,7 +4154,8 @@
  "posted": [
   "haveli:1",
   "haveli:2",
-  "haveli:3"
+  "haveli:3",
+  "haveli:4"
  ],
  "next_plan": {
   "id": "soona-bhatiyar-sarai",
