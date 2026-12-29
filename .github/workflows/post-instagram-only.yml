@@ -27,6 +27,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RUN_ID: ${{ inputs.run_id }}
       TITLE: ${{ inputs.title }}
+      SEO_ENGINE: ${{ vars.SEO_ENGINE }}
     steps:
       - uses: actions/checkout@v5
       - name: Download the video and its caption
@@ -34,6 +35,7 @@ jobs:
           mkdir -p dl out; which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
           gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -D dl
           F=$(find dl -name final.mp4 | head -1); test -n "$F"; cp "$F" out/final.mp4; ls -l out/final.mp4
+          X=$(find dl -name seo.json | head -1); if [ -n "$X" ] && [ -z "$TITLE" ]; then cp "$X" out/seo.json; fi      # caption of the SEO engine; a caption typed by hand wins
           S=$(find dl -name story.json | head -1); C="$TITLE"
           if [ -z "$C" ] && [ -n "$S" ]; then C=$(jq -r '.caption // empty' "$S"); fi
           test -n "$C" || { echo "no caption"; exit 1; }
