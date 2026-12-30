@@ -9,6 +9,9 @@ on:
       part:
         type: string
         required: true
+      narrator:
+        type: string
+        default: kokoro
 permissions:
   contents: read
 jobs:
@@ -47,6 +50,11 @@ jobs:
           PART: ${{ inputs.part }}
         run: python -m mystery.studio_preview export --slot evening --story "$STORY" --part "$PART" --out out/story.json
       - name: Render and check real video
+        env:
+          STUDIO_PREVIEW_NARRATOR: ${{ inputs.narrator }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VOICE_FREE_TIER_CONFIRMED: 'yes'
+          STUDIO_GACRUX_MAX_CALLS: ${{ vars.STUDIO_GACRUX_MAX_CALLS || '16' }}
         run: |
           bash mystery/run_part.sh out/story.json out/work > out/render.log 2>&1
           python mystery/endcard.py out/story.json out/work components/magical-night-outro/profile.png > out/end.log 2>&1
@@ -71,6 +79,10 @@ jobs:
             jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
           fi
           if [ "$QA" != "success" ]; then exit 1; fi
+      - name: Notify owner on failure
+        if: failure()
+        run: |
+          curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=Private evening preview held or failed. No public posting; inspect Actions for status." > "$RUNNER_TEMP/telegram.json"
       - name: Clean private files
         if: always()
         run: rm -rf out "$RUNNER_TEMP/telegram.json"

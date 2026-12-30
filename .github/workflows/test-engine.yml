@@ -19,6 +19,12 @@ on:
         default: "1"
         type: string
 
+      narrator:
+        description: "Narrator (Gacrux uses confirmed free Gemini speech)"
+        type: choice
+        options: [kokoro, gacrux]
+        default: kokoro
+
   workflow_call:
     inputs:
       pictures:
@@ -30,6 +36,9 @@ on:
       part:
         type: string
         default: '1'
+      narrator:
+        type: string
+        default: kokoro
 
 permissions:
   contents: read
@@ -165,6 +174,14 @@ jobs:
           else
             cp -r engine/examples/3b-auto/. out/
           fi
+
+      - name: Prepare selected narrator
+        if: inputs.pictures == 'cloudflare' && inputs.narrator == 'gacrux'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VOICE_FREE_TIER_CONFIRMED: 'yes'
+          STUDIO_GACRUX_MAX_CALLS: ${{ vars.STUDIO_GACRUX_MAX_CALLS || '16' }}
+        run: python -m mystery.gacrux out/story.json
 
       - name: Make the video
         id: make

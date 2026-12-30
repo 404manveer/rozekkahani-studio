@@ -81,6 +81,7 @@ jobs:
       pictures: cloudflare
       story: ${{ needs.prepare.outputs.story }}
       part: '1'
+      narrator: gacrux
     secrets: inherit
 
   evening:
@@ -90,6 +91,7 @@ jobs:
     with:
       story: ${{ needs.prepare.outputs.story }}
       part: '1'
+      narrator: gacrux
     secrets: inherit
 
   voice-comparison:

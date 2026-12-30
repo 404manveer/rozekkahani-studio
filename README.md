@@ -4,7 +4,7 @@ Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, th
 
 **Read "Where we are now" first. It is updated with every change.**
 
-## Where we are now (30 Dec 2026)
+## Where we are now (31 Dec 2026)
 
 - **No posting until the new story and script setup works** (owner). The owner turns the two Telegram switches off (`/autopilot off`, `/evening off`); the code does not do this by itself.
 - **The repository holds code and rules only.** No stories, scripts or story data. Stories and saved characters live in the private database (Cloudflare D1).
@@ -26,6 +26,8 @@ Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, th
 - The private state migration workflow copies the legacy evening index into D1 once, without overwriting a newer private copy. The actual production reader, publisher and removal of the old branch are a later cutover after sample approval; the migration has not run yet.
 - Regression tests now run on main, the integration branch and pull requests to main. New focused tests exercise slot routing, exact morning narration, visual identity, central style, genre-isolated research and versioned state writes. Local story and research suite: 302 passed, 2 skipped, plus both Worker regression scripts passed. The full GitHub regression run 52816018543 passed, including general tests and character registry. Real private renders remain pending. No actual stories are checked into Git.
 - Private preparation now invokes the matching private renderer only after an independently checked ready episode. An optional parallel offline voice comparison sends four labelled Kokoro variants to the owner (raw baseline, pronunciation-corrected baseline, slower corrected male and slower corrected female); no public posting or usage of other speech providers. The live voice comparison succeeded (run 52819065388); its four samples were accepted by Telegram. Horror and morning lesson private trials are requested in sequence. Owner preferred female sample D but says it still sounds synthetic. A second private trial compares D2 (same voice at steady speed), E (offline phrase timing), F (Gemini warm narrator), and G (Gemini mature suspense narrator). Same articulation/emotion exercise; at most two Gemini requests on the existing confirmed free-tier key; no public artifacts, no retries, no production switch. Owner must judge the samples before production cutover. Real rendered QA, production queue activation and audience retention feedback remain open. Existing pronunciation tools and fixed morning closing card stay unchanged.
+
+- **Owner selected sample G (Gacrux)** as the preferred narrator on 31 Dec. New shared private previews request it for morning and evening; morning direction is warm and family-friendly, evening retains the approved mature suspense direction. Individual clips follow the existing measured timing; evening character dialogue and the fixed closing card are unchanged. Existing in-flight runs retain their original settings. The private narrator refuses missing free-tier confirmation, invalid speech, or a request count above the per-preview cap (default 16, configurable 1–24); no retry or silent paid/offline substitution. This cap is not a provider quota guarantee. A quota or service failure holds the preview. Production remains on the original voice until owner approves a complete trial reel and cutover is authorized.
 
 ### What we did
 
