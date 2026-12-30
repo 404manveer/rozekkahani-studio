@@ -44,10 +44,16 @@ def test_no_lesson():
     assert "STYLE-006" not in codes(dict(shots=[shot()]))
 
 
-def test_last_part_ends_on_a_shock():
-    last = dict(part=2, of=2)
-    assert "STYLE-007" in codes(dict(shots=[shot()], series=last))
-    assert "STYLE-007" not in codes(dict(shots=[shot(scene=dict(scare=True))], series=last))
+def test_no_full_screen_ghost_face():
+    assert "STYLE-007" in codes(dict(shots=[shot(scene=dict(scare=True))]))
+    assert "STYLE-007" not in codes(dict(shots=[shot()]))
+
+
+def test_a_named_well_is_on_screen():
+    for word in ("कुआँ", "कुआं", "कुएँ", "कुएं"):
+        assert "STYLE-009" in codes(dict(shots=[shot(word, scene=dict(set="forest"))]))
+        assert "STYLE-009" not in codes(dict(shots=[shot(word, scene=dict(set="court"))]))
+    assert "STYLE-009" not in codes(dict(shots=[shot("कुछ", scene=dict(set="forest"))]))
 
 
 def test_the_ghost_is_real():
@@ -63,3 +69,7 @@ def test_a_test_run_leaves_nothing_public():
     keep = flow[flow.index("- name: Keep the reel for posting"):flow.index("- name: Send it to Telegram")]
     assert "if: github.event_name != 'workflow_dispatch'" in keep
     assert 'print("today: part"' in (root / "mystery/episode.py").read_text(encoding="utf-8")
+
+
+def test_the_voice_step_never_starts_the_face():
+    assert '"scare"' not in (Path(__file__).resolve().parents[1] / "voices.py").read_text(encoding="utf-8")
