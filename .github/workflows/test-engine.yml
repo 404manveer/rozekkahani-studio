@@ -19,6 +19,18 @@ on:
         default: "1"
         type: string
 
+  workflow_call:
+    inputs:
+      pictures:
+        type: string
+        default: cloudflare
+      story:
+        type: string
+        required: true
+      part:
+        type: string
+        default: '1'
+
 permissions:
   contents: read
 
@@ -32,6 +44,8 @@ jobs:
       ROZ_MODELS: ${{ github.workspace }}/models
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -184,7 +198,7 @@ jobs:
       - name: Send video and report to Telegram (owner only)
         if: always()
         run: |
-          if [ -f out/final.mp4 ]; then
+          if [ -f out/final.mp4 ] && [ -f out/final.mp4.report.json ]; then
             ffmpeg -y -loglevel error -i out/final.mp4 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 27 -maxrate 3000k -bufsize 6000k -c:a aac -b:a 96k -movflags +faststart out/preview.mp4
             SUMMARY=$(jq -r '"mode: \(.mode), \(.duration)s, ok: \(.ok)\nanimated shots: \([.shots[]|select(.mode=="animated")]|length) of \(.shots|length)\ntime: \(.timing.total_s)s (render \(.timing.render_s)s)\nfailed shots: \([.shots[]|select(.fails|length>0)|"#\(.shot+1) "+(.fails|join("; "))]|join(" | "))"' out/final.mp4.report.json)
             curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" \
@@ -196,7 +210,8 @@ jobs:
           else
             curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
               --data-urlencode "chat_id=${CHAT_ID}" \
-              --data-urlencode "text=❌ Engine test made no video (make.py exit code: ${{ steps.make.outputs.code }}). Open GitHub → Actions → Test engine to see why."
+              --data-urlencode "text=❌ Engine test made no video (make.py exit code: ${{ steps.make.outputs.code }}). Open GitHub → Actions → Test engine to see why." >/dev/null
+            exit 1
           fi
 
       - name: Send QA report to Telegram (owner only)

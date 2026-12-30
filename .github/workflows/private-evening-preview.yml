@@ -1,0 +1,76 @@
+name: Private evening preview
+# Reusable from the shared story preparation job. No publisher, artifact, legacy state or repo writes.
+on:
+  workflow_call:
+    inputs:
+      story:
+        type: string
+        required: true
+      part:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      ENGINE_DIR: ${{ github.workspace }}/engine
+      ROZ_MODELS: ${{ github.workspace }}/models
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install offline renderer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libcairo2 fonts-dejavu-core
+          unzip -q engine2.zip -d engine
+          python -m pip install -q -r mystery/requirements.txt jsonschema
+          mkdir -p out/work
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: roz-voices-v1
+      - name: Read approved episode
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          STORY: ${{ inputs.story }}
+          PART: ${{ inputs.part }}
+        run: python -m mystery.studio_preview export --slot evening --story "$STORY" --part "$PART" --out out/story.json
+      - name: Render and check real video
+        run: |
+          bash mystery/run_part.sh out/story.json out/work > out/render.log 2>&1
+          python mystery/endcard.py out/story.json out/work components/magical-night-outro/profile.png > out/end.log 2>&1
+          python components/magical-night-outro/append_outro.py out/work/story.mp4 out/work/end.mp4 out/joined.mp4 --overlap 0.4 > out/join.log 2>&1
+          ffmpeg -y -loglevel error -i out/joined.mp4 -c:v copy -af "alimiter=limit=0.89:level=disabled" -ar 48000 -c:a aac -b:a 160k -movflags +faststart out/final.mp4
+      - name: Real-video QA
+        id: qa
+        continue-on-error: true
+        run: python mystery/qa_evening.py out/final.mp4 out/story.json out/qa.txt out/work > out/qa_run.log 2>&1
+      - name: First ten seconds
+        continue-on-error: true
+        run: python mystery/qa_opening.py out/final.mp4 out/work/timeline.json > out/opening.log 2>&1
+      - name: Send owner a private preview
+        env:
+          QA: ${{ steps.qa.outcome }}
+        run: |
+          ffmpeg -y -loglevel error -i out/final.mp4 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 26 -maxrate 3500k -bufsize 7000k -c:a aac -b:a 96k -movflags +faststart out/preview.mp4
+          curl -sS --fail-with-body --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" -F "chat_id=${CHAT_ID}" -F "video=@out/preview.mp4" -F "supports_streaming=true" --form-string "caption=Private evening sample (not posted). QA: $QA. Please judge hook, narration, movement and story." > "$RUNNER_TEMP/telegram.json"
+          jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+          if [ -f out/qa.txt ]; then
+            curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F "chat_id=${CHAT_ID}" -F "document=@out/qa.txt" > "$RUNNER_TEMP/telegram.json"
+            jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+          fi
+          if [ "$QA" != "success" ]; then exit 1; fi
+      - name: Clean private files
+        if: always()
+        run: rm -rf out "$RUNNER_TEMP/telegram.json"

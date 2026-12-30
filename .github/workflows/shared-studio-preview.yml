@@ -23,6 +23,9 @@ jobs:
   prepare:
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    outputs:
+      story: ${{ steps.prepare.outputs.story }}
+      slot: ${{ steps.prepare.outputs.slot }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -40,6 +43,7 @@ jobs:
         continue-on-error: true
         run: npm install --prefix "$RUNNER_TEMP/studio-cli" @anthropic-ai/claude-code@2.1.316
       - name: Prepare private story
+        id: prepare
         env:
           STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
           STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
@@ -58,4 +62,32 @@ jobs:
           umask 077
           export PATH="$RUNNER_TEMP/studio-cli/node_modules/.bin:$PATH"
           if [ -z "$GENRE" ]; then GENRE=$(cat .github/private-studio.request); fi
-          python -m mystery.studio_preview prepare --genre "$GENRE"
+          python -m mystery.studio_preview prepare --genre "$GENRE" --selection "$RUNNER_TEMP/selection"
+          mapfile -t SELECTED < "$RUNNER_TEMP/selection"
+          [[ "${SELECTED[0]}" =~ ^[a-z0-9-]{1,100}$ ]]
+          [[ "${SELECTED[1]}" == "morning" || "${SELECTED[1]}" == "evening" ]]
+          printf 'story=%s\nslot=%s\n' "${SELECTED[0]}" "${SELECTED[1]}" >> "$GITHUB_OUTPUT"
+          rm -f "$RUNNER_TEMP/selection"
+
+  morning:
+    needs: prepare
+    if: needs.prepare.outputs.slot == 'morning'
+    uses: ./.github/workflows/test-engine.yml
+    with:
+      pictures: cloudflare
+      story: ${{ needs.prepare.outputs.story }}
+      part: '1'
+    secrets: inherit
+
+  evening:
+    needs: prepare
+    if: needs.prepare.outputs.slot == 'evening'
+    uses: ./.github/workflows/private-evening-preview.yml
+    with:
+      story: ${{ needs.prepare.outputs.story }}
+      part: '1'
+    secrets: inherit
+
+  voice-comparison:
+    uses: ./.github/workflows/private-voice-preview.yml
+    secrets: inherit

@@ -48,7 +48,7 @@ def ready_script(store, story_id, part, slot):
     return script
 
 
-def prepare(store, genre):
+def prepare(store, genre, selection=None):
     from research_engine.store import Research as ResearchStore
     from research_engine.ideas import Research
     now = time.time()
@@ -72,7 +72,14 @@ def prepare(store, genre):
         print("Private story", story["id"], "status", story["status"])
         if not tell(story):
             raise Hold("the private report could not be delivered")
-        return story["status"] == "ready"
+        if story["status"] != "ready":
+            return False
+        if selection is not None:
+            ready_script(store, story["id"], 1, lane(genre))
+            with selection.open("x", encoding="utf-8") as f:
+                os.chmod(selection, 0o600)
+                f.write(story["id"] + "\n" + lane(genre) + "\n")
+        return True
     finally:
         store.unlease("studio", owner)
 
@@ -82,6 +89,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("prepare")
     p.add_argument("--genre", choices=list(R.TYPES), required=True)
+    p.add_argument("--selection", type=Path, help="private first-episode selection for the preview runner")
     p = sub.add_parser("export")
     p.add_argument("--story", required=True)
     p.add_argument("--part", type=int, default=1)
@@ -94,7 +102,7 @@ def main():
     if a.command == "prepare":
         if os.getenv("STUDIO_FREE_ONLY_CONFIRMED") != "yes":
             raise Hold("free-only provider accounts must be confirmed")
-        return 0 if prepare(store, a.genre) else 3
+        return 0 if prepare(store, a.genre, a.selection) else 3
     script = ready_script(store, a.story, a.part, a.slot)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with a.out.open("x", encoding="utf-8") as f:

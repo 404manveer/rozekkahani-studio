@@ -137,3 +137,14 @@ def test_private_workflow_has_no_artifacts_or_publisher():
     evening_test = (ROOT / ".github/workflows/evening-reel.yml").read_text()
     assert "studio_preview export --slot evening" in evening_test
     assert "if: github.event_name == 'workflow_dispatch' && startsWith(inputs.story, 'studio:')" in evening_test
+
+def test_private_preview_automatically_routes_without_publishing():
+    caller = (ROOT / ".github/workflows/shared-studio-preview.yml").read_text()
+    assert "needs.prepare.outputs.slot == 'morning'" in caller
+    assert "needs.prepare.outputs.slot == 'evening'" in caller
+    assert "studio_preview prepare --genre" in caller and "--selection" in caller
+    for name in ("private-evening-preview", "private-voice-preview"):
+        flow = (ROOT / f".github/workflows/{name}.yml").read_text()
+        assert "workflow_call:" in flow and "contents: read" in flow
+        assert "upload-artifact" not in flow and "video-ready" not in flow
+        assert "secrets.OWNER_CHAT_ID" in flow and "persist-credentials: false" in flow

@@ -63,7 +63,7 @@ def sounds(phonemes):
     return phonemes
 
 
-def say(text, out, voice, speed):
+def say(text, out, voice, speed, *, strict=False):
     "one line -> a sound file. -> seconds. If the phonetic way ever fails, the old way still speaks: a reel never dies because of an accent"
     import soundfile as sf
     from pipeline import models, tts
@@ -74,6 +74,8 @@ def say(text, out, voice, speed):
         heard = sounds(tts._K.tokenizer.phonemize(spoken(text).replace("।", "."), "hi"))
         clip, rate = tts._K.create(heard, voice=voice, speed=speed, is_phonemes=True)
     except Exception as exc:
+        if strict:
+            raise RuntimeError("pronunciation correction failed") from None
         print("Pronunciation step skipped:", type(exc).__name__)
         return tts.kokoro(text, out, voice=voice, speed=speed, lang="hi")
     sf.write(out, clip, rate)
@@ -85,3 +87,4 @@ if __name__ == "__main__":
     for line in sys.argv[1:]:
         plain = Tokenizer().phonemize(spoken(line).replace("।", "."), "hi")
         print(line, "|", spoken(line), "|", plain, "|", sounds(plain))
+
