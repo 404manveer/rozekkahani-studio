@@ -12,6 +12,11 @@ For every story type: horror, mystery, suspense, psychological twist, emotional 
 6. **No lesson** or moral line.
 7. **Ending:** a new shock. A part that is not the last ends with the shock, then "follow for the next part".
 
+## Picture and ending
+
+- Whatever the narrator names is on screen in that shot (a well, a key, a letter).
+- No full-screen ghost face at the end of a reel.
+
 ## Horror only
 
 The ghost or monster is real. Never "it was only a person".
