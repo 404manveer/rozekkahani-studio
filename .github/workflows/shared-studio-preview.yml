@@ -9,6 +9,10 @@ on:
         type: choice
         options: [emotional, lesson, motivation, horror, mystery, suspense, psychological, interactive]
         required: true
+      compare_voice:
+        description: Also send four offline Hindi voice samples
+        type: boolean
+        default: false
   push:
     branches: [experiment/shared-story-studio]
     paths: [.github/private-studio.request]
@@ -89,5 +93,6 @@ jobs:
     secrets: inherit
 
   voice-comparison:
+    if: github.event_name == 'workflow_dispatch' && inputs.compare_voice == true
     uses: ./.github/workflows/private-voice-preview.yml
     secrets: inherit
