@@ -1,0 +1,58 @@
+name: Private natural Hindi narration trial
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/shared-story-studio]
+    paths: [.github/voice-direction.request]
+permissions:
+  contents: read
+concurrency:
+  group: private-voice-direction
+  cancel-in-progress: false
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      ROZ_MODELS: ${{ github.workspace }}/models
+      ENGINE_DIR: ${{ github.workspace }}/engine
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install offline voice and encoding tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng
+          unzip -q engine2.zip -d engine
+          python -m pip install -q -r mystery/requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: roz-voices-v1
+      - name: Generate identical voice tests
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # Owner previously confirmed the existing Gemini key is on the free tier.
+          VOICE_FREE_TIER_CONFIRMED: 'yes'
+        run: |
+          python mystery/voice_direction_preview.py "$RUNNER_TEMP/voice" --gemini
+      - name: Send available voice tests privately
+        run: |
+          for tag in D2 E F G; do
+            test -f "$RUNNER_TEMP/voice/$tag.wav" || continue
+            ffmpeg -y -loglevel error -i "$RUNNER_TEMP/voice/$tag.wav" -af loudnorm=I=-17:TP=-1.5:LRA=8 -c:a libmp3lame -b:a 96k "$RUNNER_TEMP/voice/$tag.mp3"
+            curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendAudio" -F "chat_id=${CHAT_ID}" -F "audio=@$RUNNER_TEMP/voice/$tag.mp3" --form-string "title=Natural Hindi storyteller $tag" --form-string "caption=Test $tag. Same words; compare emotion, naturalness, pronunciation and pacing. Not a public post." > "$RUNNER_TEMP/voice/response.json"
+            jq -e '.ok == true' "$RUNNER_TEMP/voice/response.json" >/dev/null
+          done
+          for tag in D2 E F G; do
+            if test -f "$RUNNER_TEMP/voice/$tag.mp3"; then echo "Candidate $tag sent"; else echo "Candidate $tag unavailable"; fi
+          done
+      - name: Remove private samples
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/voice"
