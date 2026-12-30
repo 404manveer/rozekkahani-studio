@@ -192,8 +192,8 @@ def test_context_is_short_honest_and_holds_no_foreign_text(r):
     for g in retrieve.GENRES:
         ctx = retrieve.context(r, g)
         t = retrieve.briefing(ctx)
-        assert len(ctx["chosen"]["techniques"]) == 5 and len(ctx["chosen"]["hooks"]) == 3 and len(ctx["chosen"]["twists"]) == 2 and len(t) <= S.CONFIG["context"]["max_chars"]
-        assert "Test Creator" not in t and "youtube" not in t and "footprints" not in t and "1 approved references" in t
+        assert 0 < len(ctx["chosen"]["techniques"]) <= 5 and 0 < len(ctx["chosen"]["hooks"]) <= 3 and len(ctx["chosen"]["twists"]) <= 2 and len(t) <= S.CONFIG["context"]["max_chars"]
+        assert "Test Creator" not in t and "youtube" not in t and "footprints" not in t and ("1 approved references" in t if g == "horror" else "no research yet" in t)
     t = retrieve.briefing(retrieve.context(r, "horror"))
     assert "शांत शुरुआत" in t and "अंत बहुत" in t and "only for mystery" not in t
 
@@ -529,3 +529,27 @@ def test_old_research_database_is_upgraded_and_keeps_its_rows(tmp_path):
     assert learn.items(new)[0]["part"] == 0 and S.Research(db, lambda: 1_798_500_000).counts()["results"] == 1
 
 
+
+
+
+def test_genre_evidence_never_leaks(r):
+    r.decide(r.save_record(record()), True)
+    r.note("like", "same preference in each genre", "horror")
+    r.note("like", "same preference in each genre", "lesson")
+    assert len(r.notes("like")) == 2
+    assert r.taste("horror")["HOOK_002"][1] == 1
+    assert r.taste("lesson") == {}
+    assert r.start("openings", "lesson") != r.start("openings", "horror")
+    for i in range(5):
+        series(r, f"genre-{i}", 2, {1}, (60+i, 40+i))
+    assert learn.associations(r, genre="horror")["HOOK_002"]["verdict"] == "better"
+    assert learn.associations(r, genre="mystery") == {}
+    learn.apply(r, learn.proposals(r))
+    h = retrieve.Retriever(r, genre="horror")
+    m = retrieve.Retriever(r, genre="mystery")
+    assert h.scoped(next(t for t in r.techniques(genre="horror") if t["id"] == "HOOK_002"))["status"] == "proven"
+    assert m.scoped(next(t for t in r.techniques(genre="mystery") if t["id"] == "HOOK_002"))["status"] == "experimental"
+    for genre in ("emotional", "lesson", "motivation"):
+        ctx = retrieve.context(r, genre)
+        assert all(genre in t["genres"] and t["kind"] != "suspense" for rows in ctx["chosen"].values() for t in rows)
+        assert "no research yet" in ctx["evidence"] and not ctx["findings"]

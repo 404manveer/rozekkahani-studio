@@ -203,7 +203,9 @@
    "category": "twist",
    "genres": [
     "emotional",
-    "mystery"
+    "mystery",
+    "lesson",
+    "motivation"
    ],
    "perspective": "any",
    "structure": [
@@ -228,7 +230,9 @@
    "category": "twist",
    "genres": [
     "mystery",
-    "emotional"
+    "emotional",
+    "lesson",
+    "motivation"
    ],
    "perspective": "any",
    "structure": [
@@ -247,3 +251,4 @@
   }
  ]
 }
+

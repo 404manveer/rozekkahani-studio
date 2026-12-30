@@ -74,6 +74,25 @@ STAGE = f"""Our film engine can only draw these things, so tell the story with t
 FORM = "\nWAY OF TELLING for this story: {}"
 
 
+def genre_rules(genre):
+    t = TYPES[genre]
+    common = ("The hero tells it as I. Establish a rule or risk early, then break it with a consequence. "
+              "Show two or three visible clues before the payoff; every action has a reason. "
+              "No moral lesson. End with a meaningful new discovery that earns its place.")
+    if t["slot"] == "morning":
+        return common + " Child-safe, warm, no horror or coercion. The payoff can be surprising and hopeful."
+    if genre == "horror":
+        return common + " The ghost is real, never only a human trick. End with a chill; no full-screen ghost scare."
+    return common + " No mandatory supernatural character or scare."
+
+
+def staging_rules(genre):
+    if TYPES[genre]["slot"] == "morning":
+        return ("Morning cartoon images: three or fewer consistent characters; describe each action and visible clue, "
+                "a place, camera and warm lighting. Every shot must be drawable as one readable tableau.")
+    return STAGE
+
+
 def writer_rules(genre, form=""):
     t = TYPES[genre]
     return f"""{t["brief"]}{FORM.format(RULES["forms"][form]["brief"]) if form else ""}
@@ -91,14 +110,16 @@ SAFETY AND ORIGINALITY
 {_lines("safety")}
 Never use these worn phrases: {", ".join(RULES["worn_phrases"])}
 
-{STAGE}"""
+{genre_rules(genre)}
+{staging_rules(genre)}"""
 
 
-def reviewer_rules(provider):
+def reviewer_rules(provider, genre=None):
     points = ", ".join(f"{k} (max {v})" for k, v in WEIGHTS.items())
     return f"""{RULES["focus"][provider]}
 You did not write this story. Judge the whole Hindi story strictly, as a first-time viewer who can swipe away.
 THE STORY MUST FOLLOW THESE RULES
+{genre_rules(genre) if genre else ""}
 {_lines("principles", "opening", "language", "structure", "safety")}
 Scoring points: {points}. How to score: 0 = missing, half of the points = ordinary, 85% or more = really ready for viewers. Give points only for what you can prove with words from the story.
 Also check, and raise an issue when it is not so: (1) the chain reveal → contrast → urgency → proof really hangs together, it is not four separate things; (2) every clue fits the ending and no two clues contradict each other; (3) somebody who hears only the first 25 words can say what is strange and what is at stake; (4) the text sounds like a person talking, not like a book."""
@@ -134,7 +155,7 @@ def _staging(rows):
     return problems
 
 
-def check_story(draft):
+def check_story(draft, genre=None):
     """-> [(kind, message)] for the complete story. An empty list means: may go to the reviewers."""
     story, limits, out = str(draft.get("story") or ""), RULES["limits"], []
     count = len(words(story))
@@ -178,6 +199,13 @@ def check_story(draft):
             or any(not isinstance(v, dict) or v.get("type") not in scene.TYPES for v in cast.values())
             or not all(re.fullmatch("[a-z_]{2,20}", n) and n != "narrator" for n in cast)):
         out.append(("staging", "cast must be 2 to 5 people: {\"latin_name\":{\"type\":one of " + ", ".join(scene.TYPES) + "}}"))
+    if genre and TYPES[genre]["slot"] == "morning":
+        if isinstance(cast, dict) and (len(cast) > 3 or any(isinstance(v, dict) and v.get("type") in ("white_lady", "ghost_child") for v in cast.values())):
+            out.append(("staging", "morning cartoons have at most three characters and no horror figures"))
+        staging = draft.get("staging")
+        if not isinstance(staging, list) or not 4 <= len(staging) <= 24 or any(not isinstance(row, dict) or not all(str(row.get(k) or "").strip() for k in ("moment", "place", "action")) for row in staging):
+            out.append(("staging", "morning staging needs 4 to 24 drawable moments"))
+        return out
     return out + [("staging", p) for p in _staging(draft.get("staging"))]
 
 
@@ -235,3 +263,4 @@ def same_idea(a, b):
     stop = set("the a an of and to in is his her who that with for on by from at it as he she was has are be एक का की के है में से और ने को पर".split())
     x, y = ({w.lower() for w in words(t)} - stop for t in (a, b))
     return len(x & y) / max(1, min(len(x), len(y))) if min(len(x), len(y)) >= 4 else 0.0
+

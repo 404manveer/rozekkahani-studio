@@ -1,0 +1,139 @@
+"""Structural test data only: no stored sample stories or video assets."""
+import copy
+import json
+from pathlib import Path
+import subprocess
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+from mystery import studio_morning as morning, studio_preview as preview, studio_rules as R
+from mystery import private_state
+from mystery.studio_store import Changed, connect
+from mystery.story_studio import Hold, Malformed
+from mystery.validate_style import check as style
+from mystery.check import problems as evening
+from research_engine.store import Research
+from research_engine.retrieve import context
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_genre_specific_ghost_requirement():
+    st = dict(shots=[dict(narration="मैं", voices=[dict(who="narrator", text="मैं")])],
+              cast={"a": {"type": "man"}})
+    for genre in R.TYPES:
+        st["genre"] = genre
+        assert ("STYLE-008" in {x[0] for x in style(st)}) == (genre == "horror")
+    assert "STYLE-008" not in {x[0] for x in evening(st)}
+    st["genre"] = "horror"
+    # Run through the renderer's shared gateway, not just a private helper.
+    assert "STYLE-008" in {x[0] for x in evening(st)}
+
+
+def test_hold_for_malformed_state_and_version_conflict():
+    db = connect(":memory:")
+    state = dict(queue=[], plan=None, part=1, told=[], ready={}, history=[], posted=[])
+    with pytest.raises(Changed):
+        private_state.read(db)
+    assert private_state.initialize(db, state, 1)
+    assert not private_state.initialize(db, dict(state, part=2), 2)
+    assert private_state.read(db) == (1, state)
+    assert private_state.save(db, 1, dict(state, part=2), 3) == 2
+    with pytest.raises(Changed):
+        private_state.save(db, 1, state, 4)
+    assert private_state.read(db)[1]["part"] == 2
+
+
+def ready_db():
+    db = connect(":memory:")
+    for seq, genre in enumerate(("emotional", "mystery"), 1):
+        db.db.run("INSERT INTO stories(id,genre,status,stage,idea_key,seq,created,updated,data) VALUES(?,?,'ready','done',?,?,?,?,?)",
+                  genre, genre, genre, seq, 0, 0, "{}")
+        db.db.run("INSERT INTO episodes(story_id,part,status,text_key,title,script) VALUES(?,1,'ready',?,?,?)",
+                  genre, genre, genre, "{}")
+    return db
+
+
+def test_queue_cannot_cross_slots_or_change_evening_rotation():
+    db = ready_db()
+    assert db.queue("morning")[0]["story_id"] == "emotional"
+    assert db.coverage("morning")["prepared"] == 1
+    assert db.coverage()["prepared"] == 1
+    assert db.last_genre() == "mystery"
+    assert db.take("evening", 11)["story_id"] == "mystery"
+    assert db.take("morning", 12, slot="morning")["story_id"] == "emotional"
+
+
+def test_morning_research_uses_only_matching_non_suspense_techniques():
+    store = Research(connect(":memory:").db, lambda: 1000)
+    store.sync_library()
+    ctx = context(store, "emotional", seed=10)
+    rows = [t for group in ctx["chosen"].values() for t in group]
+    assert rows
+    assert all("emotional" in t["genres"] and t["kind"] != "suspense" for t in rows)
+
+
+def fields():
+    # Token-level data, not a narrative. The Director receives readable field shapes.
+    source = " ".join(("मैं " + " ".join("शब्द" + str(i) for i in range(k, k+7)) + "।") for k in range(0, 112, 7))
+    p = dict(text=source, title="शीर्षक", part=1)
+    s = dict(id="emo-test", genre="emotional", title="शीर्षक", cast={"person": {"type": "boy"}}, parts=[p])
+    chars = {"person": "a young Indian boy with black hair and a blue cotton shirt"}
+    rows = [dict(n=i, size=morning.SIZES[(i-1) % 4], characters=["person"], angle="eye level",
+                 action="sitting on a wooden bench with an open notebook", lighting="warm light")
+            for i in range(1, len(morning.spoken_lines(source))+1)]
+    return s, p, dict(characters=chars, shots=rows)
+
+
+def test_morning_build_keeps_every_approved_word_and_does_not_double_hook(tmp_path):
+    s, p, visual = fields()
+    script = morning.compile_episode(s, p, visual)
+    assert morning.problems(script, p["text"]) == []
+    assert " ".join(x["narration"] for x in script["shots"]) == p["text"]
+    story, output = tmp_path / "in.txt", tmp_path / "out.json"
+    story.write_text(morning.to_text(script), encoding="utf-8")
+    subprocess.run([sys.executable, str(ROOT/"engine_patch/to_story_json.py"), str(story), str(tmp_path), str(output)], check=True)
+    actual = " ".join(x["text"] for x in json.loads(output.read_text())["shots"])
+    assert actual == p["text"].replace("।", ".")
+    script["shots"][0]["narration"] = "परिवर्तन"
+    assert morning.problems(script, p["text"])[0][0] == "MORNING-002"
+
+
+@pytest.mark.parametrize("kind", ["missing", "duplicate", "foreign_cast", "identity"])
+def test_bad_morning_visual_directions_rejected(kind):
+    s, p, visual = fields()
+    identity = copy.deepcopy(visual["characters"])
+    if kind == "missing":
+        visual["shots"].pop()
+    elif kind == "duplicate":
+        visual["shots"][1]["n"] = 1
+    elif kind == "foreign_cast":
+        visual["shots"][0]["characters"] = ["unknown"]
+    else:
+        visual["characters"]["person"] += " changed"
+    with pytest.raises(Malformed):
+        morning.compile_episode(s, p, visual, identity)
+
+
+def test_preview_is_read_only_and_refuses_wrong_lane():
+    class ReadOnly:
+        def load(self, ident):
+            return dict(id=ident, genre="emotional", status="ready", stage="done")
+    with pytest.raises(Hold):
+        preview.ready_script(ReadOnly(), "emo-test", 1, "evening")
+    with pytest.raises(Hold):
+        preview.ready_script(ReadOnly(), "emo-test", 1, "morning")
+
+
+def test_private_workflow_has_no_artifacts_or_publisher():
+    preparation = (ROOT / ".github/workflows/shared-studio-preview.yml").read_text()
+    assert "contents: read" in preparation
+    assert "upload-artifact" not in preparation and "video-ready" not in preparation
+    morning_test = (ROOT / ".github/workflows/test-engine.yml").read_text()
+    assert "studio_preview export --slot morning" in morning_test
+    assert "upload-artifact" not in morning_test
+    evening_test = (ROOT / ".github/workflows/evening-reel.yml").read_text()
+    assert "studio_preview export --slot evening" in evening_test
+    assert "if: github.event_name == 'workflow_dispatch' && startsWith(inputs.story, 'studio:')" in evening_test

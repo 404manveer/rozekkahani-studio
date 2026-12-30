@@ -6,7 +6,7 @@
   "url": {"type": "string", "maxLength": 500}, "own_item": {"type": "string", "maxLength": 80}, "creator": {"type": "string", "maxLength": 80},
   "published": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}, "duration": {"type": "number", "minimum": 1, "maximum": 14400},
   "language": {"enum": ["hindi", "punjabi", "english", "hinglish", "none", "unknown"]},
-  "genre": {"enum": ["horror", "mystery", "suspense", "psychological", "supernatural", "detective", "crime", "folklore", "emotional", "family_secret", "time_travel", "impossible_situation", "puzzle", "moral_dilemma", "interactive", "other"]},
+  "genre": {"enum": ["horror", "mystery", "suspense", "psychological", "supernatural", "detective", "crime", "folklore", "emotional", "lesson", "motivation", "family_secret", "time_travel", "impossible_situation", "puzzle", "moral_dilemma", "interactive", "other"]},
   "subgenre": {"type": "string", "maxLength": 60},
   "method": {"enum": ["watched_in_browser", "own_recording", "screenshots", "transcript", "manual_notes", "own_content"]},
   "permission": {"enum": ["public_viewing", "owner_supplied", "own_content", "unknown"]}}},
@@ -40,3 +40,4 @@
   "animation": {"type": "number", "minimum": 0, "maximum": 10}, "ending": {"type": "number", "minimum": 0, "maximum": 10}, "next_episode": {"type": "boolean"}, "watch_again": {"type": "boolean"}, "would_share": {"type": "boolean"},
   "favourite": {"type": "string", "maxLength": 300}, "boring": {"type": "string", "maxLength": 300}, "stopped_because": {"type": "string", "maxLength": 300}, "stayed_because": {"type": "string", "maxLength": 300}, "technique": {"type": "string", "maxLength": 80}, "notes": {"type": "string", "maxLength": 600}}}
 }}
+

@@ -8,7 +8,9 @@
    "category": "ending",
    "genres": [
     "mystery",
-    "emotional"
+    "emotional",
+    "lesson",
+    "motivation"
    ],
    "perspective": "any",
    "structure": [
@@ -32,7 +34,9 @@
    "category": "ending",
    "genres": [
     "suspense",
-    "emotional"
+    "emotional",
+    "lesson",
+    "motivation"
    ],
    "perspective": "any",
    "structure": [
@@ -54,7 +58,9 @@
    "name": "The quiet repair",
    "category": "ending",
    "genres": [
-    "emotional"
+    "emotional",
+    "lesson",
+    "motivation"
    ],
    "perspective": "any",
    "structure": [
@@ -125,7 +131,9 @@
    "genres": [
     "mystery",
     "psychological",
-    "emotional"
+    "emotional",
+    "lesson",
+    "motivation"
    ],
    "perspective": "any",
    "structure": [
@@ -190,3 +198,4 @@
   }
  ]
 }
+

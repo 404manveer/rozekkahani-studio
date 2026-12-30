@@ -2,7 +2,6 @@
 A series is planned once (premise, cast, 4-5 parts), then each part is written with the memory of the earlier parts."""
 import json, os, re, time, urllib.request, urllib.error
 from check import problems, correction
-from validate_style import check as style
 import validate_scene as VS
 HERE=os.path.dirname(os.path.abspath(__file__)); API="https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"
 MODELS=[m for m in [os.environ.get("GEMINI_MODEL"),"gemini-3.8-flash","gemini-3.5-flash","gemini-2.5-flash","gemini-3.5-flash-lite","gemini-flash-lite-latest"] if m]
@@ -53,19 +52,19 @@ TOOLBOX=f"""The film engine can ONLY draw these things. Use exactly these words:
 If the story needs something that is not in the list, change the story. Two people in one shot stand at least 0.10 apart in x; people who talk or touch stand 0.10 to 0.18 apart."""
 RULES="""STORY RULES (a program checks them; a story that breaks one is rejected)
 1. Shot 1 is the hook: something impossible or wrong that is seen or heard, at most 11 words. No greeting, no introduction, no "once upon a time".
-2. The hero tells the story as "I". The narrator IS the hero, a grown man: narrator lines use मैं, मुझे, मेरा with correct male grammar. Use them in the first three shots and often after.
+2. The hero tells the story as "I". The narrator IS the hero: narrator lines use मैं, मुझे, मेरा with grammar matching the hero. Use them in the first three shots and often after.
 3. One clear rule or risk is told early ("beats.rule") and gets broken later ("beats.rule_broken"), and breaking it has a cost.
 4. "clues": 2 or 3 things the viewer can SEE or HEAR, in different earlier shots, each with the exact words said or done there. Each one pays off later.
 5. Every event happens BECAUSE of an earlier one, and every person has a clear reason. No sudden rescue, no magic cure.
 6. No lesson, no moral, no advice.
-7. The ghost or monster is real. It is never "only a person", a dream or a trick. The cast has a white_lady or a ghost_child.
+7. For HORROR only: the ghost or monster is real. It is never "only a person", a dream or a trick. The cast has a white_lady or a ghost_child. Other genres need no ghost.
 8. "beats" names the shot of: hook, rule, rule_broken, first_reveal (in the first 40%), contrast, urgency (a clock, dying light, rising water...), proof_action (the hero DOES something that proves the truth), final_reveal (after the proof).
 9. "turning_points": at least 3, one near the middle, never two side by side. At each one the hero's situation flips. The "new" of a turning-point shot is information, decision, obstacle, consequence or reaction, never visual_change.
 10. No two neighbouring shots have the same "purpose" (or the second one has "escalates": {"kind": emotion|information|urgency, "how"}). Every shot brings something new ("new": information|decision|reaction|obstacle|consequence|visual_change, plus "what_is_new" in Hindi).
 11. 16 to 18 shots, 120 to 155 spoken Hindi words in total, 5 to 13 words per shot. Short, spoken, everyday Hindi in Devanagari, correct grammar and gender. Commas where a storyteller would pause.
 12. Scary, but no blood, wounds, weapons used on people, suicide, abuse, gore, religion, caste or real people. Fear comes from sound, dark, faces and what is NOT shown. Children also watch.
 13. The lines and the picture of a shot show the same moment. "narration" is exactly the texts of "voices" joined with one space.
-14. The story ends on a new shock. It never ends in peace.
+14. End with a meaningful new discovery or reversal that pays off earlier evidence; in horror, end with a new chill. Never add a full-screen scare effect.
 15. "caption": 2 short Hindi lines, one a question that invites guesses, "Part X/Y", then 3-4 hashtags starting with #DadiKiKahani. Never ask to like, share or tag.
 16. Whatever the narrator names must be ON SCREEN in that shot: the place, the object, the person. A well exists only in the set "court" (or "pit", inside it): say कुआँ only there."""
 def used_words(history,n=4):
@@ -131,7 +130,7 @@ Return ONLY the JSON object of the new part, with the same keys as the format.""
             cl=st.get("clues"); st["clue"]=cl[0] if isinstance(cl,list) and cl and isinstance(cl[0],dict) else {}
             for i,s in enumerate(st.get("shots") or [],1):
                 if isinstance(s,dict): s["n"]=i; s["narration"]=" ".join(str(v.get("text","")).strip() for v in s.get("voices") or [] if isinstance(v,dict))
-            F=problems(st)+style(st)
+            st["genre"]="horror"; F=problems(st)
         else: F=[("FORMAT","the answer was not one JSON object")]
         print(f"[writer] part {part}, draft {rnd+1}: {len(F)} problem(s)"); print("    rules:",", ".join(sorted({q[0] for q in F})) or "-")
         if not F: return polish(st,plan)
@@ -146,10 +145,11 @@ Fix: wrong Hindi grammar or gender, stiff or translated-sounding lines, lines th
 Secret truth: {plan['secret']}
 {json.dumps(st,ensure_ascii=False,separators=(",",":"))}
 Return ONLY the whole JSON.""",.4)
-        for k in("series","cast","series_title"): d[k]=st[k]
+        for k in("series","cast","series_title","genre"): d[k]=st[k]
         for i,s in enumerate(d["shots"],1): s["n"]=i; s["narration"]=" ".join(v["text"].strip() for v in s["voices"])
-        if len(d["shots"])==len(st["shots"]) and not problems(d) and not style(d): print("[writer] editor version used"); return d
+        if len(d["shots"])==len(st["shots"]) and not problems(d): print("[writer] editor version used"); return d
         print("[writer] editor version broke a rule; first version kept")
     except Exception as e: print("[writer] no editor pass:",type(e).__name__)
     return st
 def summary(st): return " ".join(s["narration"] for s in st["shots"])
+

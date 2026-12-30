@@ -35,6 +35,8 @@ def check(st):
     if "lesson" in beats or any(s.get("purpose") == "lesson" for s in sh) or any(p in text for p in MORALS): f("STYLE-006", "no lesson and no moral line")
     if any((s.get("scene") or {}).get("scare") for s in sh): f("STYLE-007", "no full-screen ghost face: remove \"scare\" from every shot")
     if any(WELL.search(s.get("narration", "")) and (s.get("scene") or {}).get("set") not in WELL_SETS for s in sh): f("STYLE-009", "a shot that says कुआँ must show the well: use set \"court\" or \"pit\"")
-    if not any(c.get("type") in GHOSTS for c in cast.values()): f("STYLE-008", "the ghost is real: the cast has a white_lady or a ghost_child")
-    if any(a.get("do") == "reveal" for s in sh for a in (s.get("scene") or {}).get("actors") or []): f("STYLE-008", "the ghost never turns out to be a kind person: do not use \"reveal\"")
+    horror = st.get("genre", "horror") == "horror"
+    if horror and not any(c.get("type") in GHOSTS for c in cast.values()): f("STYLE-008", "the ghost is real: the cast has a white_lady or a ghost_child")
+    if horror and any(a.get("do") == "reveal" for s in sh for a in (s.get("scene") or {}).get("actors") or []): f("STYLE-008", "the ghost never turns out to be a kind person: do not use \"reveal\"")
     return F
+

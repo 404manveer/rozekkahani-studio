@@ -55,7 +55,9 @@
    "genres": [
     "emotional",
     "interactive",
-    "suspense"
+    "suspense",
+    "lesson",
+    "motivation"
    ],
    "perspective": "any",
    "structure": [
@@ -123,7 +125,9 @@
    "name": "Emotional choice",
    "category": "interaction",
    "genres": [
-    "emotional"
+    "emotional",
+    "lesson",
+    "motivation"
    ],
    "perspective": "any",
    "structure": [
@@ -188,3 +192,4 @@
   }
  ]
 }
+

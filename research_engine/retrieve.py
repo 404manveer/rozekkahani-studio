@@ -2,13 +2,14 @@
 Matching is by words and letters. It does not understand meaning, and a low similarity is no proof of originality."""
 import random
 
-from .learn import associations
+from .learn import associations, items
+from mystery.studio_rules import TYPES
 from .store import CONFIG
 from .text import dice, grams, overlap, similar, widen, words
 
 KINDS = {"hook": "hooks", "psychology": "techniques", "suspense": "techniques", "twist": "twists", "ending": "endings", "interaction": "interactions"}
 ASKED = {"hook": ("hook",), "hooks": ("hook",), "opening": ("hook",), "twist": ("twist",), "twists": ("twist",), "plot": ("twist",), "ending": ("ending", "interaction"), "endings": ("ending", "interaction"), "question": ("interaction",), "techniques": ("psychology", "suspense", "hook")}
-GENRES = ("horror", "mystery", "suspense", "psychological", "interactive", "emotional")
+GENRES = tuple(TYPES)
 
 
 NOISE = set("find effective technique techniques suitable involving story stories good best mechanism mechanisms previous style styles hook hooks ending endings twist twists question opening use using type".split())
@@ -16,12 +17,25 @@ NOISE = set("find effective technique techniques suitable involving story storie
 
 class Retriever:
     "the door for a later vector search: only find() would change"
-    def __init__(self, store, config=CONFIG):
+    def __init__(self, store, config=CONFIG, genre=None):
         self.s, self.c = store, config
-        self.taste, self.found = store.taste(), associations(store)
-        self.recent = {}
-        rows, _ = store.run("SELECT technique_id,COUNT(*) AS n FROM research_uses WHERE at>=? GROUP BY technique_id", store.now() - config["repeat_days"] * 86400)
+        self.genre = genre
+        self.taste, self.found = store.taste(genre), associations(store, genre=genre)
+        scope = " AND genre=?" if genre else ""
+        rows, _ = store.run(f"SELECT technique_id,COUNT(*) AS n FROM research_uses WHERE at>=?{scope} GROUP BY technique_id", store.now() - config["repeat_days"] * 86400, *((genre,) if genre else ()))
         self.recent = {r["technique_id"]: int(r["n"]) for r in rows}
+
+    def scoped(self, t):
+        """A global technique label is not evidence for this genre."""
+        if not self.genre:
+            return t
+        f, e = self.found.get(t["id"], {}), self.c["evidence"]
+        rating, count = self.taste.get(t["id"], (0, 0))
+        status = ("proven" if f.get("verdict") == "better" else
+                  "underperforming" if f.get("verdict") == "worse" else
+                  "promising" if t["refs"] >= e["promising_refs"] and rating >= e["promising_score"] and count >= e["promising_refs"] else
+                  "observed" if t["refs"] >= e["observed_refs"] else "experimental")
+        return dict(t, status=status, uses=self.recent.get(t["id"], 0))
 
     def score(self, t, query="", genre="", perspective=""):
         w, parts = self.c["score"], {}
@@ -50,7 +64,7 @@ class Retriever:
         genre = genre or next((g for g in GENRES if g in widen(words_asked)), "")
         perspective = perspective or ("first" if "first-person" in query.lower() else "")
         kinds = kinds or next((ASKED[w] for w in sorted(widen(words(query))) if w in ASKED), ())
-        rows = [t for t in self.s.techniques(*kinds) if t["status"] != "retired"]
+        rows = [self.scoped(t) for t in self.s.techniques(*kinds, genre=self.genre) if t["status"] != "retired" and (not self.genre or self.genre in t.get("genres", []))]
         out = []
         for t in rows:
             total, why = self.score(t, query, genre, perspective)
@@ -63,11 +77,11 @@ class Retriever:
         """Enough own numbers: 70% proven, 20% promising, 10% experimental (config). Before that: best score, but one place for something never tried."""
         tie = random.Random(f"{seed}{n}")                  # equal scores change places from day to day, so stories do not all get the same five
         rows = [t for _, _, t in sorted(((-round(t["score"], 1), tie.random(), t) for t in rows), key=lambda x: x[:2])]
-        items = int(self.s.run("SELECT COUNT(DISTINCT item) AS n FROM research_results")[0][0]["n"])
+        count = (len({x["story_id"] for x in items(self.s) if x["known"] and x["about"].get("genre") == self.genre}) if self.genre else int(self.s.run("SELECT COUNT(DISTINCT item) AS n FROM research_results")[0][0]["n"]))
         rnd, pools = random.Random(seed), {"proven": [], "promising": [], "experimental": []}
         for t in rows:
             pools[t["status"] if t["status"] in pools else "experimental"].append(t)
-        if items < self.c["evidence"]["mix_from_items"] or not pools["proven"]:
+        if count < self.c["evidence"]["mix_from_items"] or not pools["proven"]:
             if n < 2:
                 return rows[:n]
             best, new = rows[:max(1, n - 1)], [t for t in rows[n - 1:n + 8] if not t["uses"]]
@@ -81,18 +95,23 @@ class Retriever:
 
 def context(store, genre, query="", seed=None, config=CONFIG):
     "the compact briefing for a new story. Holds only our own library and approved notes, never text of other people"
-    r, want, seed = Retriever(store, config), config["context"], store.now() // 86400 if seed is None else seed
-    pick = lambda kinds, n: r.mix((query and r.find(query, genre, kinds, n=60)) or r.find("", genre, kinds, n=60), n, seed)
+    r, want, seed = Retriever(store, config, genre=genre), config["context"], store.now() // 86400 if seed is None else seed
+    def pick(kinds, n):
+        rows = (query and r.find(query, genre, kinds, n=100)) or r.find("", genre, kinds, n=100)
+        if TYPES[genre]["slot"] == "morning":
+            rows = [t for t in rows if genre in t.get("genres", []) and t["kind"] != "suspense"]
+        return r.mix(rows, n, seed)
     old = store.concepts(120)
-    refs = int(store.run("SELECT COUNT(*) AS n FROM research_refs WHERE status='approved'")[0][0]["n"])
-    note = lambda n, *kinds: [x["text"] for x in store.notes(*kinds) if x["genre"] in ("", genre)][:n]
-    found = [f"{f['name']}: {f['words']}" for f in sorted(r.found.values(), key=lambda f: -abs(f["lift"]))][:want["findings"]]
+    refs = int(store.run("SELECT COUNT(*) AS n FROM research_refs WHERE status='approved' AND genre=?", genre)[0][0]["n"])
+    note = lambda n, *kinds: [x["text"] for x in store.notes(*kinds, genre=genre)][:n]
+    compatible = {t["id"] for t in store.techniques() if genre in t.get("genres", [])}
+    found = [f"{f['name']}: {f['words']}" for f in sorted(r.found.values(), key=lambda f: -abs(f["lift"])) if f["id"] in compatible][:want["findings"]]
     chosen = dict(techniques=pick(("psychology", "suspense"), want["techniques"]), hooks=pick(("hook",), want["hooks"]), twists=pick(("twist",), want["twists"]),
                   endings=pick(("ending",), want["endings"]), interactions=pick(("interaction",), want["interactions"]))
     first = sum(t.get("perspective") == "first" for t in chosen["hooks"])
     return dict(genre=genre, chosen=chosen, likes=note(want["preferences"], "like"), dislikes=note(want["preferences"], "dislike"), mistakes=note(want["mistakes"], "mistake"),
                 avoid=[f"{c['title']}: {c['data']['premise']}"[:160] for c in old if c["status"] == "chosen"][:want["avoid"]],
-                worn=[t["name"] for t in store.techniques() if r.recent.get(t["id"], 0) >= 2][:6], findings=found, perspective="first" if first * 2 > len(chosen["hooks"]) else "third",
+                worn=[t["name"] for t in store.techniques() if t["id"] in compatible and r.recent.get(t["id"], 0) >= 2][:6], findings=found, perspective="first" if first * 2 > len(chosen["hooks"]) else "third",
                 evidence=f"{refs} approved references, {len(r.taste)} techniques with owner ratings, {len(r.found)} with own numbers" if refs or r.found else "no research yet: these are general techniques of our library, not findings")
 
 
@@ -121,3 +140,4 @@ def original(store, premise, known=(), config=CONFIG):
     best = max(((similar(premise, o), o) for o in own + others if o), default=(0, ""))
     level = "refuse" if best[0] >= config["similar"]["refuse"] else "check" if best[0] >= config["similar"]["check"] else "ok"
     return level, best[1] if level != "ok" else "", best[0]
+

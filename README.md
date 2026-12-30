@@ -16,7 +16,16 @@ Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, th
 | Saved characters | In the database; reuse checked with the job `Character library check`. The daily morning video does not use them yet |
 | Evening reel | Still writes with Gemini and keeps its memory on the branch `evening-state`, not in the database |
 | Test jobs `Test engine`, `Morning cast test` | Need a story; they stop with a message until they can read one from the database |
-| Branches | `main` and `evening-state` |
+| Branches | `main`, `evening-state`, `story-style`, and the shared studio integration branch |
+
+### Shared Story Studio integration (review branch)
+
+- Full-story writing, independent review and dynamic episode planning now use the same code for both slots. The morning compiler keeps the approved spoken text and builds the existing Director format with fixed character descriptions; the evening compiler validates its genre and the approved style centrally.
+- Research is enabled for private preparation. One research engine and shared D1 tables, indexed by genre, with separate reference counts, owner ratings, notes, repeat penalties and checked retention evidence per genre. Morning genres are emotional, lesson and motivation; evening genres are horror, mystery, suspense, psychological and interactive. The shared technique library has explicit genre tags. No other genre’s popularity or proven status is treated as evidence. Story duplication checks remain global. Genre rotation for the evening reserve ignores morning entries; morning previews select a genre explicitly. The D1 reserve is separated by slot when taking an episode.
+- Private render path: run **Shared Story Studio private preparation** with a genre, then give the resulting ready story ID and part to **Test engine** (morning) or **Evening reel**, using `studio:ID:PART` for evening. Both are preview-only and send to the owner without public artifacts. The production daily dispatchers still use the old writers. Do not resume posting until both samples are judged.
+- The private state migration workflow copies the legacy evening index into D1 once, without overwriting a newer private copy. The actual production reader, publisher and removal of the old branch are a later cutover after sample approval; the migration has not run yet.
+- Regression tests now run on main, the integration branch and pull requests to main. New focused tests exercise slot routing, exact morning narration, visual identity, central style, genre-isolated research and versioned state writes. Local story and research suite: 302 passed, 2 skipped, plus both Worker regression scripts passed; full CI and real private renders still pending. No actual stories are checked into Git.
+- Voice comparison, real rendered QA, production queue activation and audience retention feedback remain open. Existing pronunciation tools and fixed morning closing card stay unchanged.
 
 ### What we did
 
@@ -200,3 +209,4 @@ python -m assetlib.cli validate
 ```
 
 For video work also follow [MISTAKES_AND_FIXES.md](MISTAKES_AND_FIXES.md). Update this README with every change (see AGENTS.md). Record what runs in production, what remains experimental, the test evidence and the next unresolved dependency. Never copy secrets or unpublished scripts into this document.
+

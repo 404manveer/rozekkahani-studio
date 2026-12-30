@@ -1,0 +1,111 @@
+"""Private bridge from the shared reserve to the two test renderers.
+Never claims an episode, changes publishing state or calls a public publisher.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import time
+
+from . import studio_flow, studio_morning, studio_opening, studio_rules as R
+from .studio import LEASE, tell
+from .studio_providers import Providers
+from .studio_store import Changed, connect
+from .story_studio import Hold, Unavailable
+from check import problems as evening_problems
+
+
+def lane(genre):
+    if genre not in R.TYPES:
+        raise Hold("unknown story type")
+    return R.TYPES[genre]["slot"]
+
+
+def ready_script(store, story_id, part, slot):
+    if not re.fullmatch(r"[a-z0-9-]{1,100}", story_id) or part < 1 or slot not in ("morning", "evening"):
+        raise Hold("invalid preview selection")
+    s = store.load(story_id)
+    if not s or s["status"] != "ready" or s["stage"] != "done" or lane(s["genre"]) != slot:
+        raise Hold("no approved reserve story for this slot")
+    if s.get("faith_open") or (s.get("faith_by") or {}).get("faithful") is not True:
+        raise Hold("the episodes have not passed independent comparison")
+    if any(i.get("state") == "open" and i.get("severity") in ("critical", "major") for i in s["issues"]):
+        raise Hold("open editorial issues")
+    if not s.get("drafts") or not s.get("parts") or R.check_parts(s["drafts"][-1]["story"], s["parts"], s["genre"]):
+        raise Hold("episode plan is incomplete")
+    row = next((x for x in s["scripts"] if x["part"] == part), None)
+    if not row or part > len(s["parts"]):
+        raise Hold("episode does not exist")
+    script = row["script"]
+    series = script.get("series") or {}
+    if series.get("id") != story_id or series.get("part") != part or series.get("of") != len(s["parts"]) or script.get("genre") != s["genre"]:
+        raise Hold("episode identity is inconsistent")
+    found = studio_morning.problems(script, s["parts"][part-1]["text"]) if slot == "morning" else evening_problems(script) + studio_opening.check(script)
+    if found:
+        raise Hold("episode fails the current renderer checks")
+    return script
+
+
+def prepare(store, genre):
+    from research_engine.store import Research as ResearchStore
+    from research_engine.ideas import Research
+    now = time.time()
+    owner = secrets.token_hex(12)
+    if not store.lease("studio", owner, now, LEASE):
+        raise Hold("another studio job is running")
+    try:
+        research = ResearchStore(store.db, time.time)
+        research.sync_library()
+        ai = Providers(store, log=lambda *_: None)
+        def guard():
+            if not store.lease("studio", owner, time.time(), LEASE):
+                raise Changed("studio lease expired")
+        ai.before = guard
+        engine = studio_flow.Studio(store, ai, research=Research(research))
+        existing = [s for s in store.find("working", "paused") if s["genre"] == genre]
+        story = existing[0] if existing else engine.new(genre)
+        if story["status"] == "paused" and story.get("next_try", 0) > now:
+            raise Hold("the provider cooldown has not ended")
+        story = engine.resume(story)
+        print("Private story", story["id"], "status", story["status"])
+        if not tell(story):
+            raise Hold("the private report could not be delivered")
+        return story["status"] == "ready"
+    finally:
+        store.unlease("studio", owner)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("prepare")
+    p.add_argument("--genre", choices=list(R.TYPES), required=True)
+    p = sub.add_parser("export")
+    p.add_argument("--story", required=True)
+    p.add_argument("--part", type=int, default=1)
+    p.add_argument("--slot", choices=["morning", "evening"], required=True)
+    p.add_argument("--out", type=Path, required=True)
+    a = parser.parse_args()
+    if not os.getenv("STUDIO_D1_ID") or not os.getenv("STUDIO_D1_TOKEN"):
+        raise Hold("private D1 is required for preview")
+    store = connect()
+    if a.command == "prepare":
+        if os.getenv("STUDIO_FREE_ONLY_CONFIRMED") != "yes":
+            raise Hold("free-only provider accounts must be confirmed")
+        return 0 if prepare(store, a.genre) else 3
+    script = ready_script(store, a.story, a.part, a.slot)
+    a.out.parent.mkdir(parents=True, exist_ok=True)
+    with a.out.open("x", encoding="utf-8") as f:
+        os.chmod(a.out, 0o600)
+        f.write(studio_morning.to_text(script) if a.slot == "morning" else json.dumps(script, ensure_ascii=False))
+    print("Private approved episode exported")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception:
+        raise SystemExit("Private studio stopped. Check the saved record and configuration.") from None

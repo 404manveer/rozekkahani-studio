@@ -40,6 +40,16 @@ Daily work for the owner: [DAILY_GUIDE.md](DAILY_GUIDE.md). For AI agents: [the 
 
 ## Database
 
+### Genre-specific research collections (31 December 2026)
+
+One engine, one D1 schema; the genre is the collection key, and the story type registry defines its slot. Morning: emotional, lesson, motivation. Evening: horror, mystery, suspense, psychological, interactive. No tables per genre and no automatic fallbacks to unrelated genres.
+
+- Start a session: `python -m research_engine start "opening hooks" --genre lesson`. Record each reference's actual genre during import; approve after viewing and rating.
+- Request the writer briefing: `python -m research_engine context lesson` (or horror, motivation, etc.).
+- Approved reference counts, owner ratings, genre-specific notes, repetition and checked episode retention evidence are scoped. Unclassified legacy results do not count as genre evidence. Explicitly global notes remain shared. Technique compatibility is tagged in the reusable library; the global status is not proof for a particular genre.
+- The migration `0003_genre.sql` adds indexes without deleting existing records. New categories start without research evidence, not fake findings. Add more types via the centralized registry and compatible technique tags. Global originality checks continue to prevent duplicate plots across slots.
+
+
 Decision of the owner: Cloudflare D1 now, no vector or other database. The tables start with `research_` and live in the **same** database as the Story Studio, so there is one set-up and stories, episodes, provider usage and cooldowns are not stored twice. Locally the same SQL runs in SQLite (`~/.dadi-research/research.db` or RESEARCH_DB, never inside the repository).
 
 ```mermaid
@@ -103,3 +113,4 @@ node --no-warnings tests/test_worker_research.mjs   # Node 22
 ## Safety and rollback
 
 Public repository: no records, ratings, transcripts or story ideas belong here; the only example is our own published reel. Text of references is treated as data; records that look like instructions to an AI are refused. The engine opens no page. Switch off: leave out STORY_RESEARCH, or remove the bot binding. Remove: delete the branch; the research_ tables can stay or be dropped, no other part reads them.
+

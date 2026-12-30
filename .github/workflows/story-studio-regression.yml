@@ -1,8 +1,10 @@
 name: Story Studio offline regression
 on:
   push:
-    branches: [experiment/evening-story-studio, experiment/dynamic-episodes, experiment/story-research-engine, experiment/studio-reliability]
-    paths: [.github/workflows/story-studio-regression.yml, 'mystery/studio*', 'mystery/*.py', 'mystery/tests/**', 'research_engine/**', deploy/worker-next.js, 'tests/**']
+    branches: [main, story-style, experiment/shared-story-studio]
+    paths: [.github/workflows/story-studio-regression.yml, 'mystery/studio*', 'mystery/*.py', 'mystery/tests/**', 'research_engine/**', 'director/**', 'engine_patch/**', '.github/workflows/**', deploy/worker-next.js, 'tests/**']
+  pull_request:
+    branches: [main]
 permissions:
   contents: read
 jobs:
@@ -40,3 +42,4 @@ jobs:
       - name: Asset registry
         if: always()
         run: python -m assetlib.cli validate
+

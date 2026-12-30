@@ -1,0 +1,49 @@
+name: Import legacy evening state into private D1
+# One-way insert-only migration. Keep the legacy source until the new pipeline is accepted.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: evening-reel
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Read legacy state and import once
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          umask 077
+          git fetch --quiet --depth 1 origin evening-state
+          git show FETCH_HEAD:state.json > "$RUNNER_TEMP/legacy.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from mystery.studio_store import connect
+          from mystery.private_state import initialize, read
+          if not os.getenv("STUDIO_D1_ID") or not os.getenv("STUDIO_D1_TOKEN"):
+              raise SystemExit("Private D1 configuration is required")
+          path = Path(os.environ["RUNNER_TEMP"]) / "legacy.json"
+          try:
+              source = json.loads(path.read_text(encoding="utf-8"))
+              store = connect()
+              if initialize(store, source):
+                  version, saved = read(store)
+                  if version != 1 or source != saved:
+                      raise SystemExit("Private copy could not be verified")
+                  print("Private state imported and verified")
+              else:
+                  print("Private state already exists; no overwrite was attempted")
+          finally:
+              path.unlink(missing_ok=True)
+          PY

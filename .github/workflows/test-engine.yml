@@ -11,8 +11,12 @@ on:
         type: choice
         options: [cloudflare, examples]
       story:
-        description: "Story file in the test/ folder (only used when pictures = cloudflare)"
+        description: "Approved morning story ID in private D1 (only when pictures = cloudflare)"
         default: ""
+        type: string
+      part:
+        description: "Episode number"
+        default: "1"
         type: string
 
 permissions:
@@ -28,13 +32,21 @@ jobs:
       ROZ_MODELS: ${{ github.workspace }}/models
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
 
-      - name: A test story is needed
+      - name: Read approved morning episode from private D1
         if: inputs.pictures == 'cloudflare'
         env:
-          STORY_FILE: ${{ inputs.story }}
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          INPUT_STORY: ${{ inputs.story }}
+          INPUT_PART: ${{ inputs.part }}
         run: |
-          [ -f "$STORY_FILE" ] || { echo "No test story: the repo holds no stories. This test waits until it can read one from the database."; exit 1; }
+          python -m pip install -q jsonschema
+          python -m mystery.studio_preview export --slot morning --story "$INPUT_STORY" --part "$INPUT_PART" --out "$RUNNER_TEMP/story.txt"
 
       - name: Tell Telegram the test started
         run: |
@@ -42,9 +54,6 @@ jobs:
             --data-urlencode "chat_id=${CHAT_ID}" \
             --data-urlencode "text=🧪 Engine test started (test only, nothing will be posted). Making pictures first..."
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -67,21 +76,22 @@ jobs:
           python -m assetlib.cli validate
 
       - name: Director - make the shot plan and check it (Gate 1)
+        if: inputs.pictures == 'cloudflare'
         id: plan
         env:
-          STORY_FILE: ${{ inputs.story }}
+          STORY_FILE: ${{ runner.temp }}/story.txt
         run: |
           pip install -q jsonschema
           mkdir -p out
           python -m director.plan "$STORY_FILE" out/plan.json
-          python -m director.validate_plan out/plan.json | tee out/plan_check.txt
+          python -m director.validate_plan out/plan.json > out/plan_check.txt 2>&1
         continue-on-error: true
 
       - name: Tell Telegram if the plan failed Gate 1
         if: steps.plan.outcome == 'failure'
         run: |
           MSG="⛔ Gate 1 (shot plan) FAILED, so no pictures were made.%0A$(grep -E '^FAIL' out/plan_check.txt | head -8 | sed 's/$/%0A/' | tr -d '\n')"
-          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data "chat_id=${CHAT_ID}" --data "text=${MSG}"
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data "chat_id=${CHAT_ID}" --data "text=${MSG}" > /dev/null
           exit 1
 
       - name: Make scene pictures
@@ -89,7 +99,7 @@ jobs:
         env:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          STORY_FILE: ${{ inputs.story }}
+          STORY_FILE: ${{ runner.temp }}/story.txt
         run: |
           python3 - <<'PY'
           import json, os
@@ -97,17 +107,17 @@ jobs:
           json.dump({"id": "enginetest", "title": "Engine test", "lang": "hi", "script": s}, open("payload.json", "w"), ensure_ascii=False)
           PY
           export PAYLOAD="$(cat payload.json)"
-          python3 scripts/images.py
+          python3 scripts/images.py > out/image_run.log 2>&1
           ls out | head -40
 
       - name: Director - check the pictures, redraw only the bad ones (Gate 2)
         if: inputs.pictures == 'cloudflare'
         env:
-          STORY_FILE: ${{ inputs.story }}
+          STORY_FILE: ${{ runner.temp }}/story.txt
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python -m director.image_loop out/plan.json out
+        run: python -m director.image_loop out/plan.json out > out/image_loop.log 2>&1
         continue-on-error: true
 
       - name: Tell Telegram pictures are ready
@@ -133,7 +143,7 @@ jobs:
 
       - name: Build story.json
         env:
-          STORY_FILE: ${{ inputs.story }}
+          STORY_FILE: ${{ runner.temp }}/story.txt
         run: |
           mkdir -p out
           if [ "${{ inputs.pictures }}" = "cloudflare" ]; then
@@ -149,7 +159,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           set +e
-          python make.py ../out/story.json --out ../out/final.mp4
+          python make.py ../out/story.json --out ../out/final.mp4 > ../out/render.log 2>&1
           echo "code=$?" >> "$GITHUB_OUTPUT"
           exit 0
 
@@ -168,35 +178,21 @@ jobs:
         working-directory: engine
         run: |
           if [ -f ../out/final.mp4 ] && [ -f ../out/final.mp4.report.json ]; then
-            python qa_video.py ../out/final.mp4 ../out/final.mp4.report.json ../out/work --outdir ../out/qa || echo "qa script failed"
+            python qa_video.py ../out/final.mp4 ../out/final.mp4.report.json ../out/work --outdir ../out/qa > ../out/qa_run.log 2>&1 || echo "qa script failed"
           fi
-
-      - name: Keep the files for 3 days
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: engine-test
-          path: |
-            out/final.mp4
-            out/final.mp4.report.json
-            out/story.json
-            out/plan.json
-            out/plan_check.txt
-            out/image_check.json
-            out/needs_human.json
-            out/scene_*.jpg
-          retention-days: 3
 
       - name: Send video and report to Telegram (owner only)
         if: always()
         run: |
           if [ -f out/final.mp4 ]; then
+            ffmpeg -y -loglevel error -i out/final.mp4 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 27 -maxrate 3000k -bufsize 6000k -c:a aac -b:a 96k -movflags +faststart out/preview.mp4
             SUMMARY=$(jq -r '"mode: \(.mode), \(.duration)s, ok: \(.ok)\nanimated shots: \([.shots[]|select(.mode=="animated")]|length) of \(.shots|length)\ntime: \(.timing.total_s)s (render \(.timing.render_s)s)\nfailed shots: \([.shots[]|select(.fails|length>0)|"#\(.shot+1) "+(.fails|join("; "))]|join(" | "))"' out/final.mp4.report.json)
             curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" \
-              -F "chat_id=${CHAT_ID}" -F "video=@out/final.mp4" -F "supports_streaming=true" -F "width=1080" -F "height=1920" \
-              --form-string "caption=🧪 Engine test (not posted)"
+              -F "chat_id=${CHAT_ID}" -F "video=@out/preview.mp4" -F "supports_streaming=true" -F "width=720" -F "height=1280" \
+              --form-string "caption=🧪 Engine test (not posted)" > "$RUNNER_TEMP/telegram.json"
+            jq -e .ok "$RUNNER_TEMP/telegram.json" >/dev/null
             curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" \
-              -F "chat_id=${CHAT_ID}" -F "document=@out/final.mp4.report.json" --form-string "caption=${SUMMARY:0:900}"
+              -F "chat_id=${CHAT_ID}" -F "document=@out/final.mp4.report.json" --form-string "caption=${SUMMARY:0:900}" > /dev/null
           else
             curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
               --data-urlencode "chat_id=${CHAT_ID}" \
@@ -209,5 +205,10 @@ jobs:
           if [ -f out/qa/qa_report.md ]; then
             S=$(head -1 out/qa/qa_report.md | tr -d '#')
             curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" \
-              -F "chat_id=${CHAT_ID}" -F "document=@out/qa/qa_report.md" --form-string "caption=🔎 Real-video QA:${S}"
+              -F "chat_id=${CHAT_ID}" -F "document=@out/qa/qa_report.md" --form-string "caption=🔎 Real-video QA:${S}" > /dev/null
           fi
+
+
+      - name: Delete private render files
+        if: always()
+        run: rm -rf out payload.json "$RUNNER_TEMP/story.txt" "$RUNNER_TEMP/telegram.json"

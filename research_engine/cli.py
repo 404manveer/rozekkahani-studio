@@ -152,7 +152,7 @@ def main(argv=None, store=None, out=print):
         s.note(need(2)[0], " ".join(a.args[1:]), a.genre)
         out("Saved")
     elif a.command == "find":
-        rows = retrieve.Retriever(s).find(need(1)[0], a.genre, (a.kind,) if a.kind else (), n=a.n)
+        rows = retrieve.Retriever(s, genre=a.genre if a.genre in retrieve.GENRES else None).find(need(1)[0], a.genre, (a.kind,) if a.kind else (), n=a.n)
         for t in rows:
             out(f"{t['id']} {t['name']} [{t['status']}] score {t['score']}: " + " > ".join(t["structure"]))
         if not rows:
@@ -202,3 +202,4 @@ def run():
     except (Problem, BadLink, Hold, Unavailable, OSError, ValueError) as exc:
         print("Stopped: " + scrub(str(exc)), file=sys.stderr)
         return 1
+
