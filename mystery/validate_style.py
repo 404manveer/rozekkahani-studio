@@ -5,6 +5,8 @@ from pathlib import Path
 MORALS = json.loads((Path(__file__).parent / "studio_rules.json").read_text(encoding="utf-8"))["moral_phrases"]
 I_WORDS = {"मैं", "मैंने", "मुझे", "मुझको", "मुझसे", "मेरा", "मेरी", "मेरे", "मुझमें"}
 GHOSTS = {"white_lady", "ghost_child"}
+WELL = re.compile(r"कु[ँं]?[आए][ँं]?")
+WELL_SETS = {"court", "pit"}                       # the only places where a well is drawn
 
 
 def said_by_hero(shot):
@@ -31,8 +33,8 @@ def check(st):
     if not 2 <= len(good) <= 3: f("STYLE-004", "\"clues\" needs 2 or 3 clues in different shots, each with the exact words said or done there, all before the final reveal")
     text = " ".join(s.get("narration", "") for s in sh)
     if "lesson" in beats or any(s.get("purpose") == "lesson" for s in sh) or any(p in text for p in MORALS): f("STYLE-006", "no lesson and no moral line")
-    se = st.get("series") or {}
-    if se.get("part") == se.get("of") and not (sh[-1].get("scene") or {}).get("scare"): f("STYLE-007", "the story ends on a new shock: the last shot has \"scare\": true")
+    if any((s.get("scene") or {}).get("scare") for s in sh): f("STYLE-007", "no full-screen ghost face: remove \"scare\" from every shot")
+    if any(WELL.search(s.get("narration", "")) and (s.get("scene") or {}).get("set") not in WELL_SETS for s in sh): f("STYLE-009", "a shot that says कुआँ must show the well: use set \"court\" or \"pit\"")
     if not any(c.get("type") in GHOSTS for c in cast.values()): f("STYLE-008", "the ghost is real: the cast has a white_lady or a ghost_child")
     if any(a.get("do") == "reveal" for s in sh for a in (s.get("scene") or {}).get("actors") or []): f("STYLE-008", "the ghost never turns out to be a kind person: do not use \"reveal\"")
     return F

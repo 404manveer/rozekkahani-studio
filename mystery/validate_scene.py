@@ -61,7 +61,6 @@ def check(st):
     if scares<need: f("SCARE-001",f"at least {need} shots must show something scary (ghost, eyes, shadow, lit window)")
     n=sum(bool(s.get("scene",{}).get("scare")) for s in sh)
     if n>2: f("SCARE-001","at most 2 jump scares, or they stop working")
-    if need and se.get("part",0)<se.get("of",0) and sh and not sh[-1].get("scene",{}).get("scare"): f("SCARE-001","the cliffhanger shot needs \"scare\": true")
     txt=" ".join(s.get("narration","") for s in sh)+" "+st.get("title","")+" "+st.get("caption","")
     for w in UNSAFE:
         if w.lower() in txt.lower(): f("SAFE-001",f"remove '{w}': scary is fine, blood, self-harm and gore are not")

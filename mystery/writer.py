@@ -48,7 +48,7 @@ TOOLBOX=f"""The film engine can ONLY draw these things. Use exactly these words:
 - "mood": {", ".join(VS.MOOD)}
 - "hold" and close-up "insert": {{"prop"}}: {", ".join(VS.PROPS)} (a photo also needs "of": a cast name)
 - "fx": {", ".join(VS.FX)} (window_lit only in front; door_open only in court; day = morning; memory = old memory look; eyes = two eyes open in the dark)
-- "thought": a cast name (a memory bubble); "scare": true = the horrible ghost face fills the screen after the line
+- "thought": a cast name (a memory bubble); there is NO full-screen ghost face, never write "scare"
 - "camera": {{"view": wide|medium|close, "on": [names], "move": push|pull|pan|snap|still}} (snap = sudden zoom for shocks)
 If the story needs something that is not in the list, change the story. Two people in one shot stand at least 0.10 apart in x; people who talk or touch stand 0.10 to 0.18 apart."""
 RULES="""STORY RULES (a program checks them; a story that breaks one is rejected)
@@ -66,7 +66,8 @@ RULES="""STORY RULES (a program checks them; a story that breaks one is rejected
 12. Scary, but no blood, wounds, weapons used on people, suicide, abuse, gore, religion, caste or real people. Fear comes from sound, dark, faces and what is NOT shown. Children also watch.
 13. The lines and the picture of a shot show the same moment. "narration" is exactly the texts of "voices" joined with one space.
 14. The story ends on a new shock. It never ends in peace.
-15. "caption": 2 short Hindi lines, one a question that invites guesses, "Part X/Y", then 3-4 hashtags starting with #DadiKiKahani. Never ask to like, share or tag."""
+15. "caption": 2 short Hindi lines, one a question that invites guesses, "Part X/Y", then 3-4 hashtags starting with #DadiKiKahani. Never ask to like, share or tag.
+16. Whatever the narrator names must be ON SCREEN in that shot: the place, the object, the person. A well exists only in the set "court" (or "pit", inside it): say कुआँ only there."""
 def used_words(history,n=4):
     "title words of the last serials, so the next one does not feel like the same story again"
     return {w for h in history[-n:] for w in re.findall(r"[\u0900-\u097F]+",h.split(":")[0]) if len(w)>3}
@@ -111,7 +112,7 @@ Cast (use these names; you may leave some out, never add new ones): {json.dumps(
 Whole plan: {json.dumps(ps,ensure_ascii=False)}
 Already told: {told or '(this is the first part)'}
 This part: {json.dumps(x,ensure_ascii=False)}
-{"This is the COMPLETE story in one reel: leave out 'Part X/Y' in the caption and end it; the last shot has purpose 'end'." if of==1 else "This is the LAST part: answer the mystery, then end on one new shock; the last shot has purpose 'end' and scene.scare = true." if last else "The LAST shot has purpose 'cliffhanger', is a new shock and has scene.scare = true. Do not explain it."}
+{"This is the COMPLETE story in one reel: leave out 'Part X/Y' in the caption and end it; the last shot has purpose 'end'." if of==1 else "This is the LAST part: answer the mystery, then end on one new shock; the last shot has purpose 'end'." if last else "The LAST shot has purpose 'cliffhanger', is a new shock. Do not explain it."}
 {"" if part==1 else "New viewers arrive every day: within the first three shots, remind them in a few words who is who and what is at stake, without a boring recap."}
 
 {TOOLBOX}

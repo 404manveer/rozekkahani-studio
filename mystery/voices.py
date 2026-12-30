@@ -17,7 +17,6 @@ def main(story,out):
             sf.write(f,a,sr); L=len(a)/sr; clips.append(dict(f=p,t=round(t+q,3),d=round(L,3),who=who)); q+=L+.12
         sc=s["scene"]; d=q+.14; r=dict(n=i)
         if any(a.get("do") in ("raise_lamp","reveal","point","crouch","pull_rope","fall") for a in sc.get("actors",[])) or "door_open" in sc.get("fx",[]): d=max(d+.25,2.5)
-        if sc.get("scare"): r["scare"]=round(t+q+.62,3); d=q+.62+2.1
         d=round(max(1.9,d),2); tl.append(dict(r,t0=round(t,3),t1=round(t+d,3),clips=clips)); t+=d
     json.dump(tl,open(os.path.join(out,"timeline.json"),"w"),indent=1); print("story seconds:",round(t,1)); return t
 if __name__=="__main__": main(*sys.argv[1:3])
