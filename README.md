@@ -29,6 +29,8 @@ Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, th
 
 - **Owner selected sample G (Gacrux)** as the preferred narrator on 31 Dec. New shared private previews request it for morning and evening; morning direction is warm and family-friendly, evening retains the approved mature suspense direction. Individual clips follow the existing measured timing; evening character dialogue and the fixed closing card are unchanged. Existing in-flight runs retain their original settings. The private narrator refuses missing free-tier confirmation, invalid speech, or a request count above the per-preview cap (default 16, configurable 1–24); no retry or silent paid/offline substitution. This cap is not a provider quota guarantee. A quota or service failure holds the preview. Production remains on the original voice until owner approves a complete trial reel and cutover is authorized.
 
+- Gacrux regression run 52821552985 passed all jobs. The first horror preparation was rejected at its editorial gate; it did not publish or render. The earlier morning lesson preparation is still in progress at this update. The new **Private Gacrux full reel validation** workflow runs morning then evening, reuses a currently validated ready episode in the correct slot before generating new material, and stops before the second reel if the first fails (protects the free provider allowance). No editorial checks are bypassed. Both owner-only videos and their QA must be checked before production deployment.
+
 ### What we did
 
 - **29–30 Dec 2026:** set up the private database and its GitHub secret; saved the approved story and the characters there; removed old branches.

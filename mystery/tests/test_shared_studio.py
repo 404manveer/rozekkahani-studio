@@ -148,3 +148,24 @@ def test_private_preview_automatically_routes_without_publishing():
         assert "workflow_call:" in flow and "contents: read" in flow
         assert "upload-artifact" not in flow and "video-ready" not in flow
         assert "secrets.OWNER_CHAT_ID" in flow and "persist-credentials: false" in flow
+
+
+def test_ready_reuse_never_crosses_slot_or_skips_clearance(monkeypatch, tmp_path):
+    class Store:
+        def find(self, *states):
+            assert states == ("ready",)
+            return [
+                dict(id="other-slot", genre="horror", created=4),
+                dict(id="invalid", genre="lesson", created=3),
+                dict(id="valid", genre="motivation", created=2),
+            ]
+    attempted = []
+    def gate(store, ident, part, slot):
+        attempted.append((ident, part, slot))
+        if ident == "invalid":
+            raise Hold("open editorial issues")
+    monkeypatch.setattr(preview, "ready_script", gate)
+    selected = tmp_path / "selection"
+    assert preview.prepare(Store(), "lesson", selected, reuse_ready=True)
+    assert selected.read_text() == "valid\nmorning\n"
+    assert attempted == [("invalid", 1, "morning"), ("valid", 1, "morning")]

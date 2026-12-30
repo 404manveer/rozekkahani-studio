@@ -13,6 +13,14 @@ on:
         description: Also send four offline Hindi voice samples
         type: boolean
         default: false
+  workflow_call:
+    inputs:
+      genre:
+        type: string
+        required: true
+      reuse_ready:
+        type: boolean
+        default: true
   push:
     branches: [experiment/shared-story-studio]
     paths: [.github/private-studio.request]
@@ -62,11 +70,14 @@ jobs:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           OWNER_CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
           GENRE: ${{ inputs.genre }}
+          REUSE_READY: ${{ inputs.reuse_ready }}
         run: |
           umask 077
           export PATH="$RUNNER_TEMP/studio-cli/node_modules/.bin:$PATH"
           if [ -z "$GENRE" ]; then GENRE=$(cat .github/private-studio.request); fi
-          python -m mystery.studio_preview prepare --genre "$GENRE" --selection "$RUNNER_TEMP/selection"
+          EXTRA=()
+          if [ "$REUSE_READY" = true ]; then EXTRA+=(--reuse-ready); fi
+          python -m mystery.studio_preview prepare --genre "$GENRE" --selection "$RUNNER_TEMP/selection" "${EXTRA[@]}"
           mapfile -t SELECTED < "$RUNNER_TEMP/selection"
           [[ "${SELECTED[0]}" =~ ^[a-z0-9-]{1,100}$ ]]
           [[ "${SELECTED[1]}" == "morning" || "${SELECTED[1]}" == "evening" ]]

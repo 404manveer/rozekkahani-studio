@@ -48,7 +48,36 @@ def ready_script(store, story_id, part, slot):
     return script
 
 
-def prepare(store, genre, selection=None):
+def select_ready(store, genre):
+    """Reuse an independently cleared episode in this slot before spending AI quota."""
+    slot = lane(genre)
+    candidates = [s for s in store.find("ready") if lane(s["genre"]) == slot]
+    # Prefer the requested genre, then the newest approved ready story in the same slot.
+    candidates.sort(key=lambda s: (s["genre"] == genre, s["created"]), reverse=True)
+    for story in candidates:
+        try:
+            ready_script(store, story["id"], 1, slot)
+        except Hold:
+            continue
+        return story["id"], slot
+    return None
+
+
+def write_selection(selection, story_id, slot):
+    if selection is not None:
+        with selection.open("x", encoding="utf-8") as f:
+            os.chmod(selection, 0o600)
+            f.write(story_id + "\n" + slot + "\n")
+
+
+def prepare(store, genre, selection=None, reuse_ready=False):
+    if reuse_ready:
+        chosen = select_ready(store, genre)
+        if chosen is not None:
+            write_selection(selection, *chosen)
+            print("Existing independently cleared episode selected for private preview")
+            return True
+
     from research_engine.store import Research as ResearchStore
     from research_engine.ideas import Research
     now = time.time()
@@ -76,9 +105,7 @@ def prepare(store, genre, selection=None):
             return False
         if selection is not None:
             ready_script(store, story["id"], 1, lane(genre))
-            with selection.open("x", encoding="utf-8") as f:
-                os.chmod(selection, 0o600)
-                f.write(story["id"] + "\n" + lane(genre) + "\n")
+            write_selection(selection, story["id"], lane(genre))
         return True
     finally:
         store.unlease("studio", owner)
@@ -90,6 +117,7 @@ def main():
     p = sub.add_parser("prepare")
     p.add_argument("--genre", choices=list(R.TYPES), required=True)
     p.add_argument("--selection", type=Path, help="private first-episode selection for the preview runner")
+    p.add_argument("--reuse-ready", action="store_true", help="reuse a verified ready episode in this slot before writing")
     p = sub.add_parser("export")
     p.add_argument("--story", required=True)
     p.add_argument("--part", type=int, default=1)
@@ -102,7 +130,7 @@ def main():
     if a.command == "prepare":
         if os.getenv("STUDIO_FREE_ONLY_CONFIRMED") != "yes":
             raise Hold("free-only provider accounts must be confirmed")
-        return 0 if prepare(store, a.genre, a.selection) else 3
+        return 0 if prepare(store, a.genre, a.selection, a.reuse_ready) else 3
     script = ready_script(store, a.story, a.part, a.slot)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with a.out.open("x", encoding="utf-8") as f:
