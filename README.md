@@ -8,7 +8,7 @@ Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, th
 
 - **No posting until the new story and script setup works** (owner). The owner turns the two Telegram switches off (`/autopilot off`, `/evening off`); the code does not do this by itself.
 - **The repository holds code and rules only.** No stories, scripts or story data. Stories and saved characters live in the private database (Cloudflare D1).
-- **Story style approved** for all story types: [docs/STORY_STYLE.md](docs/STORY_STYLE.md). The evening writer and its checks follow it (`mystery/validate_style.py`); not yet judged on a test reel. Studio prompts and the morning story are unchanged.
+- **Story style approved** for all story types: [docs/STORY_STYLE.md](docs/STORY_STYLE.md). The evening writer and its checks follow it (`mystery/validate_style.py`); first test reel judged: voice and story not good enough, both still open. The end ghost face is removed and a named well must be shown. Studio prompts and the morning story are unchanged.
 
 | Part | State |
 | --- | --- |
