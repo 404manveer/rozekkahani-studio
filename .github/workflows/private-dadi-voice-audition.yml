@@ -25,6 +25,14 @@ jobs:
           python-version: '3.11'
       - name: Offline audio contract checks
         run: python -m unittest discover -s mystery/tests -p test_dadi_voice_preview.py -v
+      - name: Validate private reference before model install
+        id: reference
+        env:
+          DADI_VOICE_REFERENCE: ${{ secrets.DADI_VOICE_REFERENCE }}
+        run: |
+          umask 077
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+          python -m mystery.dadi_voice_preview check "$RUNNER_TEMP/dadi-audition"
       - name: Install pinned CPU narrator
         timeout-minutes: 15
         run: |
@@ -76,7 +84,15 @@ jobs:
             jq -e '.ok == true' "$P/telegram-response.json" >/dev/null
           }
           if [[ ! -s "$P/manifest.json" ]]; then
-            send sendMessage --form-string "text=Private Dadi audition held before audio completed. Check that the private DADI_VOICE_REFERENCE secret is configured; no reel or post was made."
+            CODE=UNSPECIFIED_FAILURE
+            if test -s "$P/status.txt"; then
+              read -r CODE < "$P/status.txt" || true
+            fi
+            case "$CODE" in
+              REFERENCE_MISSING|REFERENCE_OVERSIZE|REFERENCE_INVALID_BASE64|REFERENCE_NOT_OGG|REFERENCE_CODEC_ERROR|REFERENCE_INVALID_WAV|REFERENCE_DURATION|REFERENCE_AUDIO_LEVEL|PRIVATE_STORE_CONFIG|APPROVED_LESSON_UNAVAILABLE|AUDITION_INCOMPLETE|AUDITION_ERROR|REFERENCE_CHECK_ERROR) ;;
+              *) CODE=UNSPECIFIED_FAILURE ;;
+            esac
+            send sendMessage --form-string "text=Private Dadi audition held: $CODE. No reel or post was made. The reference and raw errors remain private."
             exit 1
           fi
           if [[ "$ASR_STATUS" != success ]] || [[ ! -s "$P/report.json" ]]; then

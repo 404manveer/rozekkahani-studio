@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
-from mystery.dadi_voice_preview import decode_reference, PROFILES, SECRET_LIMIT
+from mystery.dadi_voice_preview import decode_reference, reference_bytes, ReferenceError, PROFILES, SECRET_LIMIT
 
 class ReferenceTests(unittest.TestCase):
     def test_reject_missing_invalid_and_large_reference(self):
@@ -12,6 +12,20 @@ class ReferenceTests(unittest.TestCase):
             for value in ("","a!"*20,"a"*(SECRET_LIMIT+1),base64.b64encode(b"not ogg").decode()):
                 with self.assertRaises(ValueError):
                     decode_reference(value,Path(d))
+
+    def test_windows_wrapped_base64(self):
+        raw=b"OggS"+b"fixture"
+        encoded=base64.b64encode(raw).decode()
+        certutil="-----BEGIN CERTIFICATE-----\r\n"+encoded[:8]+"\r\n"+encoded[8:]+"\r\n-----END CERTIFICATE-----"
+        for value in (encoded,encoded+"\r\n","\ufeff"+encoded,certutil):
+            self.assertEqual(reference_bytes(value),raw)
+
+    def test_fixed_failure_codes(self):
+        cases=[("", "REFERENCE_MISSING"),("x"*(SECRET_LIMIT+1),"REFERENCE_OVERSIZE"),
+               ("!","REFERENCE_INVALID_BASE64"),(base64.b64encode(b"bad").decode(),"REFERENCE_NOT_OGG")]
+        for value,code in cases:
+            with self.assertRaisesRegex(ReferenceError,"^"+code+"$"):
+                reference_bytes(value)
 
     @unittest.skipUnless(shutil.which("ffmpeg"),"ffmpeg needed")
     def test_decode_bounded_audio(self):
