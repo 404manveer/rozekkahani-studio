@@ -142,7 +142,7 @@ def safe_visual_failure(detail):
 def diagnostic(store, genre, now, ai, out=print):
     slot = lane(genre)
     rows = [s for s in store.find("working", "paused", "held", "rejected", "ready")
-            if R.TYPES.get(s.get("genre"), {}).get("slot") == slot and (not exact_genre or s.get("genre") == genre)]
+            if R.TYPES.get(s.get("genre"), {}).get("slot") == slot]
     out("Private " + slot + " reserve: " + ", ".join(
         f"{state}={sum(s['status'] == state for s in rows)}" for state in sorted(STATES)))
     # Diagnose the same saved story the preparation step will resume, if any.
