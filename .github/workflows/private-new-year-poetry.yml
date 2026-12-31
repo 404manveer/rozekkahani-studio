@@ -48,6 +48,8 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ vars.STUDIO_CLAUDE_ENABLED == 'yes' && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
           STUDIO_USAGE_JSON: ${{ vars.STUDIO_USAGE_JSON }}
           STUDIO_FREE_ONLY_CONFIRMED: 'yes'
+          # One owner-requested recovery; D1 records consumption before the call.
+          POETRY_OWNER_REPAIR: 'yes'
         run: |
           umask 077
           export PATH="$RUNNER_TEMP/studio-cli/node_modules/.bin:$PATH"

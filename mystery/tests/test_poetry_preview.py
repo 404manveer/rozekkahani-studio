@@ -62,3 +62,38 @@ class PoetryContract(unittest.TestCase):
     def test_failure_code_does_not_log_private_text(self):
         self.assertEqual(failure_code(Hold("POEM_STANZA")),"POEM_STANZA")
         self.assertEqual(failure_code(Hold("private content")),"Hold")
+
+    def test_owner_retry_after_exhausted_repair_is_exactly_two_stanzas(self):
+        stanza={"text":"क ख ग घ ङ च छ ज झ ञ ट ठ","emphasis":"क"}
+        draft={"title":"क","stanzas":[stanza]*4}
+        state={"status":"rejected","poem":draft,"writer":"gemini","model":"gemini","reviewer":"groq","review_reason":"fixture","editor_patch_attempted":True}
+        store=Mock()
+        store.lease.return_value=True
+        store.get.return_value=json.dumps(state)
+        ai=Mock()
+        ai.why_not.return_value=""
+        patches={"patches":[{"index":1,"text":stanza["text"]+" ड","emphasis":"ड"},{"index":3,"text":stanza["text"]+" ढ","emphasis":"ढ"}]}
+        ai.ask.side_effect=[SimpleNamespace(data=patches,provider="gemini",model="gemini"),SimpleNamespace(data={"approved":True,"reason":"fixture"},provider="groq",model="llama")]
+        with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,{"STUDIO_D1_ID":"fixture","STUDIO_D1_TOKEN":"fixture","STUDIO_FREE_ONLY_CONFIRMED":"yes","POETRY_OWNER_REPAIR":"yes"}),patch("mystery.poetry_preview.connect",return_value=store),patch("mystery.poetry_preview.Providers",return_value=ai):
+            prepare(Path(d))
+            saved=json.loads(store.set.call_args.args[1])
+            self.assertTrue(saved["owner_patch_attempted"])
+            self.assertEqual(saved["status"],"approved")
+            self.assertEqual(saved["before_owner_patch"]["poem"],draft)
+            self.assertEqual(saved["poem"]["stanzas"][1],draft["stanzas"][1])
+            self.assertEqual(saved["poem"]["stanzas"][3],draft["stanzas"][3])
+            self.assertEqual([c.args[0] for c in ai.ask.call_args_list],["gemini","groq"])
+        with self.assertRaises(Hold):
+            patch_poem(draft,{"patches":[patches["patches"][0]]},required_indexes={1,3})
+
+    def test_owner_repair_cannot_repeat(self):
+        stanza={"text":"क ख ग घ ङ च छ ज झ ञ ट ठ","emphasis":"क"}
+        state={"status":"rejected","poem":{"title":"क","stanzas":[stanza]*4},"writer":"gemini","model":"gemini","reviewer":"groq","review_reason":"fixture","editor_patch_attempted":True,"owner_patch_attempted":True}
+        store=Mock()
+        store.lease.return_value=True
+        store.get.return_value=json.dumps(state)
+        ai=Mock()
+        with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,{"STUDIO_D1_ID":"fixture","STUDIO_D1_TOKEN":"fixture","STUDIO_FREE_ONLY_CONFIRMED":"yes","POETRY_OWNER_REPAIR":"yes"}),patch("mystery.poetry_preview.connect",return_value=store),patch("mystery.poetry_preview.Providers",return_value=ai):
+            with self.assertRaisesRegex(Hold,"EDITOR_REJECTED"):
+                prepare(Path(d))
+            ai.ask.assert_not_called()

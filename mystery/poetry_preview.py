@@ -75,7 +75,7 @@ def validate(draft):
         raise Hold("POEM_LENGTH")
     return {"title": title, "stanzas": [{"text": s["text"], "emphasis": s["emphasis"]} for s in stanzas]}
 
-def patch_poem(poem, data):
+def patch_poem(poem, data, required_indexes=None):
     """One or two specific stanza replacements; all other words stay intact."""
     if not isinstance(data,dict) or not isinstance(data.get("patches"),list) or not 1<=len(data["patches"])<=2:
         raise Hold("EDITOR_PATCH_INVALID")
@@ -86,7 +86,11 @@ def patch_poem(poem, data):
             raise Hold("EDITOR_PATCH_INVALID")
         seen.add(p["index"])
         revised["stanzas"][p["index"]-1]={"text":p.get("text"),"emphasis":p.get("emphasis")}
+    if required_indexes is not None and seen != set(required_indexes):
+        raise Hold("EDITOR_PATCH_INVALID")
     revised=validate(normalize(revised))
+    if required_indexes is not None and any(revised["stanzas"][i-1]["text"]==poem["stanzas"][i-1]["text"] for i in required_indexes):
+        raise Hold("EDITOR_PATCH_INVALID")
     if [x["text"] for x in revised["stanzas"]]==[x["text"] for x in poem["stanzas"]]:
         raise Hold("EDITOR_PATCH_INVALID")
     return revised
@@ -107,6 +111,8 @@ def prepare(path):
         if os.getenv("STUDIO_FREE_ONLY_CONFIRMED") != "yes":
             raise Hold("FREE_ONLY_REQUIRED")
         state = json.loads(store.get(KEY) or "{}")
+        # Only the rejected record that existed on entry qualifies, never a new draft.
+        owner_repair_enabled=(os.getenv("POETRY_OWNER_REPAIR")=="yes" and state.get("status")=="rejected" and state.get("editor_patch_attempted") and not state.get("owner_patch_attempted"))
         def save():
             store.set(KEY,json.dumps(state,ensure_ascii=False),time.time())
         if not state:
@@ -147,7 +153,10 @@ def prepare(path):
             if state["status"]=="approved":
                 break
             if state["status"]=="rejected":
-                if state.get("editor_patch_attempted"):
+                # Explicit owner exception after the automatic repair is exhausted.
+                # This is one seasonal, bounded retry, not a higher automatic limit.
+                owner_repair = bool(state.get("editor_patch_attempted"))
+                if owner_repair and (not owner_repair_enabled or state.get("owner_patch_attempted")):
                     raise Hold("EDITOR_REJECTED")
                 reviewer=state.get("reviewer")
                 if reviewer not in REVIEWERS or reviewer==state["writer"]:
@@ -167,13 +176,20 @@ def prepare(path):
                 writer=state["writer"]
                 if ai.why_not(writer):
                     raise Hold("EDITOR_PATCH_UNAVAILABLE")
-                state["editor_patch_attempted"]=True
+                indexes={1,3} if owner_repair else None
+                if owner_repair:
+                    state["owner_patch_attempted"]=True
+                    state["before_owner_patch"]={"poem":state["poem"],"feedback":state["review_reason"],"patch":state.get("attempted_patch"),"previous_poem":state.get("previous_poem")}
+                else:
+                    state["editor_patch_attempted"]=True
                 save()
-                reply=ai.ask(writer,"Repair the editor's actual blocker only. Replace at most two affected stanzas; leave the title, all other stanzas and meaning unchanged. Return JSON {patches:[{index:1,text:...,emphasis:...}]} with 1-based stanza indexes.",
-                             json.dumps({"poem":state["poem"],"feedback":state["review_reason"]},ensure_ascii=False),room=1000,warmth=.3)
+                system="Repair the editor's actual blocker only. Replace at most two affected stanzas; leave the title, all other stanzas and meaning unchanged. Return JSON {patches:[{index:1,text:...,emphasis:...}]} with 1-based stanza indexes."
+                if owner_repair:
+                    system+=" Only stanzas 1 and 3 are in scope; both must be repaired. Replace the exact unnatural expressions identified by the saved editor, use idiomatic everyday spoken Hindi, open with an honest concrete emotional hook, read every changed phrase aloud mentally. Do not force rhyme through awkward metaphors. Preserve the imagery and earned emotional progression of the other stanzas."
+                reply=ai.ask(writer,system,json.dumps({"poem":state["poem"],"feedback":state["review_reason"]},ensure_ascii=False),room=1000,warmth=.25)
                 state["attempted_patch"]=reply.data
                 save()
-                revised=patch_poem(state["poem"],reply.data)
+                revised=patch_poem(state["poem"],reply.data,required_indexes=indexes)
                 state["previous_poem"]=state["poem"]
                 state["poem"]=revised
                 state["status"]="draft"
