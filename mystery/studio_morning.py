@@ -36,6 +36,31 @@ def line(value, minimum=1, maximum=500):
     return value.strip()
 
 
+def camera_size(size, previous, names):
+    """Vary the camera only; do not add a character, object, or action."""
+    if size != previous:
+        return size
+    if size == "wide shot":
+        return "medium shot"
+    if size == "medium shot":
+        return "wide shot"
+    if size == "object shot":
+        return "close-up"
+    return "medium shot" if names else "object shot"
+
+
+def repair_hint(error):
+    """Fixed correction for a rejected response, never the raw provider output."""
+    return {
+        "visual identity must match the approved cast": "Return precisely the required_character_keys, no missing or additional keys.",
+        "visual identity changed across episodes": "Copy locked_identity word for word.",
+        "one visual direction per numbered spoken line": "Return exactly expected_shot_count shots, with each supplied number once in order.",
+        "visual directions must be in order": "Number shots consecutively using the supplied input numbers, beginning at 1.",
+        "unknown framing or character": "Use one permitted size value, and only the approved character keys.",
+        "invalid single-line visual field": "Supply all action, angle, lighting and character description fields as nonempty single-line strings.",
+    }.get(str(error), "Return a complete JSON object conforming to the stated format; preserve the exact numbered input.")
+
+
 def compile_episode(s, p, response, identity=None):
     if not isinstance(response, dict):
         raise Malformed("visual direction must be an object")
@@ -60,8 +85,7 @@ def compile_episode(s, p, response, identity=None):
         size, names = row.get("size"), row.get("characters")
         if size not in SIZES or not isinstance(names, list) or any(n not in characters for n in names) or len(set(names)) != len(names):
             raise Malformed("unknown framing or character")
-        if shots and size == shots[-1]["size"]:
-            raise Malformed("vary the shot framing")
+        size = camera_size(size, shots[-1]["size"] if shots else None, names)
         action = line(row.get("action"), 8)
         lighting = line(row.get("lighting"), 3, 100)
         angle = line(row.get("angle"), 3, 50)
@@ -131,10 +155,17 @@ Do not write or change narration. No scary imagery. Return only JSON:
 "shots":[{"n":1,"size":"wide shot|medium shot|close-up|object shot","characters":["cast_name"],
 "angle":"eye level","action":"English visible action, expressions, object, location",
 "lighting":"warm light"}]}. Every input number appears once. Use no new characters or facts.
-If a character does not appear in a shot, do not list them."""
-    user = json.dumps(dict(cast=s["cast"], locked_identity=identity, narration=list(enumerate(spoken_lines(p["text"]), 1)),
-                           wish=wish), ensure_ascii=False)
+If a character does not appear in a shot, do not list them.
+The characters object must have EXACTLY the keys in required_character_keys. If locked_identity exists,
+copy it verbatim. The shots array must have exactly expected_shot_count entries, in the supplied order.
+Use a single allowed size (not a list or the literal choices joined by pipes). Only the listed characters
+are present in the image. Every action must depict that numbered narration, not a different event.
+Vary framing where possible; the compiler can vary repeated framing without changing action or cast."""
+    narration = list(enumerate(spoken_lines(p["text"]), 1))
+    user = json.dumps(dict(cast=s["cast"], required_character_keys=list(s["cast"]),
+                           locked_identity=identity, expected_shot_count=len(narration),
+                           narration=narration, wish=wish), ensure_ascii=False)
     script, writer = studio.ask_writer(s, (system, user, lambda data: compile_episode(s, p, data, identity), 4200),
-                                      warmth=.3, judged=False)
+                                      warmth=.3, judged=False, repair_hint=repair_hint)
     s["visual_cast"] = script["characters"]
     return dict(part=p["part"], script=script, writer=writer, tries=1)

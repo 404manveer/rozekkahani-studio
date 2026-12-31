@@ -35,6 +35,8 @@ Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, th
 
 - Morning recovery 52906351657 resumed the saved story but paused at shots because all three eligible visual-plan providers returned unusable outputs; Claude usage was stale. Regression 52906351546 passed. A separate no-model diagnosis job now classifies existing compiler errors with fixed identifiers rather than exposing private story text or raw provider output. Fix the confirmed visual-plan defect before another recovery; production is unchanged.
 
+- The read-only diagnosis (run 52915899097) confirmed the actual morning errors: repeated framing (Gemini), mismatched cast keys (Groq), and wrong shot count (Cloudflare). The compiler now deterministically varies consecutive repeated camera framings without changing the approved words, action, or cast; prompts provide exact required keys and count, and a rejected visual response receives a bounded, fixed correction on its existing retry. The recovery is restricted to exactly one saved resumable lesson story, not a different ready story. The independent review and actual-render gates remain unchanged. No production deployment.
+
 ### What we did
 
 - **29–30 Dec 2026:** set up the private database and its GitHub secret; saved the approved story and the characters there; removed old branches.

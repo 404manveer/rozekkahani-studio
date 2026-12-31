@@ -127,7 +127,7 @@ class Studio:
         taken = self.authors(s, scripts) | ({also, family(also, self.ai.models(also)[0])} if also else set())
         return [p for p in REVIEWERS if p not in taken and family(p, self.ai.models(p)[0]) not in taken]
 
-    def ask_writer(self, s, *forms, warmth, judged=True):
+    def ask_writer(self, s, *forms, warmth, judged=True, repair_hint=None):
         """Gemini, then Groq, then Cloudflare. forms = [(system, user, good, room), ...]: the same task in several lengths, the best
         one first; every writer gets the first one that fits its limit. good(data) returns the usable result or raises Malformed.
         A refusal stops everything: another writer must not be used to get around it."""
@@ -147,6 +147,7 @@ class Studio:
                 stuck.append(f"{provider}: {fits[-1][1]}")
                 continue
             system, user, good, room = form
+            original_user = user
             for n in range(2):
                 try:
                     got = self.ai.ask(provider, system, user, room=room, warmth=warmth)
@@ -160,6 +161,10 @@ class Studio:
                 except Malformed as exc:
                     last = exc
                     self.ai._note(provider, "unusable", exc)
+                    if repair_hint is not None and n == 0:
+                        corrected = original_user + "\nCorrection to your rejected response: " + repair_hint(exc)
+                        if not self.ai.too_long(provider, system + corrected, room):
+                            user = corrected
                 except (Unavailable, AuthFailed, BadConfig) as exc:
                     last = exc
                     break

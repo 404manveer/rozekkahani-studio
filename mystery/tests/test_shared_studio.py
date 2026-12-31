@@ -218,3 +218,64 @@ def test_visual_failure_classification_does_not_copy_private_payload():
     assert preview.safe_visual_failure("morning plan failed: MORNING-008, MORNING-007") == "MORNING-008, MORNING-007"
     assert preview.safe_visual_failure("morning plan failed: MORNING-008, PRIVATE WORDS") == "UNCLASSIFIED"
     assert preview.safe_visual_failure("private story text") == "UNCLASSIFIED"
+
+
+def test_repeated_camera_framing_is_repaired_without_rewriting():
+    s, p, visual = fields()
+    for row in visual["shots"]:
+        row["size"] = "medium shot"
+    script = morning.compile_episode(s, p, visual)
+    assert morning.problems(script, p["text"]) == []
+    assert " ".join(x["narration"] for x in script["shots"]) == p["text"]
+    assert all(a["size"] != b["size"] for a,b in zip(script["shots"],script["shots"][1:]))
+    assert all(x["action"] == y["action"] and x["characters"] == y["characters"]
+               for x,y in zip(script["shots"], visual["shots"]))
+
+
+def test_exact_cast_and_count_remain_hard_gates():
+    s, p, visual = fields()
+    bad = copy.deepcopy(visual)
+    bad["characters"]["unknown"] = "a young Indian boy wearing a blue shirt"
+    with pytest.raises(Malformed, match="approved cast"):
+        morning.compile_episode(s, p, bad)
+    visual["shots"].pop()
+    with pytest.raises(Malformed, match="numbered spoken line"):
+        morning.compile_episode(s, p, visual)
+    assert "expected_shot_count" in morning.repair_hint(Malformed("one visual direction per numbered spoken line"))
+    assert "required_character_keys" in morning.repair_hint(Malformed("visual identity must match the approved cast"))
+
+
+def test_resume_only_refuses_multiple_saved_stories():
+    class Store:
+        released = False
+        def lease(self, *args): return True
+        def unlease(self, *args): self.released = True
+        def find(self, *args):
+            return [dict(genre="lesson", status="working")] * 2
+    store = Store()
+    assert not preview.prepare(store, "lesson", resume_only=True)
+    assert store.released
+
+
+def test_visual_retry_receives_fixed_correction():
+    from mystery.studio_flow import Studio
+    class AI:
+        def __init__(self): self.requests = []
+        def why_not(self, provider): return ""
+        def too_long(self, *args): return ""
+        def ask(self, provider, system, user, **kwargs):
+            self.requests.append(user)
+            return SimpleNamespace(data=len(self.requests), provider=provider, model="mock",
+                                   tokens_in=1, tokens_out=1, seconds=1)
+        def _note(self, *args): pass
+    ai = AI()
+    def validate(data):
+        if data == 1:
+            raise Malformed("one visual direction per numbered spoken line")
+        return data
+    studio = Studio(None, ai)
+    got, _ = studio.ask_writer({}, ("system", "user", validate, 100), warmth=.3,
+                                judged=False, repair_hint=morning.repair_hint)
+    assert got == 2
+    assert len(ai.requests) == 2
+    assert "expected_shot_count" in ai.requests[1]

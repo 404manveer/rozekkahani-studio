@@ -162,8 +162,8 @@ def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False):
         return False
     try:
         existing = [s for s in store.find("working", "paused") if s["genre"] == genre]
-        if not existing and resume_only:
-            print("Preparation held: no resumable or independently cleared episode; no new story created.")
+        if resume_only and len(existing) != 1:
+            print("Preparation held: recovery requires exactly one resumable story; no replacement created.")
             return False
         if existing and existing[0]["status"] == "paused" and existing[0].get("next_try", 0) > now:
             print("Preparation held: saved story cooldown has not elapsed.")

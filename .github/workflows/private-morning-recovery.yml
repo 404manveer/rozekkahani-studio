@@ -12,6 +12,6 @@ jobs:
     uses: ./.github/workflows/shared-studio-preview.yml
     with:
       genre: lesson
-      reuse_ready: true
+      reuse_ready: false
       resume_only: true
     secrets: inherit
