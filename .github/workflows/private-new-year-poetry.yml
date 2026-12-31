@@ -49,7 +49,8 @@ jobs:
           STUDIO_USAGE_JSON: ${{ vars.STUDIO_USAGE_JSON }}
           STUDIO_FREE_ONLY_CONFIRMED: 'yes'
           # One owner-requested recovery; D1 records consumption before the call.
-          POETRY_OWNER_REPAIR: 'yes'
+          POETRY_OWNER_REPAIR: 'no'
+          POETRY_FINAL_REPAIR: 'yes'
         run: |
           umask 077
           export PATH="$RUNNER_TEMP/studio-cli/node_modules/.bin:$PATH"

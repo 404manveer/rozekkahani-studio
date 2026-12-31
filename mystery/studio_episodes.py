@@ -261,7 +261,7 @@ def problem(rows, opened):
     return f"No natural place to pause: after scene(s) {', '.join(map(str, weak[:6]))} no question is open. Let discoveries raise the next question earlier, or shorten the story to one reel (about {E['full_words'] - 20} words)."
 
 
-def plan(story_id, genre, story, data, title="", rate=None):
+def plan(story_id, genre, story, data, title="", rate=None, single=False):
     """-> (plan, parts) or (None, reason). The plan is the report, the parts go on to the shot scripts."""
     rows, opened = scenes(story, data)
     lost = [q for q in rows[-1]["open_after"]]
@@ -271,10 +271,18 @@ def plan(story_id, genre, story, data, title="", rate=None):
     if lost and not R.TYPES[genre]["open_ending"]:
         return None, "The ending leaves a question open: " + "; ".join(opened[q] for q in lost[:3])
     ways = options(rows, genre, rate)
-    cut = min(ways.values(), key=lambda x: x[0])[1] if ways else None
+    cut = (ways[1][1] if 1 in ways else None) if single else (min(ways.values(), key=lambda x: x[0])[1] if ways else None)
     if not cut:
         if R.TYPES[genre]["slot"] == "morning":
-            return None, "No valid natural scene grouping fits the morning duration/clip limit and all four retention rules. Mark finer natural scene boundaries without changing any approved words."
+            blockers=worth(rows, True, True, genre, rate)
+            facts=f"Whole story: {len(R.words(story))} words, {len(spoken_lines(story))} clips, estimated {morning_seconds(story,rate)} seconds."
+            flags="; ".join(blockers) or "no approved grouping"
+            rejected_proof=[str(r["n"]) for r in rows if "the proof is not in the text" in r["notes"]]
+            if rejected_proof:
+                flags+="; proof quote not found in scene(s) "+", ".join(rejected_proof)
+            if single:
+                return None, f"Single reel plan blocked: {flags}. {facts} Preserve approved story; repair only missing or invalid scene annotations."
+            return None, f"No valid morning scene grouping: {flags}. {facts} Check renderer duration and natural boundaries without changing approved words."
         return None, problem(rows, opened)
     parts, episodes, count, before = [], [], len(cut), []
     for i, (a, b) in enumerate(cut, 1):

@@ -65,6 +65,10 @@ def summary(s):
     lines.append(f"Revision: {s['revision']}/{R.RULES['max_revisions'] + s.get('extra', 0)}")
     solved = [i for i in s["issues"] if i["state"] == "resolved"]
     waiting = [i for i in s["issues"] if i["state"] == "open"]
+    if s.get("split_attempts"):
+        add("\n## Episode planning attempts (private)\n")
+        for attempt in s["split_attempts"]:
+            add("- " + ("; ".join(attempt["errors"]) if attempt["errors"] else "Passed") + "\n")
     if s.get("plan"):
         p = s["plan"]
         lines.append(f"Episodes: {p['episode_count']} (" + ", ".join(f"about {e['estimated_duration_seconds']} s" for e in p["episodes"]) + ")")

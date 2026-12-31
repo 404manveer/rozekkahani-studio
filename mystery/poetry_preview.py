@@ -113,6 +113,7 @@ def prepare(path):
         state = json.loads(store.get(KEY) or "{}")
         # Only the rejected record that existed on entry qualifies, never a new draft.
         owner_repair_enabled=(os.getenv("POETRY_OWNER_REPAIR")=="yes" and state.get("status")=="rejected" and state.get("editor_patch_attempted") and not state.get("owner_patch_attempted"))
+        final_repair_enabled=(os.getenv("POETRY_FINAL_REPAIR")=="yes" and state.get("status")=="rejected" and state.get("owner_patch_attempted") and not state.get("final_patch_attempted"))
         def save():
             store.set(KEY,json.dumps(state,ensure_ascii=False),time.time())
         if not state:
@@ -156,7 +157,8 @@ def prepare(path):
                 # Explicit owner exception after the automatic repair is exhausted.
                 # This is one seasonal, bounded retry, not a higher automatic limit.
                 owner_repair = bool(state.get("editor_patch_attempted"))
-                if owner_repair and (not owner_repair_enabled or state.get("owner_patch_attempted")):
+                final_repair=bool(final_repair_enabled and not state.get("final_patch_attempted"))
+                if owner_repair and not final_repair and (not owner_repair_enabled or state.get("owner_patch_attempted")):
                     raise Hold("EDITOR_REJECTED")
                 reviewer=state.get("reviewer")
                 if reviewer not in REVIEWERS or reviewer==state["writer"]:
@@ -176,15 +178,20 @@ def prepare(path):
                 writer=state["writer"]
                 if ai.why_not(writer):
                     raise Hold("EDITOR_PATCH_UNAVAILABLE")
-                indexes={1,3} if owner_repair else None
-                if owner_repair:
+                indexes={1} if final_repair else {1,3} if owner_repair else None
+                if final_repair:
+                    state["final_patch_attempted"]=True
+                    state["before_final_patch"]={"poem":state["poem"],"feedback":state["review_reason"],"patch":state.get("attempted_patch")}
+                elif owner_repair:
                     state["owner_patch_attempted"]=True
                     state["before_owner_patch"]={"poem":state["poem"],"feedback":state["review_reason"],"patch":state.get("attempted_patch"),"previous_poem":state.get("previous_poem")}
                 else:
                     state["editor_patch_attempted"]=True
                 save()
                 system="Repair the editor's actual blocker only. Replace at most two affected stanzas; leave the title, all other stanzas and meaning unchanged. Return JSON {patches:[{index:1,text:...,emphasis:...}]} with 1-based stanza indexes."
-                if owner_repair:
+                if final_repair:
+                    system+=" Only stanza 1 may change. Replace its forced address and mixed metaphors with an honest, immediate New Year reflection. No greeting or direct address; use one coherent image or plain spoken Hindi, no forced rhyme. Name the emotional reality directly; make the first line invite attention. Preserve all other stanzas."
+                elif owner_repair:
                     system+=" Only stanzas 1 and 3 are in scope; both must be repaired. Replace the exact unnatural expressions identified by the saved editor, use idiomatic everyday spoken Hindi, open with an honest concrete emotional hook, read every changed phrase aloud mentally. Do not force rhyme through awkward metaphors. Preserve the imagery and earned emotional progression of the other stanzas."
                 reply=ai.ask(writer,system,json.dumps({"poem":state["poem"],"feedback":state["review_reason"]},ensure_ascii=False),room=1000,warmth=.25)
                 state["attempted_patch"]=reply.data

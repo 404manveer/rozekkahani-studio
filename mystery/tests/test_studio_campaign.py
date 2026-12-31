@@ -65,5 +65,21 @@ class CampaignTests(unittest.TestCase):
             self.assertFalse(P.prepare(db,"motivation",campaign=C.NEW_YEAR,owner_replan="mot-test"))
             studio.assert_not_called()
 
+    def test_missing_proof_diagnosis_instead_of_generic_rewrite(self):
+        from mystery import studio_episodes as E
+        # Structural glyph fixture, not a story.
+        text=" ".join(["क"]*125)
+        rows=[{"text":text,"words":125,"n":1,"reveal":"x","contrast":"x","urgency":"x","proof":"","notes":["the proof is not in the text"],"open_after":[]}]
+        with patch.object(E,"scenes",return_value=(rows,{})),patch.object(E,"central",return_value=("","")),patch.object(E,"options",return_value={}):
+            plan,reason=E.plan("fixture","motivation",text,{},single=True)
+        self.assertIsNone(plan)
+        self.assertIn("no proof",reason)
+        self.assertIn("scene(s) 1",reason)
+        self.assertIn("125 words",reason)
+
+    def test_final_replan_requires_explicit_id(self):
+        with self.assertRaises(Hold):
+            P.prepare(Mock(),"motivation",campaign=C.NEW_YEAR,final_replan=True)
+
 if __name__=="__main__":
     unittest.main()
