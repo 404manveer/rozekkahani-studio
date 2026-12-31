@@ -45,5 +45,25 @@ class CampaignTests(unittest.TestCase):
             P.prepare(db,"motivation",campaign=C.NEW_YEAR)
         db.unlease.assert_called_once()
 
+    def test_owner_replan_cannot_select_another_or_absent_draft(self):
+        db=Mock()
+        db.lease.return_value=True
+        db.find.side_effect=lambda *states: [{"id":"mot-other","genre":"motivation","campaign":C.NEW_YEAR,"status":"ready","parts":[{}]}] if "ready" in states else []
+        with patch.object(P,"ready_script") as ready:
+            with self.assertRaises(Hold):
+                P.prepare(db,"motivation",campaign=C.NEW_YEAR,owner_replan="mot-test")
+            ready.assert_not_called()
+        db.unlease.assert_called_once()
+
+    def test_owner_replan_does_not_reopen_other_rejections(self):
+        db=Mock()
+        db.lease.return_value=True
+        row={"id":"mot-test","genre":"motivation","campaign":C.NEW_YEAR,
+             "status":"rejected","stage":"review","reason":"revision limit reached: safety"}
+        db.find.side_effect=lambda *states: [row] if "rejected" in states else []
+        with patch.object(P,"tell"),patch.object(P.studio_flow,"Studio") as studio:
+            self.assertFalse(P.prepare(db,"motivation",campaign=C.NEW_YEAR,owner_replan="mot-test"))
+            studio.assert_not_called()
+
 if __name__=="__main__":
     unittest.main()

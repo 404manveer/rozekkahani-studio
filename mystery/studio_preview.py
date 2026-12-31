@@ -222,8 +222,10 @@ def eligible_technical_recovery(s, genre):
             and bool(repair.local_plan(s["drafts"][-1],repair.diagnose(s["drafts"][-1],genre))))
 
 
-def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, renderer_replan=False, repair_rejected=False, campaign=None):
+def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, renderer_replan=False, repair_rejected=False, campaign=None, owner_replan=None):
     studio_campaign.check(campaign,genre)
+    if owner_replan and (campaign != studio_campaign.NEW_YEAR or not re.fullmatch(r"mot-[a-z0-9-]{1,80}", owner_replan)):
+        raise Hold("invalid owner replan selection")
     if campaign and (reuse_ready or resume_only or renderer_replan or repair_rejected):
         raise Hold("campaign must use its own saved story, not a reserve or recovery")
     if reuse_ready:
@@ -246,6 +248,8 @@ def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, 
             matches=studio_campaign.matching(store,campaign)
             if len(matches)>1:
                 raise Hold("multiple private campaign records")
+            if owner_replan and (not matches or matches[0]["id"] != owner_replan):
+                raise Hold("owner decision does not match the seasonal draft")
             if matches and matches[0]["status"]=="ready":
                 ready=matches[0]
                 if len(ready["parts"]) != 1:
@@ -253,7 +257,11 @@ def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, 
                 ready_script(store,ready["id"],1,lane(genre))
                 write_selection(selection,ready["id"],lane(genre))
                 return True
-            if matches and matches[0]["status"] not in ("working","paused"):
+            if matches and matches[0]["status"] not in ("working","paused") and not (
+                    owner_replan and matches[0]["status"]=="rejected"
+                    and matches[0]["stage"]=="review"
+                    and matches[0].get("reason","").startswith("revision limit reached: episode plan:")
+                    and not matches[0].get("owner_replan_attempted")):
                 tell(matches[0])
                 print("Private campaign held: existing record is not resumable.")
                 return False
@@ -286,6 +294,20 @@ def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, 
         ai.before = guard
         engine = studio_flow.Studio(store, ai, research=Research(research))
         story = existing[0] if existing else (engine.new(genre,campaign=campaign) if campaign else engine.new(genre))
+        if owner_replan and story["status"]=="rejected":
+            if engine.blockers(story):
+                tell(story)
+                print("Owner replan held: critical or code checks remain.")
+                return False
+            # Owner asked to film this particular draft; use the existing owner-decision
+            # gate, preserve prior checks, never grant another creative rewrite.
+            engine.owner({"story_id":story["id"],"action":"approve"})
+            story=store.load(story["id"])
+            if story["status"]!="working" or story["stage"]!="split" or not story.get("owner_ok"):
+                raise Hold("owner approval did not clear the draft")
+            story.update(owner_replan_attempted=True,renderer_replan_locked=True)
+            engine.save(story)
+            print("One bounded replan of owner-approved words; all hard gates remain.")
         if recovered:
             if eligible_protocol_recovery(story,genre):
                 story["repair_protocol_recovery"]=True
@@ -319,6 +341,7 @@ def main():
     p = sub.add_parser("prepare")
     p.add_argument("--genre", choices=list(R.TYPES), required=True)
     p.add_argument("--campaign", choices=[studio_campaign.NEW_YEAR])
+    p.add_argument("--owner-replan", help="Explicit owner-approved seasonal draft ID; never a creative rewrite")
     p.add_argument("--selection", type=Path, help="private first-episode selection for the preview runner")
     p.add_argument("--reuse-ready", action="store_true", help="reuse a verified ready episode in this slot before writing")
     p.add_argument("--resume-only", action="store_true", help="do not create a replacement story")
@@ -342,7 +365,7 @@ def main():
     if a.command == "prepare":
         if os.getenv("STUDIO_FREE_ONLY_CONFIRMED") != "yes":
             raise Hold("free-only provider accounts must be confirmed")
-        return 0 if prepare(store, a.genre, a.selection, a.reuse_ready, a.resume_only, a.renderer_replan, a.repair_rejected, a.campaign) else 3
+        return 0 if prepare(store, a.genre, a.selection, a.reuse_ready, a.resume_only, a.renderer_replan, a.repair_rejected, a.campaign, a.owner_replan) else 3
     script = ready_script(store, a.story, a.part, a.slot)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with a.out.open("x", encoding="utf-8") as f:

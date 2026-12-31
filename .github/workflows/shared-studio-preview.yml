@@ -90,6 +90,11 @@ jobs:
           if [ -z "$GENRE" ]; then GENRE=$(cat .github/private-studio.request); fi
           EXTRA=()
           CAMPAIGN=
+          if [[ "$GENRE" == motivation:new-year-2027:replan:mot-* ]]; then
+            ID="${GENRE##*:}"
+            EXTRA+=(--owner-replan "$ID")
+            GENRE=motivation:new-year-2027
+          fi
           if [[ "$GENRE" == motivation:new-year-2027 ]]; then
             GENRE=motivation
             CAMPAIGN=new-year-2027
