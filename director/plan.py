@@ -29,7 +29,12 @@ def parse_story(txt):
     shots = []
     for blk in re.split(r"^\s*SHOT\s*\d+\s*$", t, flags=re.M | re.I)[1:]:
         n = re.search(r"^\s*Narration\s*:\s*(.+)$", blk, re.M | re.I); p = re.search(r"^\s*Image prompt\s*:\s*(.+)$", blk, re.M | re.I)
-        shots.append(dict(narration=n.group(1).strip() if n else "", prompt=p.group(1).strip() if p else ""))
+        shot = dict(narration=n.group(1).strip() if n else "", prompt=p.group(1).strip() if p else "")
+        explicit = re.search(r"^[ \t]*Shot cast:[ \t]*(.*)$", blk, re.M | re.I)
+        if explicit:
+            # Empty is an explicitly empty cast, not the legacy auto-detection path.
+            shot["cast"] = [name.strip() for name in explicit.group(1).split(",") if name.strip()]
+        shots.append(shot)
     return dict(title=g("TITLE"), hook=g("HOOK"), style=g("STYLE"), chars=chars, cont=cont, shots=shots, ending=g("ENDING"), caption=g("CAPTION"))
 def kind_of(desc):
     return "animal" if re.search(r"\b(puppy|dog|cat|kitten|bird|cow|calf|rabbit|parrot|animal|squirrel|goat|monkey)\b", desc, re.I) else "human"
@@ -72,7 +77,12 @@ def build(story_txt):
         if size == prev_size and size in ("wide", "medium"): size = "close-up" if size == "medium" else "medium"   # never the same size twice in a row
         prev_size = size
         ang = re.search(r"(eye level|low angle|high angle|over-the-shoulder|bird)", low); angle = ang.group(1) if ang else "eye level"
-        present = [nm for nm, d in S["chars"].items() if d.lower()[:28] in low or re.search(rf"\b{re.escape(nm.lower())}\b", low)]
+        if "cast" in sh:
+            present = sh["cast"]
+            if len(set(present)) != len(present) or any(nm not in S["chars"] for nm in present):
+                raise ValueError("explicit shot cast is not in the continuity registry")
+        else:
+            present = [nm for nm, d in S["chars"].items() if d.lower()[:28] in low or re.search(rf"\b{re.escape(nm.lower())}\b", low)]
         chars = []
         for nm in present:
             kind = cont_chars[nm]["kind"]; st = emotion_state(prm, kind)
@@ -127,3 +137,4 @@ if __name__ == "__main__":
     src, out = sys.argv[1:3]; plan = build(open(src, encoding="utf-8").read())
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True); json.dump(plan, open(out, "w"), indent=1, ensure_ascii=False)
     print(f"plan: {len(plan['shots'])} shots, transitions: {[s['transition'] for s in plan['shots']]}")
+

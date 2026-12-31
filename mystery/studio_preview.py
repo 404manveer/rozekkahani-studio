@@ -76,7 +76,7 @@ def write_selection(selection, story_id, slot):
 STAGES = {"concepts", "write", "check", "review", "split", "shots", "faith", "release", "done"}
 STATES = {"working", "paused", "held", "rejected", "ready"}
 KINDS = {"skipped", "quota", "outage", "malformed", "unusable", "auth", "config", "refusal"}
-HOLDS = {"setup", "budget", "safety", "reviewer", "error"}
+HOLDS = {"setup", "budget", "safety", "reviewer", "error", "episode_fit", "shots", "faith", "policy"}
 PROVIDERS = ("gemini", "claude", "groq", "cloudflare")
 AVAILABILITY = {"", "no key", "usage protection", "usage reading too old", "no usage reading",
                 "this story has used its share of Claude", "studio allowance for today used up", "cooling down"}
@@ -110,6 +110,15 @@ def safe_visual_failure(detail):
         return MORNING_FAILURES[detail]
     if re.fullmatch(r"morning plan failed: MORNING-00[1-8](?:, MORNING-00[1-8])*", detail):
         return detail.removeprefix("morning plan failed: ")
+    # Exact, finite Director categories and registry concept IDs only.
+    from director.validate_plan import LEX
+    tags = set(studio_morning.DIRECTOR_REPAIRS) | {"CONCEPT-" + c["id"].upper() for c in LEX["concepts"]}
+    if detail.startswith("morning plan failed: "):
+        entries = detail.removeprefix("morning plan failed: ").split(", ")
+        if 1 <= len(entries) <= 2 and all(
+                re.fullmatch(r"MORNING-008/(?:[1-9][0-9]?|plan):[A-Z0-9_-]+", e)
+                and e.split(":")[-1] in tags for e in entries):
+            return ", ".join(entries)
     return "UNCLASSIFIED"
 
 

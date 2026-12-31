@@ -296,3 +296,44 @@ def test_renderer_replan_is_one_time_and_preserves_approved_text():
     assert s["renderer_previous_plan"] == old["plan"] and s["stage"] == "split"
     assert s["fallbacks"] == old["fallbacks"]
     assert not preview.needs_renderer_replan(dict(s, status="paused", stage="shots"))
+
+
+def test_director_required_lexical_concept_is_exposed_and_repaired():
+    s, p, visual = fields()
+    p["text"] = p["text"].replace("मैं", "सुबह", 1)
+    assert morning.visual_requirements(morning.spoken_lines(p["text"])[0], 1)["required"][0]["id"] == "morning"
+    with pytest.raises(morning.DirectorPlanMalformed) as err:
+        morning.compile_episode(s, p, visual)
+    error = err.value
+    assert "MORNING-008/1:CONCEPT-MORNING" in str(error)
+    assert "morning light" in morning.repair_hint(error)
+    assert preview.safe_visual_failure(str(error)) == str(error).removeprefix("morning plan failed: ")
+    assert preview.safe_visual_failure(str(error) + " private text") == "UNCLASSIFIED"
+    visual["shots"][0]["lighting"] = "morning light"
+    script = morning.compile_episode(s, p, visual)
+    assert morning.problems(script, p["text"]) == []
+    assert " ".join(x["narration"] for x in script["shots"]) == p["text"]
+
+
+def test_director_uses_explicit_shot_cast_not_guessed_name():
+    from director.plan import build
+    s, p, visual = fields()
+    # A registry name is also a common noun appearing in the visual action.
+    s["cast"]["bench"] = {"type": "boy"}
+    visual["characters"]["bench"] = "a young Indian boy with black hair and a red cotton shirt"
+    visual["shots"][0]["characters"] = []
+    script = morning.compile_episode(s, p, visual)
+    actual = build(morning.to_text(script))
+    assert actual["shots"][0]["characters"] == []
+    assert [c["name"] for c in actual["shots"][1]["characters"]] == ["person"]
+    assert morning.problems(script, p["text"]) == []
+
+
+def test_summary_labels_slot_and_does_not_promise_a_retry():
+    from mystery.studio_report import summary
+    row = dict(title="", genre="lesson", status="paused", stage="shots", revision=0,
+               id="test", drafts=[], reviews=[], issues=[], next_try=1798696140)
+    assert "Morning Story Review" in summary(row) and "Evening" not in summary(row)
+    assert "eligible after " in summary(row) and "IST" in summary(row)
+    assert "continues by itself" not in summary(row)
+    assert "Evening Story Review" in summary(dict(row, genre="horror"))

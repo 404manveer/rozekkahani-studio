@@ -35,8 +35,78 @@ def camera_size(size, previous, names):
     return "medium shot" if names else "object shot"
 
 
+def visual_requirements(text, number):
+    """Expose the same lexical contract as Gate 1, not a competing set of rules."""
+    from director.validate_plan import LEX
+    requirements = [dict(id=c["id"], show=c["visual"], prompt_terms=c["prompt_any"])
+                    for c in LEX["concepts"] if any(w in text for w in c["in_narration"])]
+    if any(w in text for w in ("ग़ायब", "गायब", "missing")):
+        requirements.append(dict(id="missing_with_cast", show="If people appear, show what remains and its empty place.",
+                                 prompt_terms=["empty space", "lone", "single", "alone"]))
+    return dict(n=number, required=requirements)
+
+
+DIRECTOR_REPAIRS = {
+    "MISSING": "Show the remaining object and empty space; use a listed missing-object term when a character is present.",
+    "IDENTITY": "Use only the declared shot cast; do not alter locked character descriptions.",
+    "ANIMATION": "Describe one readable, physically consistent pose/action; sleeping characters only breathe.",
+    "SCHEMA": "Return complete single-line visual fields and a valid nonempty cast registry.",
+    "TRANSITION": "Use distinct visual framings and one clear action per shot.",
+    "OTHER": "Check all required visual concepts, exact shot cast and complete visual fields.",
+    "UNVERIFIED": "The schema dependency must be installed; changing story text cannot fix it.",
+}
+
+
+def director_failure(number, msg):
+    """Fixed rule codes only; no raw prompt, narration, name or schema value."""
+    from director.validate_plan import LEX
+    for c in LEX["concepts"]:
+        if msg.startswith("narration mentions " + c["id"] + " but "):
+            return (number, "CONCEPT-" + c["id"].upper())
+    if msg.startswith("narration says something is missing"):
+        code = "MISSING"
+    elif "identity description is not copied word-for-word" in msg:
+        code = "IDENTITY"
+    elif "preset" in msg or "is asleep but" in msg or "animated with no story_reason" in msg:
+        code = "ANIMATION"
+    elif number == "plan" and (":" in msg):
+        code = "SCHEMA"
+    elif "transition" in msg:
+        code = "TRANSITION"
+    else:
+        code = "OTHER"
+    return (number, code)
+
+
+class DirectorPlanMalformed(Malformed):
+    def __init__(self, wrong):
+        self.wrong = wrong
+        # The provider ledger clips errors at 120 characters. Keep a compact, safe summary.
+        super().__init__("morning plan failed: " + ", ".join(
+            f"{code}/{detail}" if code == "MORNING-008" else code for code, detail in wrong[:2]))
+
+
+def director_correction(error):
+    from director.validate_plan import LEX
+    concepts = {"CONCEPT-" + c["id"].upper(): c for c in LEX["concepts"]}
+    out = []
+    for _, detail in error.wrong:
+        if not re.fullmatch(r"(?:[1-9][0-9]*|plan):[A-Z0-9_-]+", detail):
+            continue
+        number, code = detail.split(":", 1)
+        if code in concepts:
+            c = concepts[code]
+            hint = "Show " + c["visual"] + "; include an applicable exact term: " + ", ".join(c["prompt_any"])
+        else:
+            hint = DIRECTOR_REPAIRS.get(code, DIRECTOR_REPAIRS["OTHER"])
+        out.append(f"Shot {number}: {hint}")
+    return " ".join(out) or DIRECTOR_REPAIRS["OTHER"]
+
+
 def repair_hint(error):
     """Fixed correction for a rejected response, never the raw provider output."""
+    if isinstance(error, DirectorPlanMalformed):
+        return director_correction(error)
     return {
         "visual identity must match the approved cast": "Return precisely the required_character_keys, no missing or additional keys.",
         "visual identity changed across episodes": "Copy locked_identity word for word.",
@@ -83,6 +153,8 @@ def compile_episode(s, p, response, identity=None):
                   hook=(R.sentences(p["text"]) or [""])[0], caption="#DadiKiKahani", shots=shots)
     wrong = problems(script, p["text"])
     if wrong:
+        if all(code == "MORNING-008" for code, _ in wrong):
+            raise DirectorPlanMalformed(wrong)
         raise Malformed("morning plan failed: " + ", ".join(x[0] for x in wrong[:5]))
     return script
 
@@ -96,7 +168,7 @@ def to_text(script):
     out += [f"{n}: {v}" for n, v in script["characters"].items()]
     out += [f"STYLE: {STYLE}"]
     for i, shot in enumerate(script["shots"], 1):
-        out += ["", f"SHOT {i}", f"Narration: {shot['narration']}", f"Image prompt: {shot['image_prompt']}"]
+        out += ["", f"SHOT {i}", f"Narration: {shot['narration']}", "Shot cast: " + ", ".join(shot["characters"]), f"Image prompt: {shot['image_prompt']}"]
     out += ["", "CAPTION: #DadiKiKahani"]
     return "\n".join(out) + "\n"
 
@@ -125,8 +197,8 @@ def problems(script, approved):
         plan = build(to_text(script))
         fails, warns = check(plan)
         if any("UNVERIFIED" in msg for _, msg in warns):
-            return [("MORNING-008", "Director schema validation unavailable")]
-        return [("MORNING-008", f"Director gate failed at shot {n}") for n, _ in fails]
+            return [("MORNING-008", "plan:UNVERIFIED")]
+        return [("MORNING-008", f"{n}:{code}") for n, code in (director_failure(n, msg) for n, msg in fails)]
     except (KeyError, TypeError, ValueError, AttributeError, IndexError):
         return [("MORNING-001", "malformed morning script")]
 
@@ -149,11 +221,16 @@ The characters object must have EXACTLY the keys in required_character_keys. If 
 copy it verbatim. The shots array must have exactly expected_shot_count entries, in the supplied order.
 Use a single allowed size (not a list or the literal choices joined by pipes). Only the listed characters
 are present in the image. Every action must depict that numbered narration, not a different event.
-Vary framing where possible; the compiler can vary repeated framing without changing action or cast."""
+Vary framing where possible; the compiler can vary repeated framing without changing action or cast.
+For each numbered row obey director_requirements: describe the actual visible object/time/place in
+action or lighting and use at least one of its exact listed English prompt_terms where applicable.
+These are mandatory Gate 1 checks, not optional decoration. Do not add unrelated objects.
+If something is missing, show what remains and the empty place; prefer an object shot."""
     narration = list(enumerate(spoken_lines(p["text"]), 1))
+    requirements = [visual_requirements(t, n) for n, t in narration]
     user = json.dumps(dict(cast=s["cast"], required_character_keys=list(s["cast"]),
                            locked_identity=identity, expected_shot_count=len(narration),
-                           narration=narration, wish=wish), ensure_ascii=False)
+                           narration=narration, director_requirements=[r for r in requirements if r["required"]], wish=wish), ensure_ascii=False)
     script, writer = studio.ask_writer(s, (system, user, lambda data: compile_episode(s, p, data, identity), 4200),
                                       warmth=.3, judged=False, repair_hint=repair_hint)
     s["visual_cast"] = script["characters"]

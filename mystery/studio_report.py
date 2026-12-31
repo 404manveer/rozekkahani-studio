@@ -1,19 +1,23 @@
 """Readable report of one story. Private: goes to the archive and to the owner's Telegram chat, never to the repository."""
 import difflib
 import json
+from datetime import datetime, timedelta, timezone
 
 from . import studio_rules as R
 from .studio_store import scrub
 
 NAMES = {"gemini": "Gemini", "groq": "Groq", "cloudflare": "Cloudflare", "claude": "Claude", "owner": "Owner", "code": "Code check", "planner": "Episode planner"}
-STATUS = {"working": "In progress", "paused": "Paused, continues by itself", "held": "Waits for you", "rejected": "Not good enough after the allowed rewrites",
+STATUS = {"working": "In progress", "paused": "Paused; saved for retry", "held": "Waits for you", "rejected": "Not good enough after the allowed rewrites",
           "ready": "Approved, in the reserve", "published": "Published", "withdrawn": "Dropped by you", "cleaned": "Old texts removed"}
 
 
 def status_line(s):
     if s["status"] == "working" and s["stage"] == "review" and s["revision"]:
         return "Awaiting final review"
-    return STATUS.get(s["status"], s["status"]) + (f" ({s['reason']})" if s.get("reason") else "")
+    status = STATUS.get(s["status"], s["status"])
+    if s["status"] == "paused" and s.get("next_try"):
+        status += " (eligible after " + datetime.fromtimestamp(s["next_try"], timezone(timedelta(hours=5, minutes=30))).strftime("%d %b %I:%M %p IST") + ")"
+    return status + (f" ({s['reason']})" if s.get("reason") else "")
 
 
 def reviewed_drafts(s):
@@ -46,7 +50,8 @@ def structured(s):
 
 def summary(s):
     "the short Telegram message"
-    lines = ["🌙 Evening Story Review", "", f"Title: {s['title'] or '(not written yet)'}", f"Genre: {s['genre'].title()}"]
+    heading = "☀️ Morning Story Review" if R.TYPES.get(s["genre"], {}).get("slot") == "morning" else "🌙 Evening Story Review"
+    lines = [heading, "", f"Title: {s['title'] or '(not written yet)'}", f"Genre: {s['genre'].title()}"]
     if s["drafts"]:
         lines.append("Writer: " + NAMES[s["drafts"][-1]["writer"]["provider"]])
     latest = {}
@@ -156,3 +161,4 @@ def markdown(s):
         if len(s["drafts"]) > 1:
             add("\n## First draft\n\n" + s["drafts"][0]["story"])
     return scrub("\n".join(L)) + "\n"
+
