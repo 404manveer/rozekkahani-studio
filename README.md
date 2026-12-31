@@ -33,6 +33,8 @@ Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, th
 
 - The two earlier private preparation runs did not render a reel: horror was rejected, morning paused, and the next morning attempt stopped. Full regression 52823612095 passed. Private morning recovery now reports only allow-listed state, stage, provider availability and cooldown metadata; it never logs an unpublished script or raw provider response. It first reuses an independently cleared ready episode; otherwise it resumes the existing story only when its cooldown has elapsed, without making a new story or overriding any hold. The recovery workflow requests only a private morning validation with Gacrux; deployment waits for the owner to assess a complete corrected video.
 
+- Morning recovery 52906351657 resumed the saved story but paused at shots because all three eligible visual-plan providers returned unusable outputs; Claude usage was stale. Regression 52906351546 passed. A separate no-model diagnosis job now classifies existing compiler errors with fixed identifiers rather than exposing private story text or raw provider output. Fix the confirmed visual-plan defect before another recovery; production is unchanged.
+
 ### What we did
 
 - **29–30 Dec 2026:** set up the private database and its GitHub secret; saved the approved story and the characters there; removed old branches.

@@ -211,3 +211,10 @@ def test_private_diagnostic_exposes_no_story_or_raw_provider_content():
     assert "groq / quota" in log
     assert "Provider groq: cooling down" in log
     assert "PRIVATE" not in log
+
+
+def test_visual_failure_classification_does_not_copy_private_payload():
+    assert preview.safe_visual_failure("vary the shot framing") == "SHOT_FRAMING"
+    assert preview.safe_visual_failure("morning plan failed: MORNING-008, MORNING-007") == "MORNING-008, MORNING-007"
+    assert preview.safe_visual_failure("morning plan failed: MORNING-008, PRIVATE WORDS") == "UNCLASSIFIED"
+    assert preview.safe_visual_failure("private story text") == "UNCLASSIFIED"

@@ -1,0 +1,30 @@
+name: Morning shot validation diagnosis
+# Read only existing private reserve state. No speech, writing, reviews or publication.
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/shared-story-studio]
+    paths: [.github/private-morning-diagnose.request]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m mystery.studio_preview diagnose --genre lesson
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ vars.STUDIO_CLAUDE_ENABLED == 'yes' && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
+          STUDIO_USAGE_JSON: ${{ vars.STUDIO_USAGE_JSON }}

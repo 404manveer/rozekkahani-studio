@@ -86,6 +86,33 @@ def known(value, allowed):
     return value if isinstance(value, str) and value in allowed else "unknown"
 
 
+# Only exact compiler messages or gate identifiers are allowed in public CI.
+# Never echo arbitrary provider details, which may contain private source text.
+MORNING_FAILURES = {
+    "visual direction must be an object": "VISUAL_OBJECT",
+    "visual identity must match the approved cast": "CAST_KEYS",
+    "visual identity changed across episodes": "CAST_LOCK",
+    "character names must be simple latin identifiers": "CAST_IDENTIFIER",
+    "episode narration is incomplete": "SOURCE_TEXT",
+    "one visual direction per numbered spoken line": "SHOT_COUNT",
+    "visual directions must be in order": "SHOT_ORDER",
+    "unknown framing or character": "SHOT_ENUM",
+    "vary the shot framing": "SHOT_FRAMING",
+    "invalid single-line visual field": "VISUAL_FIELD",
+    "no usable JSON": "JSON",
+}
+
+
+def safe_visual_failure(detail):
+    if not isinstance(detail, str):
+        return "UNCLASSIFIED"
+    if detail in MORNING_FAILURES:
+        return MORNING_FAILURES[detail]
+    if re.fullmatch(r"morning plan failed: MORNING-00[1-8](?:, MORNING-00[1-8])*", detail):
+        return detail.removeprefix("morning plan failed: ")
+    return "UNCLASSIFIED"
+
+
 def diagnostic(store, genre, now, ai, out=print):
     slot = lane(genre)
     rows = [s for s in store.find("working", "paused", "held", "rejected", "ready")
@@ -110,7 +137,8 @@ def diagnostic(store, genre, now, ai, out=print):
         for f in (target.get("fallbacks") or [])[-8:]:
             provider = str(f.get("provider", "")).split("/", 1)[0]
             out("Previous provider outcome: " + known(provider, PROVIDERS)
-                + " / " + known(f.get("kind"), KINDS))
+                + " / " + known(f.get("kind"), KINDS)
+                + " / " + safe_visual_failure(f.get("detail")))
     for provider in PROVIDERS:
         status = ai.why_not(provider)
         out("Provider " + provider + ": " + (known(status, AVAILABILITY) or "eligible"))
