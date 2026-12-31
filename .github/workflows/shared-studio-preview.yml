@@ -47,6 +47,7 @@ jobs:
     outputs:
       story: ${{ steps.prepare.outputs.story }}
       slot: ${{ steps.prepare.outputs.slot }}
+      campaign: ${{ steps.prepare.outputs.campaign }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -88,6 +89,12 @@ jobs:
           export PATH="$RUNNER_TEMP/studio-cli/node_modules/.bin:$PATH"
           if [ -z "$GENRE" ]; then GENRE=$(cat .github/private-studio.request); fi
           EXTRA=()
+          CAMPAIGN=
+          if [[ "$GENRE" == motivation:new-year-2027 ]]; then
+            GENRE=motivation
+            CAMPAIGN=new-year-2027
+            EXTRA+=(--campaign "$CAMPAIGN")
+          fi
           if [ "$REUSE_READY" = true ]; then EXTRA+=(--reuse-ready); fi
           if [ "$RESUME_ONLY" = true ]; then EXTRA+=(--resume-only); fi
           if [ "$RENDERER_REPLAN" = true ]; then EXTRA+=(--renderer-replan); fi
@@ -98,6 +105,7 @@ jobs:
           [[ "${SELECTED[0]}" =~ ^[a-z0-9-]{1,100}$ ]]
           [[ "${SELECTED[1]}" == "morning" || "${SELECTED[1]}" == "evening" ]]
           printf 'story=%s\nslot=%s\n' "${SELECTED[0]}" "${SELECTED[1]}" >> "$GITHUB_OUTPUT"
+          printf 'campaign=%s\n' "$CAMPAIGN" >> "$GITHUB_OUTPUT"
           rm -f "$RUNNER_TEMP/selection"
 
   morning:
@@ -109,6 +117,7 @@ jobs:
       story: ${{ needs.prepare.outputs.story }}
       part: '1'
       narrator: independent
+      dadi_reference: ${{ needs.prepare.outputs.campaign == 'new-year-2027' }}
     secrets: inherit
 
   evening:

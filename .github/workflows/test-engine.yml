@@ -39,6 +39,9 @@ on:
       narrator:
         type: string
         default: kokoro
+      dadi_reference:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -127,7 +130,8 @@ jobs:
           STUDIO_NARRATION_STATUS: ${{ runner.temp }}/narration-status.txt
           STUDIO_NARRATION_PROVIDER: ${{ runner.temp }}/narration-provider.txt
           STUDIO_LOCAL_READY: ${{ steps.local_voice.outcome == 'success' && 'yes' || 'no' }}
-          NARRATOR: ${{ inputs.narrator }}
+          NARRATOR: ${{ inputs.dadi_reference == true && 'dadi' || inputs.narrator }}
+          DADI_VOICE_REFERENCE: ${{ inputs.dadi_reference == true && secrets.DADI_VOICE_REFERENCE || '' }}
           HF_HUB_OFFLINE: '1'
           HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
         run: |

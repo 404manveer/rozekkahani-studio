@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from mystery.gacrux import Session, VoiceUnavailable, validate_wav
 from mystery.independent_narration import (LocalSession, LocalUnavailable, PreparedSession,
-    direction, prepare, split_word_safe, MODEL)
+    direction, prepare, split_word_safe, MODEL, DadiMorningSession)
 from mystery.narration_cache import NarrationCache, CacheHold
 from mystery.studio_store import connect
 from mystery.tests.test_gacrux import response
@@ -135,6 +135,22 @@ class Tests(unittest.TestCase):
             self.assertTrue(self.cache.has(self.local("morning","lesson",self.cache).key(self.texts[0])))
             self.assertEqual(prepare("morning",self.story,"lesson",self.cache,local_factory=self.local),"independent")
             self.assertEqual(len(self.fake.calls),2)
+
+    def test_private_dadi_render_keeps_exact_text_and_never_caches_voice(self):
+        from mystery.independent_narration import run_track
+        with self.cache.locked():
+            session=DadiMorningSession(self.cache,Narrator(self.fake))
+            with patch.object(self.cache,"save",side_effect=AssertionError("private voice cached")):
+                run_track("morning",self.story,session,"dadi")
+            result=json.loads(self.story.read_text())
+            self.assertEqual([x["text"] for x in result["shots"]],self.texts)
+            self.assertTrue(all(x["audio"].startswith("dadi/") for x in result["shots"]))
+            self.assertEqual(session.calls,2)
+
+    def test_dadi_install_failure_does_not_change_voice(self):
+        with self.assertRaisesRegex(VoiceUnavailable,"Dadi CPU"):
+            prepare("morning",self.story,"lesson",self.cache,local_ready=False,
+                    primary="dadi",fallback_factory=lambda *a,**k:self.fail("voice switch"))
 
     def test_cooldown_fallback_hold_no_partial_story(self):
         self.store.cool("gacrux",1798487200,"HTTP 429")

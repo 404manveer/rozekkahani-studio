@@ -12,6 +12,7 @@ import time
 
 from . import studio_flow, studio_morning, studio_opening, studio_episodes, studio_rules as R, studio_repair as repair
 from .studio import LEASE, tell
+from . import studio_campaign
 from .studio_providers import Providers
 from .studio_store import Changed, connect
 from .story_studio import Hold, Unavailable
@@ -221,7 +222,10 @@ def eligible_technical_recovery(s, genre):
             and bool(repair.local_plan(s["drafts"][-1],repair.diagnose(s["drafts"][-1],genre))))
 
 
-def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, renderer_replan=False, repair_rejected=False):
+def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, renderer_replan=False, repair_rejected=False, campaign=None):
+    studio_campaign.check(campaign,genre)
+    if campaign and (reuse_ready or resume_only or renderer_replan or repair_rejected):
+        raise Hold("campaign must use its own saved story, not a reserve or recovery")
     if reuse_ready:
         chosen = select_ready(store, genre, exact_genre=resume_only)
         if chosen is not None:
@@ -238,6 +242,22 @@ def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, 
         return False
     try:
         existing = [s for s in store.find("working", "paused") if s["genre"] == genre]
+        if campaign:
+            matches=studio_campaign.matching(store,campaign)
+            if len(matches)>1:
+                raise Hold("multiple private campaign records")
+            if matches and matches[0]["status"]=="ready":
+                ready=matches[0]
+                if len(ready["parts"]) != 1:
+                    raise Hold("campaign must fit one complete reel")
+                ready_script(store,ready["id"],1,lane(genre))
+                write_selection(selection,ready["id"],lane(genre))
+                return True
+            if matches and matches[0]["status"] not in ("working","paused"):
+                tell(matches[0])
+                print("Private campaign held: existing record is not resumable.")
+                return False
+            existing=matches
         recovered=False
         if repair_rejected:
             if existing or not resume_only or reuse_ready:
@@ -257,13 +277,15 @@ def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, 
             return False
         research = ResearchStore(store.db, time.time)
         research.sync_library()
+        if campaign:
+            studio_campaign.record_research(research)
         ai = Providers(store, log=lambda *_: None)
         def guard():
             if not store.lease("studio", owner, time.time(), LEASE):
                 raise Changed("studio lease expired")
         ai.before = guard
         engine = studio_flow.Studio(store, ai, research=Research(research))
-        story = existing[0] if existing else engine.new(genre)
+        story = existing[0] if existing else (engine.new(genre,campaign=campaign) if campaign else engine.new(genre))
         if recovered:
             if eligible_protocol_recovery(story,genre):
                 story["repair_protocol_recovery"]=True
@@ -296,6 +318,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("prepare")
     p.add_argument("--genre", choices=list(R.TYPES), required=True)
+    p.add_argument("--campaign", choices=[studio_campaign.NEW_YEAR])
     p.add_argument("--selection", type=Path, help="private first-episode selection for the preview runner")
     p.add_argument("--reuse-ready", action="store_true", help="reuse a verified ready episode in this slot before writing")
     p.add_argument("--resume-only", action="store_true", help="do not create a replacement story")
@@ -319,7 +342,7 @@ def main():
     if a.command == "prepare":
         if os.getenv("STUDIO_FREE_ONLY_CONFIRMED") != "yes":
             raise Hold("free-only provider accounts must be confirmed")
-        return 0 if prepare(store, a.genre, a.selection, a.reuse_ready, a.resume_only, a.renderer_replan, a.repair_rejected) else 3
+        return 0 if prepare(store, a.genre, a.selection, a.reuse_ready, a.resume_only, a.renderer_replan, a.repair_rejected, a.campaign) else 3
     script = ready_script(store, a.story, a.part, a.slot)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with a.out.open("x", encoding="utf-8") as f:

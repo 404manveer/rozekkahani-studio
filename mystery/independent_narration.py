@@ -273,9 +273,72 @@ def run_track(slot, path, session, provider):
           flush=True)
 
 
+class DadiMorningSession:
+    """Authorized Dadi B voice for private morning render only; no voice cache."""
+    def __init__(self, cache, narrator, clock=time.monotonic):
+        self.cache,self.narrator,self.clock=cache,narrator,clock
+        self.calls,self.hits=0,0
+        self.start=clock()
+
+    def preflight(self,texts):
+        if not texts or any(not t.strip() or len(t)>CHARS for t in texts):
+            raise VoiceUnavailable("invalid Dadi narration input")
+        if self.calls+len(texts)>MAX_SEGMENTS:
+            raise VoiceUnavailable("episode exceeds private local speech segment cap")
+
+    def speak(self,text,path):
+        from .dadi_voice_preview import PROFILES
+        from narration_service.backend import check_audio
+        self.preflight([text])
+        if self.clock()-self.start>MAX_SECONDS:
+            raise VoiceUnavailable("private Dadi compute time allowance reached")
+        try:
+            self.cache.reserve_local()
+        except Exception as exc:
+            raise safe_cache_error(exc) from None
+        self.calls+=1
+        with tempfile.TemporaryDirectory() as d:
+            raw=Path(d)/"raw.wav"
+            out=Path(d)/"paced.wav"
+            try:
+                with open(os.devnull,"w") as quiet,redirect_stdout(quiet),redirect_stderr(quiet):
+                    self.narrator.synthesize(text,"warm",raw)
+                stretch(raw,out,PROFILES["B"]["tempo"])
+                check_audio(out)
+                validate_wav(out.read_bytes())
+                Path(path).write_bytes(out.read_bytes())
+            except Exception:
+                raise VoiceUnavailable("private Dadi B synthesis held; no automatic voice switch") from None
+
+
+def prepare_dadi_morning(path,cache,local_ready):
+    """Use the already approved voice and keep the reference in private temp files."""
+    if not local_ready:
+        raise VoiceUnavailable("private Dadi CPU installation unavailable")
+    from .dadi_voice_preview import decode_reference, PROFILES
+    from .narrator_direction_preview import ProfileBackend
+    from narration_service.backend import ChatterboxCPU, Narrator
+    with tempfile.TemporaryDirectory() as d:
+        try:
+            ref=decode_reference(os.environ.pop("DADI_VOICE_REFERENCE",""),Path(d))
+            with open(os.devnull,"w") as quiet,redirect_stdout(quiet),redirect_stderr(quiet):
+                shared=ChatterboxCPU()
+                shared.model.prepare_conditionals(str(ref),exaggeration=PROFILES["B"]["exaggeration"])
+            ref.unlink()
+            session=DadiMorningSession(cache,Narrator(ProfileBackend(shared,PROFILES["B"])))
+        except Exception:
+            raise VoiceUnavailable("private Dadi reference or model held; no automatic voice switch") from None
+        run_track("morning",path,session,"dadi")
+    return "dadi"
+
+
 def prepare(slot, path, genre, cache, local_ready=True, primary="independent",
             local_factory=LocalSession, fallback_factory=Session):
     # Success is atomic at the track level. Never mix local and fallback voices.
+    if primary == "dadi":
+        if slot != "morning":
+            raise VoiceUnavailable("private Dadi renderer trial is morning only")
+        return prepare_dadi_morning(path,cache,local_ready)
     if primary == "independent":
         try:
             if not local_ready:
@@ -299,7 +362,7 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("slot",choices=["morning","evening"])
     parser.add_argument("path",type=Path)
-    parser.add_argument("--primary",choices=["independent","gacrux"],default="independent")
+    parser.add_argument("--primary",choices=["independent","gacrux","dadi"],default="independent")
     parser.add_argument("--metadata",type=Path)
     a=parser.parse_args()
     try:

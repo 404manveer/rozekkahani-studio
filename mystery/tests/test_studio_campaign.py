@@ -1,0 +1,49 @@
+"""Structural tests only, no sample stories."""
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock,patch
+from mystery import studio_campaign as C,studio_preview as P
+from mystery.studio_store import connect
+from mystery.story_studio import Hold
+from research_engine.store import Research
+
+class CampaignTests(unittest.TestCase):
+    def test_seasonal_campaign_scoped_and_metadata_idempotent(self):
+        db=connect(":memory:")
+        rs=Research(db.db,lambda:1798761600)
+        C.record_research(rs)
+        C.record_research(rs)
+        notes=rs.notes("rule_idea",genre="motivation")
+        self.assertEqual(len(notes),len(C.RESEARCH))
+        self.assertTrue(all(n["origin"]=="ai" for n in notes))
+        self.assertFalse(rs.refs("approved"))
+        self.assertEqual(C.brief({}),"")
+        self.assertIn("NEW YEAR SPECIAL",C.brief({"campaign":C.NEW_YEAR}))
+        with self.assertRaises(Hold):
+            C.check(C.NEW_YEAR,"horror")
+        with self.assertRaises(Hold):
+            P.prepare(db,"motivation",reuse_ready=True,campaign=C.NEW_YEAR)
+
+    def test_campaign_reuses_only_its_own_ready_record(self):
+        db=Mock()
+        db.lease.return_value=True
+        row={"id":"mot-test","genre":"motivation","campaign":C.NEW_YEAR,
+             "status":"ready","parts":[{}]}
+        db.find.side_effect=lambda *states: [row,{"id":"mot-other","genre":"motivation","status":"ready"}] if "ready" in states else []
+        with tempfile.TemporaryDirectory() as d,patch.object(P,"ready_script") as ready:
+            out=Path(d)/"selection"
+            self.assertTrue(P.prepare(db,"motivation",out,campaign=C.NEW_YEAR))
+            self.assertEqual(out.read_text(),"mot-test\nmorning\n")
+            ready.assert_called_once_with(db,"mot-test",1,"morning")
+
+    def test_campaign_rejects_multi_episode_ready(self):
+        db=Mock()
+        db.lease.return_value=True
+        db.find.side_effect=lambda *states: [{"genre":"motivation","campaign":C.NEW_YEAR,"status":"ready","parts":[{},{}]}] if "ready" in states else []
+        with self.assertRaises(Hold):
+            P.prepare(db,"motivation",campaign=C.NEW_YEAR)
+        db.unlease.assert_called_once()
+
+if __name__=="__main__":
+    unittest.main()
