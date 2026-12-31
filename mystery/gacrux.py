@@ -171,17 +171,17 @@ class Session:
         Path(path).write_bytes(raw)
 
 
-def prepare_morning(path, session=None):
+def prepare_morning(path, session=None, provider="gacrux"):
     """Attach measured external clips after every utterance succeeds."""
     path = Path(path)
     story = json.loads(path.read_text(encoding="utf-8"))
     shots = story["shots"]
     speech = session or Session("morning")
     speech.preflight([s["text"] for s in shots])
-    directory = path.parent / "gacrux"
+    directory = path.parent / provider
     directory.mkdir(exist_ok=True)
     for i, shot in enumerate(shots):
-        audio = directory / f"gacrux-{i:02d}.wav"
+        audio = directory / f"{provider}-{i:02d}.wav"
         speech.speak(shot["text"], audio)
         shot["audio"] = audio.relative_to(path.parent).as_posix()
     # Same duration equation as the current make.py renderer. Hold before pictures.
@@ -189,7 +189,7 @@ def prepare_morning(path, session=None):
              for i, shot in enumerate(shots)]
     if sum(spans) - .9 * (len(spans)-1) > float(story.get("max_seconds",90)):
         raise VoiceUnavailable("measured narration exceeds the renderer duration; keep the approved story and adjust episode planning")
-    print(f"Narration ready: {len(shots)} clips; {speech.calls} requests; {speech.hits} checkpoint hits")
+    print(f"Narration ready: {len(shots)} clips; provider={provider}; {speech.calls} new segments; {speech.hits} checkpoint hits")
     # All voiced shots have audio, and must never fall back to another TTS engine.
     story["tts"] = "none"
     tmp = path.with_suffix(".tmp")

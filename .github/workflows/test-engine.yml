@@ -22,7 +22,7 @@ on:
       narrator:
         description: "Narrator (Gacrux uses confirmed free Gemini speech)"
         type: choice
-        options: [kokoro, gacrux]
+        options: [kokoro, gacrux, independent]
         default: kokoro
 
   workflow_call:
@@ -86,9 +86,35 @@ jobs:
           mkdir -p out
           python3 engine_patch/to_story_json.py "$STORY_FILE" . out/story.json kokoro
 
+      - uses: actions/setup-python@v5
+        if: inputs.narrator == 'independent'
+        with:
+          python-version: '3.11'
+      - name: Install independent CPU narrator (isolated environment)
+        id: local_voice
+        if: inputs.narrator == 'independent'
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          BOT_TOKEN: ''
+          CHAT_ID: ''
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+          HF_HUB_DISABLE_TELEMETRY: '1'
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+          python -m venv "$RUNNER_TEMP/local-tts"
+          V="$RUNNER_TEMP/local-tts/bin/python"
+          "$V" -m pip install --no-cache-dir -c narration_service/constraints.txt torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          "$V" -m pip install --no-cache-dir -c narration_service/constraints.txt -r narration_service/requirements.txt jsonschema
+          "$V" -m narration_service.download
+      - uses: actions/setup-python@v5
+        if: inputs.narrator == 'independent'
+        with:
+          python-version: '3.13'
+
       - name: Prepare selected narrator
         id: narration
-        if: inputs.pictures == 'cloudflare' && inputs.narrator == 'gacrux'
+        if: inputs.pictures == 'cloudflare' && (inputs.narrator == 'gacrux' || inputs.narrator == 'independent')
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           VOICE_FREE_TIER_CONFIRMED: 'yes'
@@ -99,9 +125,16 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           STUDIO_NARRATION_SCOPE: ${{ inputs.story }}:${{ inputs.part }}
           STUDIO_NARRATION_STATUS: ${{ runner.temp }}/narration-status.txt
+          STUDIO_NARRATION_PROVIDER: ${{ runner.temp }}/narration-provider.txt
+          STUDIO_LOCAL_READY: ${{ steps.local_voice.outcome == 'success' && 'yes' || 'no' }}
+          NARRATOR: ${{ inputs.narrator }}
+          HF_HUB_OFFLINE: '1'
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
         run: |
           umask 077
-          python -m mystery.gacrux out/story.json
+          V=python
+          if [ "$STUDIO_LOCAL_READY" = yes ]; then V="$RUNNER_TEMP/local-tts/bin/python"; fi
+          "$V" -m mystery.independent_narration morning out/story.json --metadata "$RUNNER_TEMP/seo-source.json" --primary "$NARRATOR"
 
       - uses: actions/setup-node@v4
         with:
@@ -232,9 +265,11 @@ jobs:
           if [ -f out/final.mp4 ] && [ -f out/final.mp4.report.json ]; then
             ffmpeg -y -loglevel error -i out/final.mp4 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 27 -maxrate 3000k -bufsize 6000k -c:a aac -b:a 96k -movflags +faststart out/preview.mp4
             SUMMARY=$(jq -r '"mode: \(.mode), \(.duration)s, ok: \(.ok)\nanimated shots: \([.shots[]|select(.mode=="animated")]|length) of \(.shots|length)\ntime: \(.timing.total_s)s (render \(.timing.render_s)s)\nfailed shots: \([.shots[]|select(.fails|length>0)|"#\(.shot+1) "+(.fails|join("; "))]|join(" | "))"' out/final.mp4.report.json)
+            NARRATOR_USED=kokoro
+            if [ -s "$RUNNER_TEMP/narration-provider.txt" ]; then NARRATOR_USED=$(cat "$RUNNER_TEMP/narration-provider.txt"); fi
             curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" \
               -F "chat_id=${CHAT_ID}" -F "video=@out/preview.mp4" -F "supports_streaming=true" -F "width=720" -F "height=1280" \
-              --form-string "caption=🧪 Engine test (not posted)" > "$RUNNER_TEMP/telegram.json"
+              --form-string "caption=🧪 Engine test (not posted). Narrator: $NARRATOR_USED" > "$RUNNER_TEMP/telegram.json"
             jq -e .ok "$RUNNER_TEMP/telegram.json" >/dev/null
             curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" \
               -F "chat_id=${CHAT_ID}" -F "document=@out/final.mp4.report.json" --form-string "caption=${SUMMARY:0:900}" > /dev/null
@@ -288,4 +323,4 @@ jobs:
 
       - name: Delete private render files
         if: always()
-        run: rm -rf out payload.json "$RUNNER_TEMP/narration-status.txt" "$RUNNER_TEMP/seo-source.json" "$RUNNER_TEMP/story.txt" "$RUNNER_TEMP/telegram.json"
+        run: rm -rf out payload.json "$RUNNER_TEMP/narration-status.txt" "$RUNNER_TEMP/narration-provider.txt" "$RUNNER_TEMP/seo-source.json" "$RUNNER_TEMP/story.txt" "$RUNNER_TEMP/telegram.json"

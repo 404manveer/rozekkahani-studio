@@ -2,7 +2,7 @@ name: Story Studio offline regression
 on:
   push:
     branches: [main, story-style, experiment/shared-story-studio]
-    paths: [.github/workflows/story-studio-regression.yml, 'mystery/studio*', 'mystery/*.py', 'mystery/tests/**', 'research_engine/**', 'director/**', 'engine_patch/**', '.github/workflows/**', deploy/worker-next.js, 'tests/**']
+    paths: [.github/workflows/story-studio-regression.yml, 'mystery/studio*', 'mystery/*.py', 'mystery/tests/**', 'narration_service/**', 'research_engine/**', 'director/**', 'engine_patch/**', '.github/workflows/**', deploy/worker-next.js, 'tests/**']
   pull_request:
     branches: [main]
 permissions:
@@ -30,6 +30,7 @@ jobs:
           python -m pip install -q pytest jsonschema requests -r mystery/requirements.txt
       - name: Evening tests
         run: |
+          python -m unittest narration_service.test_backend -v
           python -m pytest mystery/tests research_engine/tests -q
           node --no-warnings tests/test_worker_research.mjs
       - name: General tests

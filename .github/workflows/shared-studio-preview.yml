@@ -108,7 +108,7 @@ jobs:
       pictures: cloudflare
       story: ${{ needs.prepare.outputs.story }}
       part: '1'
-      narrator: gacrux
+      narrator: independent
     secrets: inherit
 
   evening:
@@ -118,7 +118,7 @@ jobs:
     with:
       story: ${{ needs.prepare.outputs.story }}
       part: '1'
-      narrator: gacrux
+      narrator: independent
     secrets: inherit
 
   voice-comparison:

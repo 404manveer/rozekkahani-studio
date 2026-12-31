@@ -1,0 +1,2 @@
+# Initial CPU benchmark, exact package release; model snapshot pin required before production.
+chatterbox-tts==0.1.7

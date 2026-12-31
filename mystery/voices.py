@@ -7,6 +7,14 @@ from scipy.signal import resample
 V=dict(narrator=("hm_omega",1.13,1.0),man=("hm_psi",1.12,1.0),old_man=("hm_omega",1.05,.88),woman=("hf_alpha",1.10,1.0),old_woman=("hf_beta",1.0,.92),girl=("hf_beta",1.08,1.16),boy=("hf_alpha",1.08,1.13),ghost_child=("hf_beta",.92,1.08),white_lady=("hf_alpha",.9,.8))
 def main(story,out):
     mode = os.environ.get("STUDIO_PREVIEW_NARRATOR", "kokoro")
+    if mode == "prepared":
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        from mystery.independent_narration import PreparedSession
+        from mystery.gacrux import VoiceUnavailable, report_failure
+        try:
+            return render_voices(story, out, PreparedSession(story))
+        except VoiceUnavailable as exc:
+            raise SystemExit(report_failure(exc)) from None
     if mode == "gacrux":
         sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         from mystery.gacrux import private_session, VoiceUnavailable, report_failure

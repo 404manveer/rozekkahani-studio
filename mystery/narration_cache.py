@@ -77,6 +77,19 @@ class NarrationCache:
         except (ValueError, KeyError, TypeError):
             raise CacheHold("private audio checkpoint is corrupt; held for inspection") from None
 
+    def reserve_local(self):
+        """Local CPU work has no Gemini quota or provider cooldown."""
+        self.ensure_capacity()
+        if not self.store.reserve("local-tts", self.clock(), {"calls": 64}, 0, 0, 0):
+            raise CacheHold("private daily local speech segment allowance reached")
+
+    def ensure_capacity(self):
+        if not self.store.lease(LEASE, self.owner, self.clock(), 3600):
+            raise CacheHold("narration lease lost")
+        rows, _ = self.store.db.run("SELECT COALESCE(SUM(LENGTH(data)),0) AS used FROM narration_chunks")
+        if int(rows[0]["used"]) + MAX_CLIP*2 > MAX_BYTES:
+            raise CacheHold("private narration storage cap reached")
+
     def reserve(self):
         now = self.clock()
         if not self.store.lease(LEASE, self.owner, now, 3600):

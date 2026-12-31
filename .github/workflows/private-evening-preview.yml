@@ -49,9 +49,56 @@ jobs:
           STORY: ${{ inputs.story }}
           PART: ${{ inputs.part }}
         run: python -m mystery.studio_preview export --slot evening --story "$STORY" --part "$PART" --out out/story.json
+      - uses: actions/setup-python@v5
+        if: inputs.narrator == 'independent'
+        with:
+          python-version: '3.11'
+      - name: Install independent CPU narrator (isolated environment)
+        id: local_voice
+        if: inputs.narrator == 'independent'
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          BOT_TOKEN: ''
+          CHAT_ID: ''
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+          HF_HUB_DISABLE_TELEMETRY: '1'
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+          python -m venv "$RUNNER_TEMP/local-tts"
+          V="$RUNNER_TEMP/local-tts/bin/python"
+          "$V" -m pip install --no-cache-dir -c narration_service/constraints.txt torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          "$V" -m pip install --no-cache-dir -c narration_service/constraints.txt -r narration_service/requirements.txt jsonschema
+          "$V" -m narration_service.download
+      - uses: actions/setup-python@v5
+        if: inputs.narrator == 'independent'
+        with:
+          python-version: '3.13'
+      - name: Prepare evening narrator before render
+        if: inputs.narrator == 'independent' || inputs.narrator == 'gacrux'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VOICE_FREE_TIER_CONFIRMED: 'yes'
+          STUDIO_GACRUX_MAX_CALLS: ${{ vars.STUDIO_GACRUX_MAX_CALLS || '16' }}
+          STUDIO_GACRUX_DAILY_CALLS: ${{ vars.STUDIO_GACRUX_DAILY_CALLS || '16' }}
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          STUDIO_NARRATION_SCOPE: ${{ inputs.story }}:${{ inputs.part }}
+          STUDIO_NARRATION_STATUS: ${{ runner.temp }}/narration-status.txt
+          STUDIO_NARRATION_PROVIDER: ${{ runner.temp }}/narration-provider.txt
+          STUDIO_LOCAL_READY: ${{ steps.local_voice.outcome == 'success' && 'yes' || 'no' }}
+          NARRATOR: ${{ inputs.narrator }}
+          HF_HUB_OFFLINE: '1'
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+        run: |
+          umask 077
+          V=python
+          if [ "$STUDIO_LOCAL_READY" = yes ]; then V="$RUNNER_TEMP/local-tts/bin/python"; fi
+          "$V" -m mystery.independent_narration evening out/story.json --primary "$NARRATOR"
       - name: Render and check real video
         env:
-          STUDIO_PREVIEW_NARRATOR: ${{ inputs.narrator }}
+          STUDIO_PREVIEW_NARRATOR: ${{ inputs.narrator == 'kokoro' && 'kokoro' || 'prepared' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           VOICE_FREE_TIER_CONFIRMED: 'yes'
           STUDIO_GACRUX_MAX_CALLS: ${{ vars.STUDIO_GACRUX_MAX_CALLS || '16' }}
@@ -78,7 +125,9 @@ jobs:
           QA: ${{ steps.qa.outcome }}
         run: |
           ffmpeg -y -loglevel error -i out/final.mp4 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 26 -maxrate 3500k -bufsize 7000k -c:a aac -b:a 96k -movflags +faststart out/preview.mp4
-          curl -sS --fail-with-body --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" -F "chat_id=${CHAT_ID}" -F "video=@out/preview.mp4" -F "supports_streaming=true" --form-string "caption=Private evening sample (not posted). QA: $QA. Please judge hook, narration, movement and story." > "$RUNNER_TEMP/telegram.json"
+          NARRATOR_USED=kokoro
+          if [ -s "$RUNNER_TEMP/narration-provider.txt" ]; then NARRATOR_USED=$(cat "$RUNNER_TEMP/narration-provider.txt"); fi
+          curl -sS --fail-with-body --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" -F "chat_id=${CHAT_ID}" -F "video=@out/preview.mp4" -F "supports_streaming=true" --form-string "caption=Private evening sample (not posted). Narrator: $NARRATOR_USED. QA: $QA. Please judge hook, narration, movement and story." > "$RUNNER_TEMP/telegram.json"
           jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
           if [ -f out/qa.txt ]; then
             curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F "chat_id=${CHAT_ID}" -F "document=@out/qa.txt" > "$RUNNER_TEMP/telegram.json"
@@ -119,4 +168,4 @@ jobs:
 
       - name: Clean private files
         if: always()
-        run: rm -rf out "$RUNNER_TEMP/narration-status.txt" "$RUNNER_TEMP/telegram.json"
+        run: rm -rf out "$RUNNER_TEMP/narration-status.txt" "$RUNNER_TEMP/narration-provider.txt" "$RUNNER_TEMP/telegram.json"
