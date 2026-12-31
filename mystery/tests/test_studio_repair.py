@@ -131,3 +131,8 @@ def test_bad_local_patch_stops_and_keeps_old_draft(monkeypatch,tmp_path):
         w.studio.do_repair(s)
     assert len(s["drafts"])==1 and s["hold_kind"]=="repair"
     assert s["repair_history"][0]["outcome"]=="rolled_back" and len(w.calls)==1
+
+def test_repair_diagnostics_classify_only_fixed_codes():
+    assert preview.safe_visual_failure("repair did not reduce code defects without regression")=="REPAIR_NO_PROGRESS"
+    assert preview.safe_visual_failure("repair did not reduce code defects without regression PRIVATE")=="UNCLASSIFIED"
+    assert preview.safe_visual_failure("repair base does not match the current draft")=="REPAIR_BASE"

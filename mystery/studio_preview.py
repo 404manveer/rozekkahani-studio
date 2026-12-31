@@ -100,6 +100,20 @@ MORNING_FAILURES = {
     "vary the shot framing": "SHOT_FRAMING",
     "invalid single-line visual field": "VISUAL_FIELD",
     "no usable JSON": "JSON",
+    "Groq answer incomplete": "REPAIR_INCOMPLETE",
+    "repair base does not match the current draft": "REPAIR_BASE",
+    "repair tried to change a prohibited field": "REPAIR_FIELD",
+    "invalid sentence patch shape": "REPAIR_SENTENCE_FORM",
+    "sentence patch is outside scope or duplicated": "REPAIR_SENTENCE_SCOPE",
+    "whole staging replacement is outside scope": "REPAIR_STAGE_SCOPE",
+    "invalid staging replacement fields": "REPAIR_STAGE_FIELDS",
+    "invalid staging patch shape": "REPAIR_STAGE_FORM",
+    "staging patch is outside scope or duplicated": "REPAIR_STAGE_SCOPE",
+    "invalid staging row fields": "REPAIR_STAGE_FIELDS",
+    "repair changed nothing": "REPAIR_NO_CHANGE",
+    "editorial patch introduced or worsened a code defect": "REPAIR_REGRESSION",
+    "repair did not reduce code defects without regression": "REPAIR_NO_PROGRESS",
+
 }
 
 
@@ -143,6 +157,9 @@ def diagnostic(store, genre, now, ai, out=print):
                 ts = datetime.fromtimestamp(until, timezone(timedelta(hours=5, minutes=30)))
                 out("Next eligible: " + ts.isoformat(timespec="minutes") +
                     (" (cooldown active)" if until > now else " (cooldown elapsed)"))
+        for row in (target.get("repair_history") or [])[-4:]:
+            out("Repair outcome: " + known(row.get("mode"), {"deterministic","local","editorial_local","connected"})
+                + " / " + known(row.get("outcome"), {"accepted","rolled_back","interrupted","attempted"}))
         for f in (target.get("fallbacks") or [])[-8:]:
             provider = str(f.get("provider", "")).split("/", 1)[0]
             out("Previous provider outcome: " + known(provider, PROVIDERS)

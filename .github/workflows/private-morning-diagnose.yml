@@ -18,7 +18,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: python -m mystery.studio_preview diagnose --genre lesson
+      - run: |
+          case "$(cat .github/private-morning-diagnose.request)" in
+            emotional) genre=emotional ;;
+            *) genre=lesson ;;
+          esac
+          python -m mystery.studio_preview diagnose --genre "$genre"
         env:
           STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
           STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
