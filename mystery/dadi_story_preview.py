@@ -12,10 +12,29 @@ from .narrator_direction_preview import ProfileBackend
 from .connected_voice_preview import concatenate, verify as verify_connected, words
 from .independent_narration import stretch, validate_wav
 from .narration_timing import trim_edges
+from .narration_cleanup import clean
 
 # Shorter inference groups reduce risk of model truncation without changing prose.
 MAX_CHARS=160
 MAX_GROUPS=16
+
+
+def performance_profile(text,index,total,performance="B"):
+    """Small, reversible performance choices; no text edits or inferred emotion labels."""
+    base=dict(PROFILES["B"])
+    if performance=="B":
+        return base
+    if performance!="B-plus":
+        raise ReferenceError("INVALID_DADI_PERFORMANCE")
+    # Punctuation is a delivery cue, not proof of the character's feelings.
+    if "?" in text:
+        return dict(base,label="Curious Dadi",exaggeration=.65,cfg=.33,tempo=.84)
+    if "!" in text:
+        return dict(base,label="Expressive Dadi",exaggeration=.67,cfg=.33,tempo=.86)
+    if index==total-1:
+        return dict(base,label="Reflective Dadi",exaggeration=.64,cfg=.34,tempo=.84)
+    return dict(base,label="Gentle Dadi",exaggeration=.62,cfg=.35,tempo=.86)
+
 
 
 def spoken_groups(lines):
@@ -66,7 +85,16 @@ def summarize_asr(report):
     return report
 
 
-def generate(root):
+def clean_beat(source, target):
+    """Check and process the actual audio that will be concatenated and transcribed."""
+    from narration_service.backend import check_audio
+    meta = clean(source,target)
+    check_audio(target)
+    validate_wav(target.read_bytes())
+    return meta
+
+
+def generate(root,performance="B"):
     from .studio_store import connect
     from .studio_preview import select_ready, ready_script
     from .narration_cache import private_cache
@@ -75,7 +103,7 @@ def generate(root):
         raise ReferenceError("PRIVATE_STORE_CONFIG")
     root.mkdir(mode=0o700,parents=True,exist_ok=True)
     ref=decode_reference(os.environ.pop("DADI_VOICE_REFERENCE",""),root)
-    p=PROFILES["B"]
+    p=performance_profile("",0,2,performance)
     try:
         store=connect()
         selected=select_ready(store,"lesson",exact_genre=True)
@@ -89,28 +117,33 @@ def generate(root):
         cache=private_cache()
         started=time.monotonic()
         paths=[]
+        cleanup_reports=[]
+        directions=[]
         with cache.locked():
             with open(os.devnull,"w") as quiet,redirect_stdout(quiet),redirect_stderr(quiet):
                 shared=ChatterboxCPU()
                 shared.model.prepare_conditionals(str(ref),exaggeration=p["exaggeration"])
-                narrator=Narrator(ProfileBackend(shared,p))
+
             ref.unlink(missing_ok=True)
-            print("Private approved Dadi B conditioning completed.")
+            print("Private approved Dadi reference conditioning completed.")
             for i,text in enumerate(groups):
                 if time.monotonic()-started>35*60:
                     raise ReferenceError("FULL_NARRATION_TIME_CAP")
                 cache.reserve_local()
+                direction=performance_profile(text,i,len(groups),performance)
+                directions.append(direction)
+                narrator=Narrator(ProfileBackend(shared,direction))
                 raw=root/"current.raw.wav"
                 temp=root/"current.partial.wav"
                 output=root/f"beat-{i:02}.wav"
                 try:
                     with open(os.devnull,"w") as quiet,redirect_stdout(quiet),redirect_stderr(quiet):
                         narrator.synthesize(text,"warm",raw)
-                    stretch(raw,temp,p["tempo"])
+                    stretch(raw,temp,direction["tempo"])
                     trim_edges(temp)
                     check_audio(temp)
                     validate_wav(temp.read_bytes())
-                    temp.replace(output)
+                    cleanup_reports.append(clean_beat(temp,output))
                     paths.append(output)
                 finally:
                     raw.unlink(missing_ok=True)
@@ -118,9 +151,10 @@ def generate(root):
             spans=concatenate(paths,root/"full.partial.wav")
             manifest={"story_id":story_id,"part":1,"original_shots":len(lines),
                       "connected_beats":len(groups),"duration_seconds":spans[-1]["end"],
-                      "profile":"B","voice":"owner-selected authorized Dadi reference","direction":p,
+                      "profile":performance,"voice":"owner-selected authorized Dadi reference","direction":directions,
                       "intended_word_count":len(words(" ".join(groups))),
                       "intended_words_per_minute":round(len(words(" ".join(groups)))*60/spans[-1]["end"]),
+                      "cleanup":cleanup_reports,
                       "beats":[dict(span,text=group,clip=path.name)
                                for span,group,path in zip(spans,groups,paths)]}
             save_manifest(root,manifest)
@@ -144,12 +178,13 @@ def main():
     p.add_argument("mode",choices=["check","generate","verify"])
     p.add_argument("root",type=Path)
     p.add_argument("--model",type=Path)
+    p.add_argument("--performance",choices=["B","B-plus"],default="B")
     a=p.parse_args()
     try:
         if a.mode=="check":
             reference_preflight(a.root)
         elif a.mode=="generate":
-            generate(a.root)
+            generate(a.root,a.performance)
         else:
             verify(a.root,a.model)
     except Exception as exc:

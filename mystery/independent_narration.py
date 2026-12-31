@@ -228,11 +228,49 @@ class PreparedSession:
         Path(path).write_bytes(self.raw(text))
 
 
+class CleanedSession:
+    """Clean private render copies only; leave raw provider checkpoints reusable."""
+    def __init__(self, session):
+        self.session = session
+        self.reports = []
+
+    @property
+    def calls(self):
+        return self.session.calls
+
+    @property
+    def hits(self):
+        return self.session.hits
+
+    def preflight(self, texts):
+        return self.session.preflight(texts)
+
+    def speak(self, text, path):
+        from .narration_cleanup import clean
+        path = Path(path)
+        with tempfile.TemporaryDirectory(dir=path.parent) as d:
+            raw = Path(d)/"raw.wav"
+            cooked = Path(d)/"clean.wav"
+            self.session.speak(text, raw)
+            try:
+                report = clean(raw, cooked)
+                validate_wav(cooked.read_bytes())
+            except Exception:
+                # This is not a provider failure: do not spend quota on fallback.
+                raise VoiceUnavailable("private narration cleanup held; cached audio preserved") from None
+            cooked.replace(path)
+            self.reports.append(report)
+
+
 def run_track(slot, path, session, provider):
+    session = CleanedSession(session)
     if slot == "morning":
         prepare_morning(path, session, provider=provider)
     else:
         prepare_evening(path, session, provider)
+    print(f"Narration cleanup: {len(session.reports)} clips processed; "
+          f"{sum(r['tail_status']=='REVIEW_TAIL' for r in session.reports)} endings need listening.",
+          flush=True)
 
 
 def prepare(slot, path, genre, cache, local_ready=True, primary="independent",

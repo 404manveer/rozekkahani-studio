@@ -1,4 +1,9 @@
 import json
+import array
+import math
+import wave
+import io
+import base64
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,6 +19,29 @@ from narration_service.backend import Narrator
 from narration_service.test_backend import Fake
 
 
+def tone(amplitude=2000):
+    return array.array("h", (round(amplitude*math.sin(2*math.pi*220*i/24000))
+                            for i in range(24000))).tobytes()
+
+
+class ToneFake(Fake):
+    def generate(self, text, mode, path):
+        self.calls.append((text,mode))
+        with wave.open(str(path),"wb") as w:
+            w.setparams((1,2,24000,0,"NONE","not compressed"))
+            w.writeframes(tone())
+
+
+def tone_response():
+    result=json.load(response())
+    f=io.BytesIO()
+    with wave.open(f,"wb") as w:
+        w.setparams((1,2,24000,0,"NONE","not compressed"))
+        w.writeframes(tone())
+    result["steps"][0]["content"][0]["data"]=base64.b64encode(f.getvalue()).decode()
+    return io.BytesIO(json.dumps(result).encode())
+
+
 class Tests(unittest.TestCase):
     def setUp(self):
         tmp=tempfile.TemporaryDirectory()
@@ -25,13 +53,13 @@ class Tests(unittest.TestCase):
         self.texts=["कृपया सुनिए।","ज़रा ठहरिए।"]
         self.original={"tts":"kokoro","shots":[{"text":t} for t in self.texts]}
         self.story.write_text(json.dumps(self.original))
-        self.fake=Fake()
+        self.fake=ToneFake()
         self.local=lambda s,g,c: LocalSession(s,g,c,factory=lambda:Narrator(self.fake))
         self.env=patch.dict("os.environ",{"GEMINI_API_KEY":"test","VOICE_FREE_TIER_CONFIRMED":"yes"})
         self.env.start();self.addCleanup(self.env.stop)
 
     def fallback(self,*a,**k):
-        return Session(*a,opener=lambda *_a,**_k:response(),**k)
+        return Session(*a,opener=lambda *_a,**_k:tone_response(),**k)
 
     def test_exact_split_and_profile(self):
         t=" ".join(["कृपया सुनिए।"]*40)
@@ -96,6 +124,17 @@ class Tests(unittest.TestCase):
         with self.assertRaisesRegex(VoiceUnavailable,"does not match"):
             ready.raw(self.texts[1])
         self.assertEqual(self.fake.calls,[(self.texts[0],"suspense")])
+
+    def test_cleanup_failure_holds_and_reuses_cached_source(self):
+        with self.cache.locked():
+            with patch("mystery.narration_cleanup.clean",side_effect=ValueError("bad filter")):
+                with self.assertRaisesRegex(VoiceUnavailable,"cleanup held"):
+                    prepare("morning",self.story,"lesson",self.cache,local_factory=self.local,
+                            fallback_factory=lambda *a,**k:self.fail("cleanup failure triggered fallback"))
+            self.assertEqual(json.loads(self.story.read_text()),self.original)
+            self.assertTrue(self.cache.has(self.local("morning","lesson",self.cache).key(self.texts[0])))
+            self.assertEqual(prepare("morning",self.story,"lesson",self.cache,local_factory=self.local),"independent")
+            self.assertEqual(len(self.fake.calls),2)
 
     def test_cooldown_fallback_hold_no_partial_story(self):
         self.store.cool("gacrux",1798487200,"HTTP 429")

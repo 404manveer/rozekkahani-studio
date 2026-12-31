@@ -1,6 +1,12 @@
 name: Private Dadi full episode narration
 on:
   workflow_dispatch:
+    inputs:
+      performance:
+        description: Private Dadi performance (B is the approved baseline)
+        type: choice
+        default: B-plus
+        options: [B, B-plus]
   push:
     branches: [experiment/shared-story-studio]
     paths: [.github/workflows/private-dadi-full-narration.yml]
@@ -24,7 +30,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Offline audio contract checks
-        run: python -m unittest discover -s mystery/tests -p test_dadi_story_preview.py -v
+        run: python -m unittest mystery.tests.test_dadi_story_preview -v
       - name: Validate private reference before model install
         id: reference
         env:
@@ -42,7 +48,7 @@ jobs:
           "$V" -m pip install --no-cache-dir -c narration_service/constraints.txt torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           "$V" -m pip install --no-cache-dir -c narration_service/constraints.txt -r narration_service/requirements.txt jsonschema
           "$V" -m narration_service.download
-      - name: Generate complete approved episode in Dadi B voice
+      - name: Generate complete approved episode with selected Dadi performance
         id: speech
         timeout-minutes: 40
         env:
@@ -51,9 +57,10 @@ jobs:
           STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           HF_HUB_OFFLINE: '1'
+          DADI_PERFORMANCE: ${{ inputs.performance || 'B-plus' }}
         run: |
           umask 077
-          "$RUNNER_TEMP/local-tts/bin/python" -m mystery.dadi_story_preview generate "$RUNNER_TEMP/dadi-full"
+          "$RUNNER_TEMP/local-tts/bin/python" -m mystery.dadi_story_preview generate "$RUNNER_TEMP/dadi-full" --performance "$DADI_PERFORMANCE"
       - name: Independent local Hindi ASR
         id: asr
         continue-on-error: true
@@ -100,7 +107,9 @@ jobs:
           fi
           STATUS=$(jq -r '.status' "$P/report.json")
           case "$STATUS" in ASR_REVIEW_REQUIRED|ASR_UNVERIFIED|OWNER_LISTENING_REQUIRED) ;; *) STATUS=ASR_UNVERIFIED ;; esac
-          send sendDocument -F "document=@$P/full.wav" --form-string "caption=Private complete approved episode — Dadi B. $STATUS. Please listen for missing words, voice identity, pacing and emotion. No images or public post."
+          PROFILE=$(jq -r '.profile' "$P/manifest.json")
+          case "$PROFILE" in B|B-plus) ;; *) exit 1 ;; esac
+          send sendDocument -F "document=@$P/full.wav" --form-string "caption=Private complete approved episode — Dadi $PROFILE, noise-reduced. $STATUS. Please listen for missing words, voice identity, pacing and emotion. No images or public post."
           echo "Telegram accepted Dadi full narration"
           send sendDocument -F "document=@$P/report.json" --form-string "caption=Private full narration report. Hindi ASR discrepancies are advisory. Owner approval required."
           echo "Telegram accepted full narration report"
