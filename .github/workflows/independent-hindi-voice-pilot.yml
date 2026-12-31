@@ -1,0 +1,50 @@
+name: Independent Hindi narrator pilot
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/own-hindi-tts]
+    paths: [.github/workflows/independent-hindi-voice-pilot.yml]
+permissions:
+  contents: read
+concurrency:
+  group: independent-hindi-voice-pilot
+  cancel-in-progress: false
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Offline contract checks
+        run: python -m unittest narration_service.test_backend -v
+      - name: Install CPU inference dependencies
+        run: |
+          python -m pip install --no-cache-dir torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --no-cache-dir -r narration_service/requirements.txt
+      - name: Generate two independent Hindi narration samples
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/independent-voice"
+          timeout 25m python -m narration_service --out "$RUNNER_TEMP/independent-voice"
+      - name: Deliver private voice samples to owner
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          for mode in warm suspense; do
+            curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F "chat_id=${CHAT_ID}" -F "document=@$RUNNER_TEMP/independent-voice/$mode.wav" --form-string "caption=Independent Hindi narrator — $mode. Local CPU inference, same words in both samples, stock voice. Private pilot, not production. Please judge pronunciation, warmth and naturalness." > "$RUNNER_TEMP/independent-voice/telegram.json"
+            jq -e '.ok == true' "$RUNNER_TEMP/independent-voice/telegram.json" >/dev/null
+            echo "Telegram accepted $mode sample"
+          done
+      - name: Clean private audio
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/independent-voice"

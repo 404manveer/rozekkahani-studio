@@ -6,6 +6,8 @@ Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, th
 
 ## Where we are now (31 Dec 2026)
 
+**Independent Hindi TTS experiment (separate branch only):** `experiment/own-hindi-tts` adds a local CPU speech pilot (`narration_service/`), with Chatterbox Multilingual 0.1.7, no paid TTS API and two owner-only Telegram voice samples. Three offline contract tests passed; model inference, voice quality, real-time speed and Telegram delivery still require the live pilot. No production workflow, Gacrux route, D1 data or posting controls changed. A stock voice must be approved and a model snapshot pinned before integration. See [pilot instructions](narration_service/README.md).
+
 - **No posting until the new story and script setup works** (owner). The owner turns the two Telegram switches off (`/autopilot off`, `/evening off`); the code does not do this by itself.
 - **The repository holds code and rules only.** No stories, scripts or story data. Stories and saved characters live in the private database (Cloudflare D1).
 - **Story style approved** for all story types: [docs/STORY_STYLE.md](docs/STORY_STYLE.md). The evening writer and its checks follow it (`mystery/validate_style.py`); first test reel judged: voice and story not good enough, both still open. The end ghost face is removed and a named well must be shown. Studio prompts and the morning story are unchanged.
