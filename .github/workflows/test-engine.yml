@@ -75,7 +75,33 @@ jobs:
         run: |
           curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${CHAT_ID}" \
-            --data-urlencode "text=🧪 Engine test started (test only, nothing will be posted). Making pictures first..."
+            --data-urlencode "text=🧪 Engine test started (test only, nothing will be posted). Checking approved narration before spending image quota..."
+
+      - name: Build approved narration input
+        if: inputs.pictures == 'cloudflare'
+        env:
+          STORY_FILE: ${{ runner.temp }}/story.txt
+        run: |
+          umask 077
+          mkdir -p out
+          python3 engine_patch/to_story_json.py "$STORY_FILE" . out/story.json kokoro
+
+      - name: Prepare selected narrator
+        id: narration
+        if: inputs.pictures == 'cloudflare' && inputs.narrator == 'gacrux'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VOICE_FREE_TIER_CONFIRMED: 'yes'
+          STUDIO_GACRUX_MAX_CALLS: ${{ vars.STUDIO_GACRUX_MAX_CALLS || '16' }}
+          STUDIO_GACRUX_DAILY_CALLS: ${{ vars.STUDIO_GACRUX_DAILY_CALLS || '16' }}
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          STUDIO_NARRATION_SCOPE: ${{ inputs.story }}:${{ inputs.part }}
+          STUDIO_NARRATION_STATUS: ${{ runner.temp }}/narration-status.txt
+        run: |
+          umask 077
+          python -m mystery.gacrux out/story.json
 
       - uses: actions/setup-node@v4
         with:
@@ -107,6 +133,7 @@ jobs:
           pip install -q jsonschema
           mkdir -p out
           python -m director.plan "$STORY_FILE" out/plan.json
+          python -m mystery.narration_plan out/story.json out/plan.json
           python -m director.validate_plan out/plan.json > out/plan_check.txt 2>&1
         continue-on-error: true
 
@@ -164,24 +191,11 @@ jobs:
           npm ci --no-audit --no-fund
           python -m pipeline.models
 
-      - name: Build story.json
-        env:
-          STORY_FILE: ${{ runner.temp }}/story.txt
+      - name: Load engine examples
+        if: inputs.pictures == 'examples'
         run: |
           mkdir -p out
-          if [ "${{ inputs.pictures }}" = "cloudflare" ]; then
-            PLAN=out/plan.json python3 engine/to_story_json.py "$STORY_FILE" . out/story.json kokoro
-          else
-            cp -r engine/examples/3b-auto/. out/
-          fi
-
-      - name: Prepare selected narrator
-        if: inputs.pictures == 'cloudflare' && inputs.narrator == 'gacrux'
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          VOICE_FREE_TIER_CONFIRMED: 'yes'
-          STUDIO_GACRUX_MAX_CALLS: ${{ vars.STUDIO_GACRUX_MAX_CALLS || '16' }}
-        run: python -m mystery.gacrux out/story.json
+          cp -r engine/examples/3b-auto/. out/
 
       - name: Make the video
         id: make
@@ -205,7 +219,7 @@ jobs:
           python3 components/magical-night-outro/append_outro.py out/story_only.mp4 out/outro.mp4 out/final.mp4
 
       - name: Check the real video (QA)
-        if: always()
+        if: always() && hashFiles('out/final.mp4') != ''
         working-directory: engine
         run: |
           if [ -f ../out/final.mp4 ] && [ -f ../out/final.mp4.report.json ]; then
@@ -225,9 +239,17 @@ jobs:
             curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" \
               -F "chat_id=${CHAT_ID}" -F "document=@out/final.mp4.report.json" --form-string "caption=${SUMMARY:0:900}" > /dev/null
           else
-            curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
-              --data-urlencode "chat_id=${CHAT_ID}" \
-              --data-urlencode "text=❌ Engine test made no video (make.py exit code: ${{ steps.make.outputs.code }}). Open GitHub → Actions → Test engine to see why." >/dev/null
+            MSG="Private preview made no video. Check Actions for the failed stage; approved story preserved."
+            if [ "${{ steps.narration.outcome }}" = failure ]; then
+              DETAIL="Narration preparation failed."
+              if [ -s "$RUNNER_TEMP/narration-status.txt" ]; then DETAIL=$(cat "$RUNNER_TEMP/narration-status.txt"); fi
+              MSG="☀️ Private morning preview held at narration. $DETAIL. No pictures or video generated; saved clips can be reused. No public posting."
+            elif [ -n "${{ steps.make.outputs.code }}" ]; then
+              MSG="Private morning rendering failed (make.py exit code: ${{ steps.make.outputs.code }}). No public posting."
+            fi
+            curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$MSG" > "$RUNNER_TEMP/telegram.json"
+            jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
             exit 1
           fi
 
@@ -266,4 +288,4 @@ jobs:
 
       - name: Delete private render files
         if: always()
-        run: rm -rf out payload.json "$RUNNER_TEMP/seo-source.json" "$RUNNER_TEMP/story.txt" "$RUNNER_TEMP/telegram.json"
+        run: rm -rf out payload.json "$RUNNER_TEMP/narration-status.txt" "$RUNNER_TEMP/seo-source.json" "$RUNNER_TEMP/story.txt" "$RUNNER_TEMP/telegram.json"

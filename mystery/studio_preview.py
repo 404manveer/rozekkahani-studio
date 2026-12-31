@@ -49,19 +49,22 @@ def ready_script(store, story_id, part, slot):
     return script
 
 
-def select_ready(store, genre):
+def select_ready(store, genre, exact_genre=False):
     """Reuse an independently cleared episode in this slot before spending AI quota."""
     slot = lane(genre)
-    candidates = [s for s in store.find("ready") if R.TYPES.get(s.get("genre"), {}).get("slot") == slot]
+    candidates = [s for s in store.find("ready") if R.TYPES.get(s.get("genre"), {}).get("slot") == slot and (not exact_genre or s.get("genre") == genre)]
     # Prefer the requested genre, then the newest approved ready story in the same slot.
     candidates.sort(key=lambda s: (s["genre"] == genre, s.get("created", 0)), reverse=True)
+    approved = []
     for story in candidates:
         try:
             ready_script(store, story["id"], 1, slot)
         except Hold:
             continue
-        return story["id"], slot
-    return None
+        if not exact_genre:
+            return story["id"], slot
+        approved.append((story["id"], slot))
+    return approved[0] if len(approved) == 1 else None
 
 
 def write_selection(selection, story_id, slot):
@@ -139,7 +142,7 @@ def safe_visual_failure(detail):
 def diagnostic(store, genre, now, ai, out=print):
     slot = lane(genre)
     rows = [s for s in store.find("working", "paused", "held", "rejected", "ready")
-            if R.TYPES.get(s.get("genre"), {}).get("slot") == slot]
+            if R.TYPES.get(s.get("genre"), {}).get("slot") == slot and (not exact_genre or s.get("genre") == genre)]
     out("Private " + slot + " reserve: " + ", ".join(
         f"{state}={sum(s['status'] == state for s in rows)}" for state in sorted(STATES)))
     # Diagnose the same saved story the preparation step will resume, if any.
@@ -220,7 +223,7 @@ def eligible_technical_recovery(s, genre):
 
 def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, renderer_replan=False, repair_rejected=False):
     if reuse_ready:
-        chosen = select_ready(store, genre)
+        chosen = select_ready(store, genre, exact_genre=resume_only)
         if chosen is not None:
             write_selection(selection, *chosen)
             print("Existing independently cleared episode selected for private preview")

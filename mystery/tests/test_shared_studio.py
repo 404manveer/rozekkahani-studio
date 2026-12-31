@@ -337,3 +337,16 @@ def test_summary_labels_slot_and_does_not_promise_a_retry():
     assert "eligible after " in summary(row) and "IST" in summary(row)
     assert "continues by itself" not in summary(row)
     assert "Evening Story Review" in summary(dict(row, genre="horror"))
+
+
+def test_exact_ready_recovery_never_substitutes_a_different_genre(monkeypatch):
+    class Store:
+        def find(self, *states):
+            return [dict(id="lesson1", genre="lesson", created=2),dict(id="motivation1",genre="motivation",created=3)]
+    monkeypatch.setattr(preview, "ready_script", lambda *args: None)
+    assert preview.select_ready(Store(), "lesson", exact_genre=True) == ("lesson1","morning")
+    assert preview.select_ready(Store(), "emotional", exact_genre=True) is None
+    class Ambiguous(Store):
+        def find(self, *states):
+            return super().find(*states)+[dict(id="lesson2",genre="lesson",created=4)]
+    assert preview.select_ready(Ambiguous(), "lesson", exact_genre=True) is None

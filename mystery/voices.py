@@ -6,16 +6,25 @@ from pronounce import say
 from scipy.signal import resample
 V=dict(narrator=("hm_omega",1.13,1.0),man=("hm_psi",1.12,1.0),old_man=("hm_omega",1.05,.88),woman=("hf_alpha",1.10,1.0),old_woman=("hf_beta",1.0,.92),girl=("hf_beta",1.08,1.16),boy=("hf_alpha",1.08,1.13),ghost_child=("hf_beta",.92,1.08),white_lady=("hf_alpha",.9,.8))
 def main(story,out):
-    os.makedirs(out,exist_ok=True); st=json.load(open(story,encoding="utf-8")); ty={n:c["type"] for n,c in st["cast"].items()}; tl=[]; t=0
-    g = None
     mode = os.environ.get("STUDIO_PREVIEW_NARRATOR", "kokoro")
     if mode == "gacrux":
-        from gacrux import Session
-        g = Session("evening")
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        from mystery.gacrux import private_session, VoiceUnavailable, report_failure
+        try:
+            with private_session("evening") as g:
+                return render_voices(story, out, g)
+        except VoiceUnavailable as exc:
+            raise SystemExit(report_failure(exc)) from None
+    if mode != "kokoro":
+        raise ValueError("unknown narrator mode")
+    return render_voices(story, out)
+
+
+def render_voices(story, out, g=None):
+    os.makedirs(out,exist_ok=True); st=json.load(open(story,encoding="utf-8")); ty={n:c["type"] for n,c in st["cast"].items()}; tl=[]; t=0
+    if g is not None:
         g.preflight([v["text"] for s in st["shots"] for v in s["voices"]
                      if ty.get(v["who"], "narrator") == "narrator"])
-    elif mode != "kokoro":
-        raise ValueError("unknown narrator mode")
     for i,s in enumerate(st["shots"],1):
         q=.12; clips=[]                                                                           # also for the first line: silence at the start costs viewers
         for j,v in enumerate(s["voices"]):

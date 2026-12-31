@@ -55,6 +55,12 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           VOICE_FREE_TIER_CONFIRMED: 'yes'
           STUDIO_GACRUX_MAX_CALLS: ${{ vars.STUDIO_GACRUX_MAX_CALLS || '16' }}
+          STUDIO_GACRUX_DAILY_CALLS: ${{ vars.STUDIO_GACRUX_DAILY_CALLS || '16' }}
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          STUDIO_NARRATION_SCOPE: ${{ inputs.story }}:${{ inputs.part }}
+          STUDIO_NARRATION_STATUS: ${{ runner.temp }}/narration-status.txt
         run: |
           bash mystery/run_part.sh out/story.json out/work > out/render.log 2>&1
           python mystery/endcard.py out/story.json out/work components/magical-night-outro/profile.png > out/end.log 2>&1
@@ -82,7 +88,12 @@ jobs:
       - name: Notify owner on failure
         if: failure()
         run: |
-          curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=Private evening preview held or failed. No public posting; inspect Actions for status." > "$RUNNER_TEMP/telegram.json"
+          MSG="Private evening preview held or failed. No public posting; inspect Actions for status."
+          if [ -s "$RUNNER_TEMP/narration-status.txt" ]; then
+            MSG="Private evening preview held at narration. $(cat "$RUNNER_TEMP/narration-status.txt"). Approved story and completed checkpoints preserved. No public posting."
+          fi
+          curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$MSG" > "$RUNNER_TEMP/telegram.json"
+          jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
       - name: Measure real story visual pacing (advisory)
         if: always() && hashFiles('out/work/story.mp4') != ''
         continue-on-error: true
@@ -108,4 +119,4 @@ jobs:
 
       - name: Clean private files
         if: always()
-        run: rm -rf out "$RUNNER_TEMP/telegram.json"
+        run: rm -rf out "$RUNNER_TEMP/narration-status.txt" "$RUNNER_TEMP/telegram.json"
