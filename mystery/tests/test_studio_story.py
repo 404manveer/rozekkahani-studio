@@ -93,10 +93,18 @@ def test_every_check_has_a_level_and_mandatory_ones_stop(monkeypatch):
 
 
 # ---------- script style ----------
-@pytest.mark.parametrize("extra,word", [(" वह अत्यंत भयभीत थी।", "nobody says"), (" " + " ".join(["चाबी"] * 19) + "।", "for the eye")])
+@pytest.mark.parametrize("extra,word", [(" वह अत्यंत भयभीत थी।", "nobody says")])
 def test_bookish_language_is_refused(extra, word):
     s = draft()
     assert not R.check_story(s) and any(word in m for _, m in R.check_story(dict(s, story=s["story"] + extra)))
+
+
+def test_long_sentence_is_only_advisory():
+    s = draft()
+    long = " " + " ".join(["चाबी"] * 19) + "।"
+    text = s["story"] + long
+    assert R.readability_metrics(text)["longest"] == 19
+    assert not R.check_story(dict(s, story=text))
 
 
 # ---------- P3-08: how a story is told takes turns ----------
@@ -165,5 +173,6 @@ def test_opening_measurement(tmp_path):
 def test_no_part_label_on_a_complete_story():
     text = (R.HERE / "engine.py").read_text(encoding="utf-8")
     assert "if st['series'].get('of',1)>1 else None" in text and "ez(t,-.05,.25)" not in text
+
 
 
