@@ -109,7 +109,8 @@ def test_real_flow_staging_patch_does_not_consume_editorial_revision(monkeypatch
     def fix(user):
         import json
         data=json.loads(user)
-        return dict(base=data["base"],staging=draft()["staging"])
+        assert "base" not in data
+        return dict(staging=draft()["staging"])
     w.plan["gemini","repair"]=fix
     w.studio.do_repair(s)
     w.studio.do_check(s)
@@ -136,3 +137,29 @@ def test_repair_diagnostics_classify_only_fixed_codes():
     assert preview.safe_visual_failure("repair did not reduce code defects without regression")=="REPAIR_NO_PROGRESS"
     assert preview.safe_visual_failure("repair did not reduce code defects without regression PRIVATE")=="UNCLASSIFIED"
     assert preview.safe_visual_failure("repair base does not match the current draft")=="REPAIR_BASE"
+
+
+def test_model_protocol_uses_short_ids_but_checks_current_draft():
+    d=invalid_length();plan=P.local_plan(d,P.diagnose(d,"emotional"))
+    req=P.request(d,plan,"emotional")
+    assert "base" not in req and any(a["editable"] and a["id"]=="S1" for a in req["sentences"])
+    original=plan["targets"][0]
+    data=dict(sentences=[dict(id="S1",text=original["text"].replace(";","।"))])
+    fixed=P.apply_model_patch(d,plan,data,"emotional")
+    assert R.words(fixed["story"])==R.words(d["story"])
+    with pytest.raises(Malformed,match="base"):
+        P.apply_model_patch(dict(d,story=d["story"]+" शब्द।"),plan,data,"emotional")
+    with pytest.raises(Malformed):
+        P.apply_model_patch(d,plan,dict(sentences=[dict(id="READ1",text="शब्द।")]),"emotional")
+
+
+def test_only_confirmed_base_echo_rollback_can_resume_remaining_attempt():
+    d=invalid_length()
+    row=dict(genre="emotional",status="held",stage="repair",hold="repair",repair_recovery_attempted=True,
+             drafts=[d],reviews=[],refusals=[],repair_history=[dict(outcome="rolled_back")],repair_counts={"local":1},
+             fallbacks=[dict(detail="repair base does not match the current draft")])
+    assert preview.eligible_protocol_recovery(row,"emotional")
+    assert not preview.eligible_protocol_recovery(dict(row,repair_counts={"local":2}),"emotional")
+    assert not preview.eligible_protocol_recovery(dict(row,repair_protocol_recovery=True),"emotional")
+    assert not preview.eligible_protocol_recovery(dict(row,hold="safety"),"emotional")
+    assert not preview.eligible_protocol_recovery(dict(row,fallbacks=[dict(detail="repair did not reduce code defects without regression")]),"emotional")

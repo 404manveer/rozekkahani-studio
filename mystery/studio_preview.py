@@ -196,6 +196,18 @@ def replan_for_renderer(engine, s):
     engine.save(s)
 
 
+def eligible_protocol_recovery(s,genre):
+    """Exactly one remaining attempt after the confirmed old base-echo protocol fault."""
+    return (s.get("genre")==genre and s.get("status")=="held" and s.get("stage")=="repair"
+            and s.get("hold")=="repair" and s.get("repair_recovery_attempted")
+            and not s.get("repair_protocol_recovery") and not s.get("reviews") and not s.get("refusals")
+            and not s.get("owner_ok") and bool(s.get("drafts")) and bool(s.get("repair_history"))
+            and s["repair_history"][-1].get("outcome")=="rolled_back"
+            and s.get("repair_counts",{}).get("local",0)<repair.CFG["local_rounds"]
+            and bool(s.get("fallbacks")) and s["fallbacks"][-1].get("detail")=="repair base does not match the current draft"
+            and bool(repair.local_plan(s["drafts"][-1],repair.diagnose(s["drafts"][-1],genre))))
+
+
 def eligible_technical_recovery(s, genre):
     """One-time migration for a pre-repair-engine code-only rejection, never an editorial/safety veto."""
     return (s.get("genre")==genre and s.get("status")=="rejected" and s.get("stage")=="review"
@@ -228,7 +240,7 @@ def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, 
             if existing or not resume_only or reuse_ready:
                 print("Preparation held: technical recovery requires no competing active draft and resume-only.")
                 return False
-            existing=[s for s in store.find("rejected") if eligible_technical_recovery(s,genre)]
+            existing=[s for s in store.find("rejected","held") if eligible_technical_recovery(s,genre) or eligible_protocol_recovery(s,genre)]
             if len(existing)!=1:
                 print("Preparation held: exactly one eligible code-only rejection required.")
                 return False
@@ -250,6 +262,8 @@ def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, 
         engine = studio_flow.Studio(store, ai, research=Research(research))
         story = existing[0] if existing else engine.new(genre)
         if recovered:
+            if eligible_protocol_recovery(story,genre):
+                story["repair_protocol_recovery"]=True
             story["repair_recovery_attempted"]=True
             story["repair_recovery_previous_reason"]=story["reason"]
             story.update(status="working",stage="check",reason="")

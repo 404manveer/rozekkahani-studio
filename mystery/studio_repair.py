@@ -233,25 +233,55 @@ def editorial_plan(draft, issues):
                 stage_ids=[],replace_stage=False,findings=issues)
 
 
+def aliases(plan):
+    return ({f"S{i+1}":a["id"] for i,a in enumerate(plan["targets"])},
+            {f"T{i+1}":key for i,key in enumerate(plan["stage_ids"])})
+
+
 def request(draft, plan, genre):
     lines=anchors(draft["story"])
     indexes={a["index"] for a in plan["targets"]}
-    context=[dict(id=a["id"],index=a["index"],text=a["text"],editable=a["index"] in indexes) for a in lines
+    sa,ta=aliases(plan)
+    short={value:key for key,value in (sa|ta).items()}
+    context=[dict(id=short.get(a["id"],f"READ{a['index']}"),index=a["index"],text=a["text"],editable=a["index"] in indexes) for a in lines
              if any(abs(a["index"]-n)<=1 for n in indexes)]
-    # Staging or connected edits require full story as read-only context, not a regenerated output.
     stage=bool(plan["stage_ids"] or plan["replace_stage"])
     full=stage or plan["mode"]=="connected"
     target_ids={a["id"] for a in plan["targets"]}
     findings=[]
     for f in plan["findings"]:
         row=deepcopy(f)
-        if "locations" in row and f.get("scope")=="sentence":
-            row["locations"]=[a for a in row["locations"] if a.get("id") in target_ids]
+        if "locations" in row:
+            if f.get("scope")=="sentence":
+                row["locations"]=[a for a in row["locations"] if a.get("id") in target_ids]
+            for loc in row["locations"]:
+                if "id" in loc:
+                    loc["id"]=short.get(loc["id"],"read-only")
+                loc.pop("start",None);loc.pop("end",None)
         findings.append(row)
-    return dict(base=plan["base"],genre=genre,scope=plan["mode"],findings=findings,sentences=context,
+    # The model does not have to echo a cryptographic digest. The callback
+    # captures the immutable plan and checks the actual draft before application.
+    return dict(genre=genre,scope=plan["mode"],findings=findings,sentences=context,
                 read_only_story=draft["story"] if full else "", cast=draft.get("cast"), hidden_truth=draft.get("secret"),
-                staging=draft.get("staging") if stage else None, editable_staging_ids=plan["stage_ids"],
+                staging=draft.get("staging") if stage else None, editable_staging_ids=list(ta),
                 replace_entire_staging=plan["replace_stage"])
+
+
+def apply_model_patch(draft, plan, data, genre, *, editorial=False):
+    if not isinstance(data,dict) or set(data)-{"sentences","staging_rows","staging"}:
+        raise Malformed("repair tried to change a prohibited field")
+    sa,ta=aliases(plan)
+    bound=deepcopy(data)
+    for field,allowed in (("sentences",sa),("staging_rows",ta)):
+        if field not in bound:continue
+        if not isinstance(bound[field],list):
+            raise Malformed("invalid sentence patch shape" if field=="sentences" else "invalid staging patch shape")
+        for row in bound[field]:
+            if not isinstance(row,dict) or not isinstance(row.get("id"),str) or row["id"] not in allowed:
+                raise Malformed("sentence patch is outside scope or duplicated" if field=="sentences" else "staging patch is outside scope or duplicated")
+            row["id"]=allowed[row["id"]]
+    bound["base"]=plan["base"]
+    return apply(draft,plan,bound,genre,editorial=editorial)
 
 
 def apply(draft, plan, data, genre, *, editorial=False):
