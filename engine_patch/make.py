@@ -38,6 +38,11 @@ def main():
     ap.add_argument("--force-mode", choices=["camera", "slideshow"], default=None, help="testing: skip animation")
     A = ap.parse_args(); T0 = time.time(); timing = {}
     story = json.load(open(A.story)); sdir = os.path.dirname(os.path.abspath(A.story))
+    safe = story.get("preview_quality") == "tight-v1"
+    if safe:
+        from narration_timing import LEAD_FIRST, LEAD, TAIL, TR, span_seconds, safe_keys
+    else:
+        LEAD_FIRST, LEAD, TAIL, TR = 0.35, 0.6, 1.15, 0.9
     out = os.path.abspath(A.out or os.path.join(sdir, "final.mp4")); work = os.path.abspath(A.work or os.path.join(sdir, "work"))
     rdir = os.path.join(work, "render"); adir = os.path.join(rdir, "assets"); os.makedirs(adir, exist_ok=True)
     shutil.copy(os.path.join(HERE, "assets", "gsap.min.js"), adir); sfx.make(adir)
@@ -64,7 +69,7 @@ def main():
         spans, start = [], 0.0
         for i, (s, (p, L)) in enumerate(zip(shots, lens)):
             lead = LEAD_FIRST if i == 0 else LEAD
-            d = max(float(s.get("seconds") or 0), lead + L + TAIL, 3.0)
+            d = span_seconds(L,i==0) if safe else max(float(s.get("seconds") or 0), lead + L + TAIL, 3.0)
             spans.append((round(start, 3), round(start + d, 3))); start += d - TR
         return spans, round(spans[-1][1], 3)
     lens = narrate(speed); spans, total = plan(lens)
@@ -99,7 +104,8 @@ def main():
         img = os.path.join(sdir, s["image"]); H, W = cv2.imread(img).shape[:2]
         chars = m["chars"] if m else []; K = camera.keys(W, H, chars, t0, t1, i)
         tr = s.get("transition") or (trans[i % len(trans)] if isinstance(trans, list) else compose.TRANS[i % 4])
-        ps = dict(i=i, t0=t0, t1=t1, W=W, H=H, keys=K, trans_out=tr, mode="animated" if chars else "camera", meta=m, dir=d, img=img, layers=[], fails=[])
+        if safe: K, tr = safe_keys(W,H,t0,t1), "fade"
+        ps = dict(safe_framing=safe, i=i, t0=t0, t1=t1, W=W, H=H, keys=K, trans_out=tr, mode="animated" if chars else "camera", meta=m, dir=d, img=img, layers=[], fails=[])
         if s.get("outro"):
             od = os.path.join(HERE, "assets", "outro"); ps["overlays"] = [dict(src=os.path.relpath(shutil.copy(os.path.join(od, n), os.path.join(adir, "outro_" + n)), rdir), x=x, y=y, w=w, h=h, t=tt, pop=pop, rise=rise)
                 for n, x, y, w, h, tt, pop, rise in OUTRO_LAYOUT]
@@ -136,7 +142,7 @@ def main():
         for ps in plan_shots:
             ps["plate"] = os.path.relpath(shutil.copy(os.path.join(ps["dir"], "plate.png") if ps["mode"] == "animated" else ps["img"],
                                                       os.path.join(adir, f"plate{ps['i']:02d}.png")), rdir)
-            if ps["mode"] == "camera" and ps["meta"] is None: ps["keys"] = camera.keys(ps["W"], ps["H"], [], ps["t0"], ps["t1"], ps["i"])
+            if not safe and ps["mode"] == "camera" and ps["meta"] is None: ps["keys"] = camera.keys(ps["W"], ps["H"], [], ps["t0"], ps["t1"], ps["i"])
     failed = sum(1 for ps in plan_shots if ps["fails"])
     report = dict(story=A.story, seconds=total, tts_speed=speed, shots=[], timing=timing)
     mode = "slideshow" if (failed > len(plan_shots) / 2 or A.force_mode == "slideshow") else "3d"
@@ -150,7 +156,9 @@ def main():
             if not holes or attempt: break
             for h in holes: plan_shots[h]["mode"] = "camera"; plan_shots[h]["fails"].append("empty patch found in the render")
         if sum(1 for ps in plan_shots if ps["fails"]) > len(plan_shots) / 2: mode = "slideshow"
-    if mode == "slideshow": slideshow(sdir, shots, spans, audio, total, out)
+    if mode == "slideshow":
+        if safe: sys.exit("private quality hold: excessive failed animated shots; no slideshow substitution")
+        slideshow(sdir, shots, spans, audio, total, out)
     timing["render_s"] = round(time.time() - t, 1); timing["total_s"] = round(time.time() - T0, 1)
     pr = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=width,height", "-of", "json", out], capture_output=True, text=True).stdout)
     vs = [s for s in pr["streams"] if "width" in s][0]; dur = float(pr["format"]["duration"])

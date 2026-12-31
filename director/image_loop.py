@@ -21,5 +21,7 @@ def main():
     json.dump(dict(results=res, redraws=redraws, history=history), open(os.path.join(outdir, "image_check.json"), "w"), ensure_ascii=False, indent=1)
     need = [dict(shot=r["shot"], status=r["status"], items=[i for i in r["items"] if i["status"] != "PASS" and i["critical"]]) for r in res if r["status"] != "PASS"]
     json.dump(need, open(os.path.join(outdir, "needs_human.json"), "w"), ensure_ascii=False, indent=1)
+    if os.getenv("STUDIO_STRICT_VISUALS") == "yes" and (not res or any(r["status"] != "PASS" for r in res)):
+        raise SystemExit("private image quality hold: failed or unverified shot; no animation")
     print("picture check final:", {k: sum(1 for r in res if r["status"] == k) for k in ("PASS", "FAIL", "UNVERIFIED")}, "redraws:", redraws)
 if __name__ == "__main__": main()

@@ -166,6 +166,8 @@ used_refs = 0
 for i, prompt in enumerate(prompts, 1):
     if ONLY and i not in ONLY: continue
     img = None
+    if os.getenv("STUDIO_STRICT_VISUALS") == "yes":
+        prompt = ("Portrait composition, complete visible heads and hair with generous top and side margins. Correct anatomy, exactly two arms and hands per person where visible, no duplicated limbs. " + prompt)
     present = scene_characters(prompt)
     if present:
         lines = [f"Image {k} shows {n}." for k, n in enumerate(present)]
@@ -184,3 +186,4 @@ for i, prompt in enumerate(prompts, 1):
     print(f"Scene {i}: saved ({'references' if img and present and used_refs else 'text only'})")
 
 print(f"Done: {used_refs}/{len(prompts)} scenes used character references")
+

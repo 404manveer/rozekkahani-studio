@@ -9,6 +9,7 @@ CSS = """ * { margin:0; padding:0; box-sizing:border-box; }
  .rig { position:absolute; inset:0; transform-style:preserve-3d; transform-origin:50% 50%; }
  .card { position:absolute; inset:0; transform-style:preserve-3d; }
  .back { transform:translateZ(-140px) scale(1.0934); }
+ .safe .back { transform:none; }
  .mid { transform:translateZ(0px); }
  .front { transform:translateZ(200px); pointer-events:none; }
  .cam { position:absolute; left:0; top:0; transform-origin:0 0; }
@@ -23,7 +24,7 @@ def build(shots, total, out_html, audio=(), fps=30):
     """shots: list of dict(name, t0, t1, W, H, plate, layers=[dict(src, place, kind, hop, approach)], keys, mode, trans_out, focus_px)."""
     sc, js = [], []
     for i, s in enumerate(shots):
-        n = f"S{i}"; W, H = s["W"], s["H"]; pad = round(0.127 * W)
+        n = f"S{i}"; W, H = s["W"], s["H"]; pad = 0 if s.get("safe_framing") else round(0.127 * W)
         ovl = "".join(f'<img id="ov{i}_{k}" src="{o["src"]}" style="position:absolute;left:{o["x"]}px;top:{o["y"]}px;width:{o["w"]}px;height:{o["h"]}px;opacity:0" />'
                       for k, o in enumerate(s.get("overlays", [])))
         for k, o in enumerate(s.get("overlays", [])):
@@ -39,7 +40,7 @@ def build(shots, total, out_html, audio=(), fps=30):
         fx, fy = s.get("focus_px", (W / 2, H * 0.4))
         lay += f'<div id="glow{i}" class="glow" style="left:{fx:.0f}px;top:{fy:.0f}px" data-layout-allow-overflow></div>'
         sc.append(f'''
-  <div id="{n}" class="scene" style="opacity:{1 if i == 0 else 0}" data-layout-allow-overflow>
+  <div id="{n}" class="scene{" safe" if s.get("safe_framing") else ""}" style="opacity:{1 if i == 0 else 0}" data-layout-allow-overflow>
     <div id="R{i}" class="rig" data-layout-allow-overflow>
       <div class="card back" data-layout-allow-overflow><div id="CP{i}" class="cam" style="width:{W}px;height:{H}px" data-layout-allow-overflow><img class="plate" src="{s["plate"]}" style="left:-{pad}px;top:-{pad}px;width:{W + 2 * pad}px;height:{H + 2 * pad}px" /></div></div>
       <div class="card mid" data-layout-allow-overflow><div id="C{i}" class="cam" style="width:{W}px;height:{H}px" data-layout-allow-overflow>{lay}</div></div>
@@ -48,7 +49,7 @@ def build(shots, total, out_html, audio=(), fps=30):
     <div class="vignette"></div>{ovl}
   </div>''')
         moves = [dict(j=j, hop=L.get("hop", False), dx=L.get("approach", 0)) for j, L in enumerate(s["layers"])] if s["mode"] == "animated" else []
-        js.append(f'segment({i}, {s["t0"]}, {s["t1"]}, {json.dumps(s["keys"])}, {json.dumps(moves)}, {W}, {H});')
+        js.append(f'segment({i}, {s["t0"]}, {s["t1"]}, {json.dumps(s["keys"])}, {json.dumps(moves)}, {W}, {H}, {json.dumps(s.get("safe_framing", False))});')
     tr = [(s["trans_out"], round(shots[i + 1]["t0"], 3), round(s["t1"], 3)) for i, s in enumerate(shots[:-1])]
     # no whoosh / chime: scene changes are silent (owner request, 2026-12-23)
     sfx = ""
@@ -81,9 +82,9 @@ def build(shots, total, out_html, audio=(), fps=30):
      tl.fromTo(d, {{ y: 0, x: 0, opacity: 0 }}, {{ y: -(100 + rnd()*180), x: (rnd()-0.5)*90, opacity: 0.3 + rnd()*0.5, duration: t1 - t0, ease: "none" }}, t0);
    }}
  }}
- function segment(i, t0, t1, K, moves, W, H) {{
+ function segment(i, t0, t1, K, moves, W, H, safe) {{
    const d = t1 - t0, side = i % 2 ? 1 : -1;
-   tl.fromTo("#R" + i, {{ rotationY: 2.5 * side, rotationX: 1, z: 0 }}, {{ rotationY: -2 * side, rotationX: -0.8, z: 110, duration: d, ease: "sine.inOut" }}, t0);
+   if (!safe) tl.fromTo("#R" + i, {{ rotationY: 2.5 * side, rotationX: 1, z: 0 }}, {{ rotationY: -2 * side, rotationX: -0.8, z: 110, duration: d, ease: "sine.inOut" }}, t0);
    cam("#C" + i, K); cam("#CP" + i, K);
    moves.forEach(m => {{
      const pw = "#pw" + i + "_" + m.j;
@@ -106,7 +107,10 @@ def build(shots, total, out_html, audio=(), fps=30):
  const T = {json.dumps(tr)};
  T.forEach((tr, i) => {{
    const [kind, a, b] = tr, out = "#S" + i, inn = "#S" + (i + 1), d = b - a;
-   if (kind == "dolly") {{
+   if (kind == "fade") {{
+     tl.to(out, {{ opacity: 0, duration: d, ease: "none" }}, a);
+     tl.fromTo(inn, {{ opacity: 0 }}, {{ opacity: 1, duration: d, ease: "none", immediateRender: false }}, a);
+   }} else if (kind == "dolly") {{
      tl.to("#R" + i, {{ z: 1250, duration: d, ease: "power2.in" }}, a);
      tl.to(out, {{ opacity: 0, duration: d*0.45, ease: "none" }}, a + d*0.55);
      tl.fromTo(inn, {{ opacity: 0, z: -260, scale: 1.22 }}, {{ opacity: 1, z: 0, scale: 1, duration: d, ease: "power2.out", immediateRender: false }}, a + d*0.35);

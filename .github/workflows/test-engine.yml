@@ -147,6 +147,7 @@ jobs:
           unzip -q engine2.zip -d engine
           cp engine_patch/gemini.py engine_patch/autorig.py engine/pipeline/   # fixes: Gemini model chain, solid (not see-through) animals
           cp engine_patch/compose.py engine/pipeline/          # no whoosh/chime sound on scene changes; outro card support
+          cp mystery/narration_timing.py engine/
           cp engine_patch/make.py engine_patch/to_story_json.py engine/   # fixed closing card instead of the written ending line
           mkdir -p engine/assets/outro && cp engine_patch/outro/*.png engine/assets/outro/
           cp engine_patch/qa_video.py engine/                   # checks of the real rendered video
@@ -183,6 +184,7 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           STORY_FILE: ${{ runner.temp }}/story.txt
+          STUDIO_STRICT_VISUALS: ${{ inputs.narrator == 'independent' && 'yes' || 'no' }}
         run: |
           python3 - <<'PY'
           import json, os
@@ -194,14 +196,15 @@ jobs:
           ls out | head -40
 
       - name: Director - check the pictures, redraw only the bad ones (Gate 2)
+        id: image_gate
         if: inputs.pictures == 'cloudflare'
         env:
           STORY_FILE: ${{ runner.temp }}/story.txt
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          STUDIO_STRICT_VISUALS: ${{ inputs.narrator == 'independent' && 'yes' || 'no' }}
         run: python -m director.image_loop out/plan.json out > out/image_loop.log 2>&1
-        continue-on-error: true
 
       - name: Tell Telegram pictures are ready
         run: |
@@ -259,10 +262,23 @@ jobs:
             python qa_video.py ../out/final.mp4 ../out/final.mp4.report.json ../out/work --outdir ../out/qa > ../out/qa_run.log 2>&1 || echo "qa script failed"
           fi
 
+      - name: Sample rendered anatomy and framing
+        if: always() && inputs.narrator == 'independent' && hashFiles('out/story_only.mp4') != ''
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python -m director.preview_quality out/story_only.mp4 out/final.mp4.report.json out/preview-quality.json
+
       - name: Send video and report to Telegram (owner only)
         if: always()
         run: |
           if [ -f out/final.mp4 ] && [ -f out/final.mp4.report.json ]; then
+            QUALITY=UNVERIFIED
+            if [ -f out/preview-quality.json ]; then QUALITY=$(jq -r .status out/preview-quality.json); fi
+            if [ "${{ inputs.narrator }}" = independent ] && { [ "$QUALITY" != PASS ] || ! jq -e '[.results[] | select(.critical == true and .status == "FAIL")] | length == 0' out/qa/qa_report.json >/dev/null 2>&1; }; then
+              curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=Private reel held: sampled anatomy/framing $QUALITY or required video QA failed/missing. No publication." > "$RUNNER_TEMP/telegram.json"
+              jq -e .ok "$RUNNER_TEMP/telegram.json" >/dev/null
+              exit 1
+            fi
             ffmpeg -y -loglevel error -i out/final.mp4 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 27 -maxrate 3000k -bufsize 6000k -c:a aac -b:a 96k -movflags +faststart out/preview.mp4
             SUMMARY=$(jq -r '"mode: \(.mode), \(.duration)s, ok: \(.ok)\nanimated shots: \([.shots[]|select(.mode=="animated")]|length) of \(.shots|length)\ntime: \(.timing.total_s)s (render \(.timing.render_s)s)\nfailed shots: \([.shots[]|select(.fails|length>0)|"#\(.shot+1) "+(.fails|join("; "))]|join(" | "))"' out/final.mp4.report.json)
             NARRATOR_USED=kokoro
@@ -279,6 +295,8 @@ jobs:
               DETAIL="Narration preparation failed."
               if [ -s "$RUNNER_TEMP/narration-status.txt" ]; then DETAIL=$(cat "$RUNNER_TEMP/narration-status.txt"); fi
               MSG="☀️ Private morning preview held at narration. $DETAIL. No pictures or video generated; saved clips can be reused. No public posting."
+            elif [ "${{ steps.image_gate.outcome }}" = failure ]; then
+              MSG="Private morning preview held at image anatomy/framing gate. Failed or unverified shots remain; no animation or posting."
             elif [ -n "${{ steps.make.outputs.code }}" ]; then
               MSG="Private morning rendering failed (make.py exit code: ${{ steps.make.outputs.code }}). No public posting."
             fi

@@ -183,11 +183,18 @@ def prepare_morning(path, session=None, provider="gacrux"):
     for i, shot in enumerate(shots):
         audio = directory / f"{provider}-{i:02d}.wav"
         speech.speak(shot["text"], audio)
+        if story.get("preview_quality") == "tight-v1":
+            from .narration_timing import trim_edges
+            trim_edges(audio)
         shot["audio"] = audio.relative_to(path.parent).as_posix()
     # Same duration equation as the current make.py renderer. Hold before pictures.
     spans = [max(float(shot.get("seconds") or 0), (.35 if i == 0 else .6) + validate_wav((path.parent / shot["audio"]).read_bytes()) + 1.15, 3.0)
              for i, shot in enumerate(shots)]
-    if sum(spans) - .9 * (len(spans)-1) > float(story.get("max_seconds",90)):
+    total = sum(spans) - .9 * (len(spans)-1)
+    if story.get("preview_quality") == "tight-v1":
+        from .narration_timing import total_seconds
+        total = total_seconds([validate_wav((path.parent / shot["audio"]).read_bytes()) for shot in shots])
+    if total > float(story.get("max_seconds",90)):
         raise VoiceUnavailable("measured narration exceeds the renderer duration; keep the approved story and adjust episode planning")
     print(f"Narration ready: {len(shots)} clips; provider={provider}; {speech.calls} new segments; {speech.hits} checkpoint hits")
     # All voiced shots have audio, and must never fall back to another TTS engine.

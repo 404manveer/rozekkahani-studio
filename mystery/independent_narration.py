@@ -276,6 +276,7 @@ def main():
                 raise VoiceUnavailable("morning narration differs from approved export")
             for s,t in zip(story["shots"],approved):
                 s["text"]=t
+            story["preview_quality"]="tight-v1"
             tmp=a.path.with_suffix(".tmp")
             tmp.write_text(json.dumps(story,ensure_ascii=False))
             tmp.replace(a.path)

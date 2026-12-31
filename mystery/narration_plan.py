@@ -21,6 +21,9 @@ def attach(story_file, plan_file):
             duration = validate_wav(audio.read_bytes())
             # Keep the existing schema field for director warnings; identify the source.
             visual["timing"]["est_seconds"] = round(max(float(shot.get("seconds") or 0), (.35 if i == 0 else .6) + duration + 1.15, 3.0), 3)
+            if story.get("preview_quality") == "tight-v1":
+                from .narration_timing import span_seconds
+                visual["timing"]["est_seconds"] = round(span_seconds(duration, i == 0),3)
             visual["timing"]["audio_seconds"] = round(duration, 3)
             visual["timing"]["source"] = "measured_narration"
     plan_file = Path(plan_file)
