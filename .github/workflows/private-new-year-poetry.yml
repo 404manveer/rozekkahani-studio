@@ -120,7 +120,15 @@ jobs:
             jq -e '.ok == true' "$P/telegram.json" >/dev/null
           }
           if [ "$QA" != success ]; then
-            send sendMessage --form-string "text=Private New Year poetry held. Editor=$POEM, Dadi=$VOICE, animation=$RENDER, card=$OUTRO, QA=$QA. Nothing posted."
+            CODE=UNKNOWN
+            if [ -s "$P/failure-code.txt" ]; then
+              read -r CODE < "$P/failure-code.txt" || true
+              [[ "$CODE" =~ ^(prepare|voice|render|verify):[A-Za-z_]{1,80}$ ]] || CODE=UNKNOWN
+            fi
+            send sendMessage --form-string "text=Private New Year poetry held. Reason=$CODE. Editor=$POEM, Dadi=$VOICE, animation=$RENDER, card=$OUTRO, QA=$QA. Nothing posted."
+            if [ -s "$P/editor-feedback.txt" ]; then
+              send sendDocument -F "document=@$P/editor-feedback.txt" --form-string "caption=Private poetry editorial feedback; not published."
+            fi
             exit 1
           fi
           send sendVideo -F "video=@$P/final.mp4" -F supports_streaming=true --form-string "caption=1/2: New Year poetry — private review. Please check Hindi pronunciation, emotion, caption timing and image quality. Not published."
