@@ -2,6 +2,7 @@
 Never claims an episode, changes publishing state or calls a public publisher.
 """
 import argparse
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -51,9 +52,9 @@ def ready_script(store, story_id, part, slot):
 def select_ready(store, genre):
     """Reuse an independently cleared episode in this slot before spending AI quota."""
     slot = lane(genre)
-    candidates = [s for s in store.find("ready") if lane(s["genre"]) == slot]
+    candidates = [s for s in store.find("ready") if R.TYPES.get(s.get("genre"), {}).get("slot") == slot]
     # Prefer the requested genre, then the newest approved ready story in the same slot.
-    candidates.sort(key=lambda s: (s["genre"] == genre, s["created"]), reverse=True)
+    candidates.sort(key=lambda s: (s["genre"] == genre, s.get("created", 0)), reverse=True)
     for story in candidates:
         try:
             ready_script(store, story["id"], 1, slot)
@@ -70,7 +71,53 @@ def write_selection(selection, story_id, slot):
             f.write(story_id + "\n" + slot + "\n")
 
 
-def prepare(store, genre, selection=None, reuse_ready=False):
+# Diagnostics are deliberately restricted to known enum values. Never echo a
+# provider response, a private story ID, its words, raw reason, or a secret.
+STAGES = {"concepts", "write", "check", "review", "split", "shots", "faith", "release", "done"}
+STATES = {"working", "paused", "held", "rejected", "ready"}
+KINDS = {"skipped", "quota", "outage", "malformed", "unusable", "auth", "config", "refusal"}
+HOLDS = {"setup", "budget", "safety", "reviewer", "error"}
+PROVIDERS = ("gemini", "claude", "groq", "cloudflare")
+AVAILABILITY = {"", "no key", "usage protection", "usage reading too old", "no usage reading",
+                "this story has used its share of Claude", "studio allowance for today used up", "cooling down"}
+
+
+def known(value, allowed):
+    return value if isinstance(value, str) and value in allowed else "unknown"
+
+
+def diagnostic(store, genre, now, ai, out=print):
+    slot = lane(genre)
+    rows = [s for s in store.find("working", "paused", "held", "rejected", "ready")
+            if R.TYPES.get(s.get("genre"), {}).get("slot") == slot]
+    out("Private " + slot + " reserve: " + ", ".join(
+        f"{state}={sum(s['status'] == state for s in rows)}" for state in sorted(STATES)))
+    # Diagnose the same saved story the preparation step will resume, if any.
+    target = next((s for s in rows if s["genre"] == genre and s["status"] in ("working", "paused")), None)
+    if target is None:
+        target = next((s for s in reversed(rows) if s["genre"] == genre), None)
+    if target:
+        out("Saved story: status=" + known(target["status"], STATES)
+            + " stage=" + known(target.get("stage"), STAGES))
+        if target["status"] == "held":
+            out("Hold category: " + known(target.get("hold"), HOLDS))
+        if target["status"] == "paused":
+            until = target.get("next_try", 0)
+            if isinstance(until, (int, float)) and 0 < until < 4102444800:
+                ts = datetime.fromtimestamp(until, timezone(timedelta(hours=5, minutes=30)))
+                out("Next eligible: " + ts.isoformat(timespec="minutes") +
+                    (" (cooldown active)" if until > now else " (cooldown elapsed)"))
+        for f in (target.get("fallbacks") or [])[-8:]:
+            provider = str(f.get("provider", "")).split("/", 1)[0]
+            out("Previous provider outcome: " + known(provider, PROVIDERS)
+                + " / " + known(f.get("kind"), KINDS))
+    for provider in PROVIDERS:
+        status = ai.why_not(provider)
+        out("Provider " + provider + ": " + (known(status, AVAILABILITY) or "eligible"))
+    # No model is called by this function.
+
+
+def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False):
     if reuse_ready:
         chosen = select_ready(store, genre)
         if chosen is not None:
@@ -83,8 +130,16 @@ def prepare(store, genre, selection=None, reuse_ready=False):
     now = time.time()
     owner = secrets.token_hex(12)
     if not store.lease("studio", owner, now, LEASE):
-        raise Hold("another studio job is running")
+        print("Preparation held: another studio job owns the lease.")
+        return False
     try:
+        existing = [s for s in store.find("working", "paused") if s["genre"] == genre]
+        if not existing and resume_only:
+            print("Preparation held: no resumable or independently cleared episode; no new story created.")
+            return False
+        if existing and existing[0]["status"] == "paused" and existing[0].get("next_try", 0) > now:
+            print("Preparation held: saved story cooldown has not elapsed.")
+            return False
         research = ResearchStore(store.db, time.time)
         research.sync_library()
         ai = Providers(store, log=lambda *_: None)
@@ -93,15 +148,14 @@ def prepare(store, genre, selection=None, reuse_ready=False):
                 raise Changed("studio lease expired")
         ai.before = guard
         engine = studio_flow.Studio(store, ai, research=Research(research))
-        existing = [s for s in store.find("working", "paused") if s["genre"] == genre]
         story = existing[0] if existing else engine.new(genre)
-        if story["status"] == "paused" and story.get("next_try", 0) > now:
-            raise Hold("the provider cooldown has not ended")
         story = engine.resume(story)
-        print("Private story", story["id"], "status", story["status"])
+        print("Private story status", known(story["status"], STATES))
         if not tell(story):
-            raise Hold("the private report could not be delivered")
+            print("Preparation held: owner-only report delivery failed.")
+            return False
         if story["status"] != "ready":
+            diagnostic(store, genre, time.time(), ai)
             return False
         if selection is not None:
             ready_script(store, story["id"], 1, lane(genre))
@@ -118,6 +172,9 @@ def main():
     p.add_argument("--genre", choices=list(R.TYPES), required=True)
     p.add_argument("--selection", type=Path, help="private first-episode selection for the preview runner")
     p.add_argument("--reuse-ready", action="store_true", help="reuse a verified ready episode in this slot before writing")
+    p.add_argument("--resume-only", action="store_true", help="do not create a replacement story")
+    p = sub.add_parser("diagnose")
+    p.add_argument("--genre", choices=list(R.TYPES), required=True)
     p = sub.add_parser("export")
     p.add_argument("--story", required=True)
     p.add_argument("--part", type=int, default=1)
@@ -127,10 +184,13 @@ def main():
     if not os.getenv("STUDIO_D1_ID") or not os.getenv("STUDIO_D1_TOKEN"):
         raise Hold("private D1 is required for preview")
     store = connect()
+    if a.command == "diagnose":
+        diagnostic(store, a.genre, time.time(), Providers(store, log=lambda *_: None))
+        return 0
     if a.command == "prepare":
         if os.getenv("STUDIO_FREE_ONLY_CONFIRMED") != "yes":
             raise Hold("free-only provider accounts must be confirmed")
-        return 0 if prepare(store, a.genre, a.selection, a.reuse_ready) else 3
+        return 0 if prepare(store, a.genre, a.selection, a.reuse_ready, a.resume_only) else 3
     script = ready_script(store, a.story, a.part, a.slot)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with a.out.open("x", encoding="utf-8") as f:

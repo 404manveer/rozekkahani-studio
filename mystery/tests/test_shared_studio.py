@@ -169,3 +169,45 @@ def test_ready_reuse_never_crosses_slot_or_skips_clearance(monkeypatch, tmp_path
     assert preview.prepare(Store(), "lesson", selected, reuse_ready=True)
     assert selected.read_text() == "valid\nmorning\n"
     assert attempted == [("invalid", 1, "morning"), ("valid", 1, "morning")]
+
+
+def test_resume_only_does_not_make_a_new_story():
+    class Store:
+        released = False
+        def lease(self, *args): return True
+        def unlease(self, *args): self.released = True
+        def find(self, *args): return []
+    store = Store()
+    assert not preview.prepare(store, "lesson", resume_only=True)
+    assert store.released
+
+
+def test_resume_only_respects_future_cooldown(monkeypatch):
+    monkeypatch.setattr(preview.time, "time", lambda: 100)
+    class Store:
+        released = False
+        def lease(self, *args): return True
+        def unlease(self, *args): self.released = True
+        def find(self, *args):
+            return [dict(genre="lesson", status="paused", next_try=200)]
+    store = Store()
+    assert not preview.prepare(store, "lesson", resume_only=True)
+    assert store.released
+
+
+def test_private_diagnostic_exposes_no_story_or_raw_provider_content():
+    class Store:
+        def find(self, *args):
+            return [dict(genre="lesson", status="paused", stage="review",
+                         next_try=200, reason="PRIVATE WORDS",
+                         id="PRIVATE ID", fallbacks=[dict(provider="groq/model",
+                         kind="quota", detail="PRIVATE TOKEN")])]
+    out = []
+    ai = SimpleNamespace(why_not=lambda provider: "cooling down" if provider == "groq" else "PRIVATE RAW DETAIL")
+    preview.diagnostic(Store(), "lesson", 100, ai, out.append)
+    log = "\n".join(out)
+    assert "cooldown active" in log
+    assert "stage=review" in log
+    assert "groq / quota" in log
+    assert "Provider groq: cooling down" in log
+    assert "PRIVATE" not in log

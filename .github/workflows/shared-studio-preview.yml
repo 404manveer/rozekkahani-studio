@@ -21,6 +21,9 @@ on:
       reuse_ready:
         type: boolean
         default: true
+      resume_only:
+        type: boolean
+        default: false
   push:
     branches: [experiment/shared-story-studio]
     paths: [.github/private-studio.request]
@@ -71,12 +74,15 @@ jobs:
           OWNER_CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
           GENRE: ${{ inputs.genre }}
           REUSE_READY: ${{ inputs.reuse_ready }}
+          RESUME_ONLY: ${{ inputs.resume_only }}
         run: |
           umask 077
           export PATH="$RUNNER_TEMP/studio-cli/node_modules/.bin:$PATH"
           if [ -z "$GENRE" ]; then GENRE=$(cat .github/private-studio.request); fi
           EXTRA=()
           if [ "$REUSE_READY" = true ]; then EXTRA+=(--reuse-ready); fi
+          if [ "$RESUME_ONLY" = true ]; then EXTRA+=(--resume-only); fi
+          python -m mystery.studio_preview diagnose --genre "$GENRE"
           python -m mystery.studio_preview prepare --genre "$GENRE" --selection "$RUNNER_TEMP/selection" "${EXTRA[@]}"
           mapfile -t SELECTED < "$RUNNER_TEMP/selection"
           [[ "${SELECTED[0]}" =~ ^[a-z0-9-]{1,100}$ ]]

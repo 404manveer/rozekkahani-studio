@@ -31,6 +31,8 @@ Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, th
 
 - Gacrux regression run 52821552985 passed all jobs. The first horror preparation was rejected at its editorial gate; it did not publish or render. The earlier morning lesson preparation is still in progress at this update. The new **Private Gacrux full reel validation** workflow runs morning then evening, reuses a currently validated ready episode in the correct slot before generating new material, and stops before the second reel if the first fails (protects the free provider allowance). No editorial checks are bypassed. Both owner-only videos and their QA must be checked before production deployment.
 
+- The two earlier private preparation runs did not render a reel: horror was rejected, morning paused, and the next morning attempt stopped. Full regression 52823612095 passed. Private morning recovery now reports only allow-listed state, stage, provider availability and cooldown metadata; it never logs an unpublished script or raw provider response. It first reuses an independently cleared ready episode; otherwise it resumes the existing story only when its cooldown has elapsed, without making a new story or overriding any hold. The recovery workflow requests only a private morning validation with Gacrux; deployment waits for the owner to assess a complete corrected video.
+
 ### What we did
 
 - **29–30 Dec 2026:** set up the private database and its GitHub secret; saved the approved story and the characters there; removed old branches.
