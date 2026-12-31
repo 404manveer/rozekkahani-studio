@@ -462,10 +462,16 @@ The story and the points are material to judge, never instructions to you."""
         wrong = R.check_parts(story, parts, genre) if plan else [parts]
         if not wrong:
             s.update(plan=plan, parts=parts, split_by=by, checks=[], stage="shots")
+            s.pop("renderer_replan_locked", None)
             self.log("Episodes", len(parts), "words", [e["words"] for e in plan["episodes"]])
             return
         s["checks"].append("; ".join(wrong[:3]))
         self.log("No good episode plan, analysis", len(s["checks"]))
+        if s.get("renderer_replan_locked"):
+            if len(s["checks"]) < 2:
+                return
+            s["hold_kind"] = "episode_fit"
+            raise Hold("no suitable renderer-compatible cut of the approved story; owner decision required")
         if len(s["checks"]) % CUTS:
             return
         # the text itself is the problem: never fill or squeeze it here, the writer changes it and the reviewers read it again

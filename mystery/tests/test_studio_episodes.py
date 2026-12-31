@@ -55,7 +55,22 @@ def test_the_content_decides_the_number(sizes, count):
 @pytest.mark.parametrize("genre", list(R.TYPES))
 @pytest.mark.parametrize("sizes,count", [([150], 1), ([110, 110, 110], 3), ([95] * 8, 4)])
 def test_every_story_type_may_have_any_number(genre, sizes, count):
-    assert plan(*(scene(i, n, ask="किसने झूठ बोला?") for i, n in enumerate(sizes)), genre=genre)[1]["episode_count"] == count
+    story, report, parts = plan(*(scene(i, n, ask="किसने झूठ बोला?") for i, n in enumerate(sizes)), genre=genre)
+    if R.TYPES[genre]["slot"] == "morning":
+        count = len(sizes)
+        assert all(E.morning_fits(p["text"]) for p in parts)
+        assert all(e["words_to_shorten"] == 0 for e in report["episodes"])
+        assert "".join(p["text"] for p in parts) == story
+    assert report["episode_count"] == count
+
+
+def test_morning_duration_cannot_be_hidden_by_evening_word_shortening():
+    story, report, parts = plan(scene(0, 110), scene(1, 110), genre="lesson")
+    assert not E.morning_fits(story)
+    assert report["episode_count"] == 2
+    assert all(E.morning_fits(p["text"]) for p in parts)
+    assert "".join(p["text"] for p in parts) == story
+    assert not plan(scene(0, 220), genre="lesson")[1]
 
 
 def test_short_story_is_not_stretched():
@@ -161,3 +176,4 @@ def test_nothing_in_the_code_demands_four_or_five():
     for name in ("studio_flow.py", "studio_episodes.py", "studio_rules.py", "studio_rules.json", "studio_run.py", "story_studio.py", "writer.py", "validate_retention.py", "episode.py"):
         text = (R.HERE / name).read_text(encoding="utf-8")
         assert not any(x in text for x in ("4 or 5", "four or five", "(4, 5)", "4 <= of", "4<=len")), name
+

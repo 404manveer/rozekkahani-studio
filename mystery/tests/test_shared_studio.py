@@ -279,3 +279,20 @@ def test_visual_retry_receives_fixed_correction():
     assert got == 2
     assert len(ai.requests) == 2
     assert "expected_shot_count" in ai.requests[1]
+
+
+def test_renderer_replan_is_one_time_and_preserves_approved_text():
+    source = " ".join(["शब्द"] * 220) + "।"
+    s = dict(status="paused", stage="shots", genre="lesson", drafts=[dict(story=source)],
+             parts=[dict(text=source)], plan=dict(episode_count=1), budget=dict(calls=9),
+             fallbacks=[dict(stage="shots", detail="morning plan failed: MORNING-007")])
+    assert preview.needs_renderer_replan(s)
+    assert not preview.needs_renderer_replan(dict(s, status="held", hold="safety"))
+    assert not preview.needs_renderer_replan(dict(s, fallbacks=[]))
+    old = copy.deepcopy(s)
+    engine = SimpleNamespace(_gate=lambda row: None, save=lambda row: None)
+    preview.replan_for_renderer(engine, s)
+    assert s["drafts"] == old["drafts"] and s["budget"] == old["budget"]
+    assert s["renderer_previous_plan"] == old["plan"] and s["stage"] == "split"
+    assert s["fallbacks"] == old["fallbacks"]
+    assert not preview.needs_renderer_replan(dict(s, status="paused", stage="shots"))

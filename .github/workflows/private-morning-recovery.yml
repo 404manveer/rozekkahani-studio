@@ -14,4 +14,5 @@ jobs:
       genre: lesson
       reuse_ready: false
       resume_only: true
+      renderer_replan: true
     secrets: inherit

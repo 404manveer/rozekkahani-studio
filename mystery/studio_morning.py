@@ -14,21 +14,7 @@ FORMAT = "morning-v1"
 SIZES = ("wide shot", "medium shot", "close-up", "object shot")
 
 
-def spoken_lines(text):
-    """Group short sentences and split long ones using only source words."""
-    lines, _ = E.lines_of(text)
-    out, current = [], []
-    for line in lines:
-        for start in range(0, len(line.split()), 12):
-            chunk = line.split()[start:start+12]
-            if current and len(current) + len(chunk) > 12:
-                out.append(" ".join(current))
-                current = []
-            current += chunk
-    if current:
-        out.append(" ".join(current))
-    return out
-
+spoken_lines = E.spoken_lines
 
 def line(value, minimum=1, maximum=500):
     if not isinstance(value, str) or not minimum <= len(value.strip()) <= maximum or len(value.splitlines()) != 1:
@@ -134,7 +120,7 @@ def problems(script, approved):
             return [("MORNING-005", "unsafe or forced moral language")]
         if len(script["characters"]) > 3 or not script["characters"]:
             return [("MORNING-006", "cast size")]
-        if R.seconds(len(R.words(spoken)), len(shots)) > 90:
+        if not E.morning_fits(approved):
             return [("MORNING-007", "approved episode is too long for the morning renderer")]
         plan = build(to_text(script))
         fails, warns = check(plan)
@@ -146,6 +132,9 @@ def problems(script, approved):
 
 
 def write(studio, s, p, wish=""):
+    if not E.morning_fits(p["text"]):
+        s["hold_kind"] = "episode_fit"
+        raise Hold("approved morning episode exceeds renderer duration or narration clip limit; replan before generating any pictures")
     identity = s.get("visual_cast")
     system = """You are the visual director for a child-safe Hindi cartoon. Use exactly the supplied
 numbered narration, character identities and plot facts. Draw the visible clue and stakes in the first

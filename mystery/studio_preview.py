@@ -10,7 +10,7 @@ import re
 import secrets
 import time
 
-from . import studio_flow, studio_morning, studio_opening, studio_rules as R
+from . import studio_flow, studio_morning, studio_opening, studio_episodes, studio_rules as R
 from .studio import LEASE, tell
 from .studio_providers import Providers
 from .studio_store import Changed, connect
@@ -145,7 +145,32 @@ def diagnostic(store, genre, now, ai, out=print):
     # No model is called by this function.
 
 
-def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False):
+
+def needs_renderer_replan(s):
+    # An explicit, one-time recovery of a deterministic compiler incompatibility.
+    # Never reset a safety hold, a provider cooldown, or an already prepared story.
+    outcomes = [x for x in s.get("fallbacks", []) if x.get("stage") == "shots"][-8:]
+    return (s.get("status") == "paused" and s.get("stage") == "shots"
+            and R.TYPES.get(s.get("genre"), {}).get("slot") == "morning"
+            and not s.get("renderer_replan_locked") and not s.get("renderer_replan_attempted")
+            and bool(s.get("parts"))
+            and any(not studio_episodes.morning_fits(p["text"]) for p in s["parts"])
+            and any(safe_visual_failure(x.get("detail")) == "MORNING-007" for x in outcomes)
+            and any(safe_visual_failure(x.get("detail")) == "MORNING-007" for x in outcomes[-2:]))
+
+
+def replan_for_renderer(engine, s):
+    engine._gate(s)
+    # Story, drafts, cast, reviews, budget, and provider cooldowns are preserved.
+    # Superseded episode breakdown remains in private history for inspection.
+    s["renderer_previous_plan"] = s.get("plan")
+    s.update(stage="split", status="working", checks=[], scripts=[], faith_open=[], faith=0,
+             renderer_replan_locked=True, renderer_replan_attempted=True, reason="")
+    s.pop("faith_by", None)
+    engine.save(s)
+
+
+def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, renderer_replan=False):
     if reuse_ready:
         chosen = select_ready(store, genre)
         if chosen is not None:
@@ -165,7 +190,8 @@ def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False):
         if resume_only and len(existing) != 1:
             print("Preparation held: recovery requires exactly one resumable story; no replacement created.")
             return False
-        if existing and existing[0]["status"] == "paused" and existing[0].get("next_try", 0) > now:
+        replan = bool(renderer_replan and existing and needs_renderer_replan(existing[0]))
+        if existing and existing[0]["status"] == "paused" and existing[0].get("next_try", 0) > now and not replan:
             print("Preparation held: saved story cooldown has not elapsed.")
             return False
         research = ResearchStore(store.db, time.time)
@@ -177,6 +203,9 @@ def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False):
         ai.before = guard
         engine = studio_flow.Studio(store, ai, research=Research(research))
         story = existing[0] if existing else engine.new(genre)
+        if replan:
+            print("Replanning incompatible approved episode; original text and provider limits unchanged.")
+            replan_for_renderer(engine, story)
         story = engine.resume(story)
         print("Private story status", known(story["status"], STATES))
         if not tell(story):
@@ -201,6 +230,7 @@ def main():
     p.add_argument("--selection", type=Path, help="private first-episode selection for the preview runner")
     p.add_argument("--reuse-ready", action="store_true", help="reuse a verified ready episode in this slot before writing")
     p.add_argument("--resume-only", action="store_true", help="do not create a replacement story")
+    p.add_argument("--renderer-replan", action="store_true", help="one-time recovery of verified static duration mismatch")
     p = sub.add_parser("diagnose")
     p.add_argument("--genre", choices=list(R.TYPES), required=True)
     p = sub.add_parser("export")
@@ -218,7 +248,7 @@ def main():
     if a.command == "prepare":
         if os.getenv("STUDIO_FREE_ONLY_CONFIRMED") != "yes":
             raise Hold("free-only provider accounts must be confirmed")
-        return 0 if prepare(store, a.genre, a.selection, a.reuse_ready, a.resume_only) else 3
+        return 0 if prepare(store, a.genre, a.selection, a.reuse_ready, a.resume_only, a.renderer_replan) else 3
     script = ready_script(store, a.story, a.part, a.slot)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with a.out.open("x", encoding="utf-8") as f:
