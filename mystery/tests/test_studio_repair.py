@@ -6,10 +6,10 @@ from mystery.story_studio import Malformed, Hold
 from mystery.tests.studio_fakes import draft, World
 
 
-def invalid_length():
+def long_sentence():
     d=draft()
     a=P.anchors(d["story"])[3]
-    # Tokens deliberately exceed the hard count; no new story content.
+    # Tokens exceed the old advisory count; no new story content.
     long=("शब्द "*10).strip()+"; "+("शब्द "*10).strip()+"।"
     d["story"]=d["story"][:a["start"]]+long+d["story"][a["end"]:]
     return d
@@ -17,42 +17,46 @@ def invalid_length():
 
 @pytest.mark.parametrize("genre",list(R.TYPES))
 def test_exact_sentence_location_and_staging_independent(genre):
-    d=invalid_length()
+    d=long_sentence()
     d["staging"]=[]
     before=P.diagnose(d,genre)
-    length=next(f for f in before if f["code"]=="LANG-LENGTH")
-    assert length["locations"][0]["index"]==4
-    assert length["locations"][0]["words"]==20
+    assert all(f["code"]!="LANG-LENGTH" for f in before)
     plan=P.local_plan(d,before)
     assert plan["replace_stage"]
     fix=draft()["staging"]
     fixed=P.apply(d,plan,dict(base=plan["base"],staging=fix),genre)
     assert fixed["story"]==d["story"] and fixed["cast"]==d["cast"]
     assert P.penalties(P.diagnose(fixed,genre))["STAGE-ROWS"]==0
-    assert P.penalties(P.diagnose(fixed,genre))["LANG-LENGTH"]>0
+    assert not P.diagnose(fixed,genre)
 
 
-def test_deterministic_split_retains_words_and_uncorrected_ranges():
-    d=invalid_length()
+def test_long_sentence_is_not_a_defect_or_deterministic_rewrite():
+    d=long_sentence()
     before=P.diagnose(d,"emotional")
-    fixed=P.deterministic(d,"emotional",before)
-    assert fixed and P.improves(before,P.diagnose(fixed,"emotional"))
-    assert R.words(fixed["story"])==R.words(d["story"])
-    assert fixed["story"]==d["story"].replace(";", "।",1)
+    assert not before
+    assert P.deterministic(d,"emotional",before) is None
+    assert ";" in d["story"]
+
+
+def stiff_sentence():
+    d=long_sentence()
+    a=P.anchors(d["story"])[3]
+    d["story"]=d["story"][:a["start"]]+a["text"].replace("शब्द","तत्पश्चात",1)+d["story"][a["end"]:]
+    return d
 
 
 def test_no_deterministic_split_in_quoted_dialogue():
-    d=invalid_length()
+    d=long_sentence()
     a=P.anchors(d["story"])[3]
     d["story"]=d["story"][:a["start"]]+'"'+a["text"]+'"'+d["story"][a["end"]:]
     assert P.deterministic(d,"emotional",P.diagnose(d,"emotional")) is None
 
 
 def test_scoped_patch_exact_untouched_text_and_rollback():
-    d=invalid_length()
+    d=stiff_sentence()
     before=P.diagnose(d,"emotional");plan=P.local_plan(d,before);a=plan["targets"][0]
-    result=P.apply(d,plan,dict(base=plan["base"],sentences=[dict(id=a["id"],text=a["text"].replace(";","।"))]),"emotional")
-    assert result["story"]==d["story"][:a["start"]]+a["text"].replace(";","।")+d["story"][a["end"]:]
+    result=P.apply(d,plan,dict(base=plan["base"],sentences=[dict(id=a["id"],text=a["text"].replace("तत्पश्चात","फिर"))]),"emotional")
+    assert result["story"]==d["story"][:a["start"]]+a["text"].replace("तत्पश्चात","फिर")+d["story"][a["end"]:]
     for response in (
         dict(base="stale",sentences=[]),
         dict(base=plan["base"],sentences=[dict(id="unlisted",text="शब्द।")]),
@@ -63,7 +67,7 @@ def test_scoped_patch_exact_untouched_text_and_rollback():
     ):
         with pytest.raises(Malformed):
             P.apply(d,plan,response,"emotional")
-    assert d==invalid_length()
+    assert d==stiff_sentence()
 
 
 def test_staging_repairs_only_invalid_row_and_never_narration():
@@ -89,7 +93,7 @@ def test_editorial_anchors_must_be_unique_and_budget_is_separate():
 
 
 def test_recovery_only_code_rejection_never_editorial_or_safety():
-    d=invalid_length()
+    d=stiff_sentence()
     row=dict(genre="emotional",status="rejected",stage="review",drafts=[d],reviews=[],refusals=[],
              reason="revision limit reached: the code checks still fail: language",issues=[dict(by="code",severity="major")])
     assert preview.eligible_technical_recovery(row,"emotional")
@@ -140,13 +144,13 @@ def test_repair_diagnostics_classify_only_fixed_codes():
 
 
 def test_model_protocol_uses_short_ids_but_checks_current_draft():
-    d=invalid_length();plan=P.local_plan(d,P.diagnose(d,"emotional"))
+    d=stiff_sentence();plan=P.local_plan(d,P.diagnose(d,"emotional"))
     req=P.request(d,plan,"emotional")
     assert "base" not in req and any(a["editable"] and a["id"]=="S1" for a in req["sentences"])
     original=plan["targets"][0]
-    data=dict(sentences=[dict(id="S1",text=original["text"].replace(";","।"))])
+    data=dict(sentences=[dict(id="S1",text=original["text"].replace("तत्पश्चात","फिर"))])
     fixed=P.apply_model_patch(d,plan,data,"emotional")
-    assert R.words(fixed["story"])==R.words(d["story"])
+    assert fixed["story"]==d["story"].replace("तत्पश्चात","फिर",1)
     with pytest.raises(Malformed,match="base"):
         P.apply_model_patch(dict(d,story=d["story"]+" शब्द।"),plan,data,"emotional")
     with pytest.raises(Malformed):
@@ -154,7 +158,7 @@ def test_model_protocol_uses_short_ids_but_checks_current_draft():
 
 
 def test_only_confirmed_base_echo_rollback_can_resume_remaining_attempt():
-    d=invalid_length()
+    d=stiff_sentence()
     row=dict(genre="emotional",status="held",stage="repair",hold="repair",repair_recovery_attempted=True,
              drafts=[d],reviews=[],refusals=[],repair_history=[dict(outcome="rolled_back")],repair_counts={"local":1},
              fallbacks=[dict(detail="repair base does not match the current draft")])

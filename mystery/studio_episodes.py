@@ -20,18 +20,27 @@ def lines_of(story):
 
 
 def spoken_lines(text):
-    """Group short sentences and split long ones using only source words."""
-    lines, _ = lines_of(text)
-    out, current = [], []
-    for line in lines:
-        for start in range(0, len(line.split()), 12):
-            chunk = line.split()[start:start+12]
-            if current and len(current) + len(chunk) > 12:
-                out.append(" ".join(current))
-                current = []
-            current += chunk
-    if current:
-        out.append(" ".join(current))
+    """Plan visual spans, not sentences. Prefer punctuation near a clip boundary.
+    Whitespace-normalized source must round-trip; no punctuation is inserted.
+    The existing renderer voices each span separately, so avoid mid-clause cuts
+    where possible. Continuous audio / independent B-roll is a later renderer task.
+    """
+    limit = R.RULES["visual_pacing"]["morning_max_words_per_clip"]
+    tokens = text.split()
+    out = []
+    while tokens:
+        if len(tokens) <= limit:
+            out.append(" ".join(tokens))
+            break
+        # Prefer a complete thought, then an explicit clause boundary. Do not
+        # make tiny clips when a useful boundary is just a few words later.
+        candidates = range(max(1, limit // 2), limit + 1)
+        def strength(i):
+            token = tokens[i-1].rstrip('\"”’')
+            return 2 if token.endswith(("।", "?", "!", ".")) else 1 if token.endswith((",", ";", ":", "—")) else 0
+        cut = max(candidates, key=lambda i: (strength(i), i))
+        out.append(" ".join(tokens[:cut]))
+        tokens = tokens[cut:]
     return out
 
 

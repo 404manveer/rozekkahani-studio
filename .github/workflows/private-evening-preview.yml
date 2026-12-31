@@ -83,6 +83,29 @@ jobs:
         if: failure()
         run: |
           curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=Private evening preview held or failed. No public posting; inspect Actions for status." > "$RUNNER_TEMP/telegram.json"
+      - name: Measure real story visual pacing (advisory)
+        if: always() && hashFiles('out/work/story.mp4') != ''
+        continue-on-error: true
+        run: |
+          python -m mystery.studio_pacing out/work/story.mp4 out/visual-pacing.json
+          curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F "chat_id=${CHAT_ID}" -F "document=@out/visual-pacing.json" --form-string "caption=Private visual pacing check: possible low-motion holds for human review. Not a story rejection." > "$RUNNER_TEMP/telegram.json"
+          jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+      - name: Generate private SEO metadata and cover (no AI)
+        if: always() && vars.SEO_ENGINE != 'off' && hashFiles('out/final.mp4') != ''
+        continue-on-error: true
+        run: |
+          python -m mystery.studio_seo evening out/story.json out/final.mp4 out out/work/timeline.json
+      - name: Send SEO metadata and cover to owner
+        if: always() && hashFiles('out/seo.json') != ''
+        continue-on-error: true
+        run: |
+          curl -sS --fail-with-body --retry 2 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F "chat_id=${CHAT_ID}" -F "document=@out/seo.json" --form-string "caption=Private SEO preview: titles, descriptions, captions and tags. Not published." > "$RUNNER_TEMP/telegram.json"
+          jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+          if [ -f out/cover.jpg ]; then
+            curl -sS --fail-with-body --retry 2 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto" -F "chat_id=${CHAT_ID}" -F "photo=@out/cover.jpg" --form-string "caption=$(cat out/seo_preview.txt)" > "$RUNNER_TEMP/telegram.json"
+            jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+          fi
+
       - name: Clean private files
         if: always()
         run: rm -rf out "$RUNNER_TEMP/telegram.json"

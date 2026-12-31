@@ -47,7 +47,7 @@ def check(script):
     if SLOW.search(shots[0]["narration"]):
         out.append(("OPENING-001", "shot 1 begins like an introduction; begin with the strange thing itself"))
     if len({picture(s) for s in first}) < PICTURES:
-        out.append(("OPENING-002", f"shot {max(1, n - 1)} and shot {n}: only {len({picture(s) for s in first})} different picture(s) in the first ten seconds; at least {PICTURES}. Use shorter lines in shot 1 and shot 2 and another view, place or a close-up"))
+        out.append(("OPENING-002", f"shot {max(1, n - 1)} and shot {n}: only {len({picture(s) for s in first})} different picture(s) in the first ten seconds; at least {PICTURES}. Reallocate unchanged spoken words across visual shots and use another view, place or a close-up"))
     if not any(strange(s, cast) for s in shots[:EVIDENCE_BY]):
         out.append(("OPENING-003", "shot 2: nothing strange can be SEEN in the first three shots; show an object close-up (insert), a thing in the hand (hold), a lit window, a shadow or eyes"))
     if not any((a.get("do") or "stand") != "stand" for s in shots[:EVIDENCE_BY] for a in (s.get("scene") or {}).get("actors") or []) and not any((s.get("scene") or {}).get("insert") for s in shots[:EVIDENCE_BY]):
@@ -55,7 +55,8 @@ def check(script):
     urgent = ((script.get("beats") or {}).get("urgency") or {}).get("shot")
     if not (isinstance(urgent, int) and urgent <= STAKE_BY + 1) and not any(s.get("purpose") in STAKES for s in shots[:STAKE_BY]):
         out.append(("OPENING-005", f"shot 3: by shot {STAKE_BY} it must be clear what can be lost or why there is no time (purpose stakes, urgency, obstacle or turn)"))
-    long = [i for i, s in enumerate(shots[:2], 1) if len(R.words(s["narration"])) > 12]
+    long = [i for i, s in enumerate(shots[:2], 1) if len(R.words(s["narration"])) / R.RULES["episodes"]["words_per_second"] + R.RULES["episodes"]["shot_pause"] > R.RULES["visual_pacing"]["target_seconds"] + 1]
     if long:
-        out.append(("OPENING-006", f"shot {long[0]}: more than 12 words before the picture changes; shorten the line"))
+        out.append(("OPENING-006", f"shot {long[0]}: estimated long opening visual hold; change the framing or divide the existing narration at a natural boundary, never rewrite it"))
     return out
+

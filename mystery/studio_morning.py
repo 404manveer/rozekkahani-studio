@@ -184,9 +184,9 @@ def problems(script, approved):
         spoken = " ".join(x["narration"] for x in shots)
         if not shots or " ".join(spoken.split()) != " ".join(approved.split()):
             return [("MORNING-002", "spoken text differs from approved episode")]
-        if any(not 1 <= len(x["narration"].split()) <= 12 for x in shots):
-            return [("MORNING-003", "line length")]
-        if not script["hook"] or not spoken.startswith(script["hook"]) or len(R.words(script["hook"])) > 12:
+        if any(not 1 <= len(x["narration"].split()) <= R.RULES["visual_pacing"]["morning_max_words_per_clip"] for x in shots):
+            return [("MORNING-003", "visual clip exceeds renderer capacity; resegment unchanged text")]
+        if not script["hook"] or not " ".join(spoken.split()).startswith(" ".join(script["hook"].split())):
             return [("MORNING-004", "opening does not match the script")]
         if R._found(spoken, "moral_phrases") or any(w.lower() in spoken.lower() for w in R.scene.UNSAFE):
             return [("MORNING-005", "unsafe or forced moral language")]
@@ -211,7 +211,7 @@ def write(studio, s, p, wish=""):
     system = """You are the visual director for a child-safe Hindi cartoon. Use exactly the supplied
 numbered narration, character identities and plot facts. Draw the visible clue and stakes in the first
 ten seconds. Use one readable pose/action per shot, warm lighting and consistent characters.
-Do not write or change narration. No scary imagery. Return only JSON:
+Do not write or change narration. Numbered inputs are visual clip spans, not separate grammatical sentences. Let an ongoing thought continue naturally across its shots. Select meaningful new visual action, reaction or object detail, not arbitrary cuts. No scary imagery. Return only JSON:
 {"characters":{"cast_name":"English identity description including age, face, hair, clothes"},
 "shots":[{"n":1,"size":"wide shot|medium shot|close-up|object shot","characters":["cast_name"],
 "angle":"eye level","action":"English visible action, expressions, object, location",

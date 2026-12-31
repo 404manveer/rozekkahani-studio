@@ -104,7 +104,7 @@ OPENING
 {_lines("opening")}
 LANGUAGE
 {_lines("language")}
-Hard measured limits: at most {RULES["limits"]["sentence_words"]} words per sentence, average at most {RULES["limits"]["average_sentence_words"]}.
+Do not shorten or split sentences to satisfy visual timing. Keep the complete narrative; the director plans separate shots.
 STRUCTURE
 {_lines("structure")}
 SAFETY AND ORIGINALITY
@@ -123,7 +123,7 @@ THE STORY MUST FOLLOW THESE RULES
 {genre_rules(genre) if genre else ""}
 {_lines("principles", "opening", "language", "structure", "safety")}
 Scoring points: {points}. How to score: 0 = missing, half of the points = ordinary, 85% or more = really ready for viewers. Give points only for what you can prove with words from the story.
-Also check, and raise an issue when it is not so: (1) the chain reveal → contrast → urgency → proof really hangs together, it is not four separate things; (2) every clue fits the ending and no two clues contradict each other; (3) somebody who hears only the first 25 words can say what is strange and what is at stake; (4) the text sounds like a person talking, not like a book."""
+Also check, and raise an issue when it is not so: (1) the chain reveal → contrast → urgency → proof really hangs together, it is not four separate things; (2) every clue fits the ending and no two clues contradict each other; (3) somebody who hears only the first 25 words can say what is strange and what is at stake; (4) the text sounds like a person talking, not like a book; (5) every action has an understandable motive, the timeline is coherent, objects and clues have a payoff, and a first-time listener can understand the emotional message without reading it. Do not penalize sentence length by itself."""
 
 
 def words(text):
@@ -132,6 +132,13 @@ def words(text):
 
 def sentences(text):
     return [s.strip() for s in re.findall(r"[^।!?\n]+[।!?]*[\"”’']*", text or "") if s.strip()]
+
+
+def readability_metrics(text):
+    """Private diagnostic only: these numbers never enter check_story or repair."""
+    counts = [len(words(s)) for s in sentences(text)]
+    return dict(longest=max(counts, default=0), average=round(sum(counts)/max(1,len(counts)),1),
+                opening=counts[0] if counts else 0)
 
 
 def _found(text, name):
@@ -164,9 +171,6 @@ def check_story(draft, genre=None):
         return [("format", "the story is not in Devanagari Hindi")]
     if not limits["min_words"] <= count <= limits["max_words"]:
         out.append(("pacing", f"the story has {count} words; it needs {limits['min_words']} to {limits['max_words']}"))
-    first = (sentences(story) or [""])[0]
-    if len(words(first)) > limits["opening_words"]:
-        out.append(("hook", f"the first line has {len(words(first))} words; at most {limits['opening_words']}"))
     opening = " ".join(story.split()[:40])
     if _found(opening, "banned_openings"):
         out.append(("hook", "the story opens like an introduction; start inside the situation"))
@@ -182,10 +186,6 @@ def check_story(draft, genre=None):
     worn = _found(story, "worn_phrases")
     if worn:
         out.append(("language", "worn suspense phrases: " + ", ".join(worn)))
-    lengths = [len(words(s)) for s in sentences(story)]
-    longest, usual = max(lengths, default=0), sum(lengths) / max(1, len(lengths))
-    if longest > limits["sentence_words"] or usual > limits["average_sentence_words"]:
-        out.append(("language", f"written for the eye, not for the ear: the longest sentence has {longest} words (at most {limits['sentence_words']}), the average is {usual:.0f} (at most {limits['average_sentence_words']})"))
     stiff = sorted(set(words(story)) & set(RULES["stiff_words"]))
     if stiff:
         out.append(("language", "nobody says these words at home: " + ", ".join(stiff)))

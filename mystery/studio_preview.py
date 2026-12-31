@@ -305,6 +305,7 @@ def main():
     p.add_argument("--part", type=int, default=1)
     p.add_argument("--slot", choices=["morning", "evening"], required=True)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--seo-source", type=Path, help="optional private structured SEO input")
     a = parser.parse_args()
     if not os.getenv("STUDIO_D1_ID") or not os.getenv("STUDIO_D1_TOKEN"):
         raise Hold("private D1 is required for preview")
@@ -321,6 +322,10 @@ def main():
     with a.out.open("x", encoding="utf-8") as f:
         os.chmod(a.out, 0o600)
         f.write(studio_morning.to_text(script) if a.slot == "morning" else json.dumps(script, ensure_ascii=False))
+    if a.seo_source:
+        with a.seo_source.open("x", encoding="utf-8") as f:
+            os.chmod(a.seo_source, 0o600)
+            json.dump(script, f, ensure_ascii=False)
     print("Private approved episode exported")
     return 0
 

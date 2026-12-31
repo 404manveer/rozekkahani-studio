@@ -69,7 +69,7 @@ jobs:
           INPUT_PART: ${{ inputs.part }}
         run: |
           python -m pip install -q jsonschema
-          python -m mystery.studio_preview export --slot morning --story "$INPUT_STORY" --part "$INPUT_PART" --out "$RUNNER_TEMP/story.txt"
+          python -m mystery.studio_preview export --slot morning --story "$INPUT_STORY" --part "$INPUT_PART" --out "$RUNNER_TEMP/story.txt" --seo-source "$RUNNER_TEMP/seo-source.json"
 
       - name: Tell Telegram the test started
         run: |
@@ -241,6 +241,29 @@ jobs:
           fi
 
 
+      - name: Measure real story visual pacing (advisory)
+        if: always() && hashFiles('out/story_only.mp4') != ''
+        continue-on-error: true
+        run: |
+          python -m mystery.studio_pacing out/story_only.mp4 out/visual-pacing.json
+          curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F "chat_id=${CHAT_ID}" -F "document=@out/visual-pacing.json" --form-string "caption=Private visual pacing check: possible low-motion holds for human review. Not a story rejection." > "$RUNNER_TEMP/telegram.json"
+          jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+      - name: Generate private SEO metadata and cover (no AI)
+        if: always() && inputs.pictures == 'cloudflare' && vars.SEO_ENGINE != 'off' && hashFiles('out/final.mp4') != ''
+        continue-on-error: true
+        run: |
+          python -m mystery.studio_seo morning "$RUNNER_TEMP/seo-source.json" out/final.mp4 out
+      - name: Send SEO metadata and cover to owner
+        if: always() && hashFiles('out/seo.json') != ''
+        continue-on-error: true
+        run: |
+          curl -sS --fail-with-body --retry 2 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F "chat_id=${CHAT_ID}" -F "document=@out/seo.json" --form-string "caption=Private SEO preview: titles, descriptions, captions and tags. Not published." > "$RUNNER_TEMP/telegram.json"
+          jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+          if [ -f out/cover.jpg ]; then
+            curl -sS --fail-with-body --retry 2 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto" -F "chat_id=${CHAT_ID}" -F "photo=@out/cover.jpg" --form-string "caption=$(cat out/seo_preview.txt)" > "$RUNNER_TEMP/telegram.json"
+            jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+          fi
+
       - name: Delete private render files
         if: always()
-        run: rm -rf out payload.json "$RUNNER_TEMP/story.txt" "$RUNNER_TEMP/telegram.json"
+        run: rm -rf out payload.json "$RUNNER_TEMP/seo-source.json" "$RUNNER_TEMP/story.txt" "$RUNNER_TEMP/telegram.json"

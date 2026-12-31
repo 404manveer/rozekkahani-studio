@@ -7,7 +7,6 @@ from collections import Counter
 from copy import deepcopy
 from hashlib import sha256
 import json
-import math
 import re
 
 from . import studio_rules as R
@@ -16,10 +15,8 @@ from .story_studio import Malformed
 CFG = R.RULES["repair_engine"]
 SENTENCES = re.compile(r"[^।!?\n]+[।!?]*[\"”’']*")
 LOCAL_PREFIXES = {
-    "written for the eye": "LANG-LENGTH",
     "nobody says these words": "LANG-STIFF",
     "worn suspense phrases": "LANG-WORN",
-    "the first line has": "HOOK-LENGTH",
 }
 STAGE_PREFIXES = ("morning staging needs", "staging needs", "staging row ")
 
@@ -48,31 +45,17 @@ def stage_anchor(row, index):
 
 
 def diagnose(draft, genre):
-    """Every legacy gate is retained; add private locations, scope, severity and measures."""
-    text, lim = str(draft.get("story") or ""), R.RULES["limits"]
+    """Locate active code gates; sentence length is deliberately not a gate."""
+    text = str(draft.get("story") or "")
     lines = anchors(text)
-    counts = [len(R.words(a["text"])) for a in lines]
-    average = sum(counts) / max(1, len(counts))
     stage = draft.get("staging")
     morning = bool(genre and R.TYPES[genre]["slot"] == "morning")
     out = []
     for kind, message in R.check_story(draft, genre):
         code = next((v for k,v in LOCAL_PREFIXES.items() if message.startswith(k)), None)
         loc, scope, excess, fix = [], "story", 1, "Repair the identified defect without losing the approved facts."
-        if code == "LANG-LENGTH":
-            loc = [dict(a, words=n, maximum=lim["sentence_words"]) for a,n in zip(lines,counts) if n>lim["sentence_words"]]
-            if average > lim["average_sentence_words"]:
-                loc = [dict(a, words=n, maximum=lim["sentence_words"], target_average=lim["average_sentence_words"])
-                       for a,n in zip(lines,counts) if n>lim["average_sentence_words"]]
-            scope = "sentence"
-            excess = sum(max(0,n-lim["sentence_words"]) for n in counts)+math.ceil(100*max(0,average-lim["average_sentence_words"]))
-            fix = "Split or simplify the listed sentences. Preserve meaning, facts, dialogue and clues."
-        elif code in ("LANG-STIFF", "LANG-WORN", "HOOK-LENGTH"):
-            if code == "HOOK-LENGTH":
-                loc = lines[:1]
-                excess = max(1, counts[0]-lim["opening_words"]) if counts else 1
-                fix = f"Keep the hook's promise and stakes, at most {lim['opening_words']} words."
-            elif code == "LANG-STIFF":
+        if code in ("LANG-STIFF", "LANG-WORN"):
+            if code == "LANG-STIFF":
                 loc = [a for a in lines if set(R.words(a["text"])) & set(R.RULES["stiff_words"])]
                 excess = sum(len(set(R.words(a["text"])) & set(R.RULES["stiff_words"])) for a in loc)
                 fix = "Use natural spoken Hindi for the specified stiff words."
@@ -128,10 +111,6 @@ def diagnose(draft, genre):
             loc = [dict(field="story")]
         entry=dict(code=code, kind=kind, severity="critical" if kind=="safety" else "major", scope=scope,
                    message=message, locations=loc, excess=max(1,excess), fix=fix)
-        if code=="LANG-LENGTH":
-            entry["metrics"]={"max_excess":max(0,max(counts,default=0)-lim["sentence_words"]),
-                              "overlong_total":sum(max(0,n-lim["sentence_words"]) for n in counts),
-                              "average_excess":math.ceil(100*max(0,average-lim["average_sentence_words"]))}
         out.append(entry)
     return out
 
@@ -152,40 +131,8 @@ def improves(before, after):
 
 
 def deterministic(draft, genre, before):
-    """Only split at an explicit semicolon outside dialogue. Never remove words or invent staging."""
-    text=draft["story"]
-    locations={a["id"] for f in before if f["code"]=="LANG-LENGTH" for a in f["locations"] if "id" in a}
-    if not locations:
-        return None
-    candidate=deepcopy(draft)
-    # No guessing about quotation state across sentences.
-    # Record quote state at each sentence start, including explicit paired curly quotes.
-    # Unmatched or nested quotations are ambiguous: do not make a punctuation edit.
-    active=None
-    starts={}
-    for i,ch in enumerate(text):
-        starts[i]=active
-        if ch=='"':
-            if active is None: active='"'
-            elif active=='"': active=None
-            else: return None
-        elif ch in ('“','‘'):
-            if active is not None: return None
-            active='”' if ch=='“' else '’'
-        elif ch in ('”','’'):
-            if active!=ch: return None
-            active=None
-    if active is not None:
-        return None
-    for a in reversed(anchors(text)):
-        start,end=a["start"],a["end"]
-        if a["id"] not in locations or a["index"]==1 or any(q in a["text"] for q in ('"', "“", "”", "‘", "’")) or starts.get(start):
-            continue
-        replacement=re.sub(r";(?=\s+\S)", "।",a["text"])
-        candidate["story"]=candidate["story"][:start]+replacement+candidate["story"][end:]
-    if candidate["story"]==text or R.words(candidate["story"])!=R.words(text):
-        return None
-    return candidate if improves(before,diagnose(candidate,genre)) else None
+    """No safe deterministic prose changes registered. Never edit punctuation for pacing."""
+    return None
 
 
 def local_plan(draft, findings):
@@ -197,9 +144,8 @@ def local_plan(draft, findings):
     # Too much of the draft is affected: use the structural path rather than disguising a rewrite.
     cap=min(CFG["max_sentence_targets"],max(1,int(len(lines)*CFG["max_target_fraction"])))
     if len(targets)>cap:
-        # A global average can locate many offending sentences. Repair the worst batch,
-        # not all of them at once; subsequent measured progress can permit another batch.
-        targets=sorted(sorted(targets,key=lambda a:(-len(R.words(a["text"])),a["index"]))[:cap],key=lambda a:a["index"])
+        # Keep the affected sentences in story order; length is not a defect.
+        targets=targets[:cap]
     stage_findings=[f for f in findings if f["scope"]=="staging"]
     replace_stage=any(any("id" not in a for a in f["locations"]) for f in stage_findings)
     stage_ids={a["id"] for f in stage_findings for a in f["locations"] if "id" in a}

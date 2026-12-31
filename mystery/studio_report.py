@@ -83,6 +83,9 @@ def markdown(s):
     add(f"# {s['title'] or 'Untitled'}\n\n**Private. Not published.** ID `{s['id']}` · {s['genre'].title()} · {status_line(s)}\n")
     add(f"- Idea: {s['concept']}\n- Hidden truth: {s['secret']}\n- Rewrites after the first review: {s['revision']}\n- Work time: {round(s['seconds'] / 60, 1)} min · "
         f"tokens reported by the providers: {d['tokens_reported']['tokens_in']} in, {d['tokens_reported']['tokens_out']} out")
+    if s.get("drafts"):
+        m = R.readability_metrics(s["drafts"][-1]["story"])
+        add(f"- Narration length (advisory only, never a repair trigger): longest {m['longest']} words; average {m['average']}.")
     if s.get("owner_ok"):
         add("- Approved by the owner")
     if s.get("form"):

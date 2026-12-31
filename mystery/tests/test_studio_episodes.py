@@ -177,3 +177,11 @@ def test_nothing_in_the_code_demands_four_or_five():
         text = (R.HERE / name).read_text(encoding="utf-8")
         assert not any(x in text for x in ("4 or 5", "four or five", "(4, 5)", "4 <= of", "4<=len")), name
 
+
+def test_visual_spans_preserve_long_sentence_and_punctuation():
+    text = " ".join(["शब्द"] * 8) + ", " + " ".join(["शब्द"] * 8) + "; " + " ".join(["शब्द"] * 8) + "।"
+    spans = E.spoken_lines(text)
+    assert len(spans) == 3
+    assert spans[0].endswith(",") and spans[1].endswith(";")
+    assert " ".join(spans) == text
+    assert all(len(s.split()) <= 12 for s in spans)

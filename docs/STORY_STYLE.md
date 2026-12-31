@@ -12,6 +12,10 @@ For every story type: horror, mystery, suspense, psychological twist, emotional 
 6. **No lesson** or moral line.
 7. **Ending:** a new shock. A part that is not the last ends with the shock, then "follow for the next part".
 
+## Narration and visual pacing
+
+Sentence length is advisory only. Preserve logical connections, grammar, dialogue and emotional meaning. The visual director plans meaningful action, reaction, cutaways and framing against narration timing; longer emotional holds can be justified. Never repair prose merely to shorten a visual shot. Independent reviewers assess whether a first-time listener understands the story.
+
 ## Picture and ending
 
 - Whatever the narrator names is on screen in that shot (a well, a key, a letter).
@@ -30,3 +34,4 @@ No blood, wounds, gore, suicide or abuse. No like, share or tag bait. Only our o
 The evening writer (`mystery/writer.py`) asks for these rules and `mystery/validate_style.py` checks what code can check. A check cannot tell whether a story is frightening or makes sense: the owner judges that on a test reel.
 
 Not changed yet: the Story Studio prompts (`mystery/studio_rules.json`) and the morning story, which the live bot writes.
+
