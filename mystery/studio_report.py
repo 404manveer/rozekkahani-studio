@@ -40,7 +40,7 @@ def compare(old, new):
 def structured(s):
     "everything worth keeping, as plain data"
     out = {k: s.get(k) for k in ("id", "genre", "status", "stage", "title", "concept", "secret", "cast", "revision", "score", "threshold", "reason", "created", "finished",
-                                 "seconds", "drafts", "reviews", "issues", "fallbacks", "plan", "parts", "scripts", "split_by", "faith_by", "owner_ok", "notes", "research", "form", "build", "refusals", "faith_open", "techniques_used", "spent")}
+                                 "seconds", "drafts", "reviews", "issues", "fallbacks", "plan", "parts", "scripts", "split_by", "faith_by", "owner_ok", "notes", "research", "form", "build", "refusals", "faith_open", "techniques_used", "spent", "repair_history", "repair_counts")}
     pairs = reviewed_drafts(s)
     out["comparisons"] = [dict(compare(a, b), from_draft=n, to_draft=m) for (n, a), (m, b) in zip(pairs, pairs[1:])]
     calls = [d["writer"] for d in s["drafts"]] + s["reviews"] + [x["writer"] for x in s["scripts"]]
@@ -68,10 +68,12 @@ def summary(s):
     if s.get("plan"):
         p = s["plan"]
         lines.append(f"Episodes: {p['episode_count']} (" + ", ".join(f"about {e['estimated_duration_seconds']} s" for e in p["episodes"]) + ")")
+    if s.get("repair_counts"):
+        lines.append("Scoped repairs: " + ", ".join(f"{k} {v}" for k,v in s["repair_counts"].items()))
     if solved:
         lines += ["", "Solved:"] + [f"• {i['problem'][:110]}" for i in solved[:5]]
     if waiting:
-        lines += ["", "Still open:"] + [f"• [{i['severity']}] {i['problem'][:110]}" for i in waiting[:5]]
+        lines += ["", "Still open:"] + [f"• [{i['severity']}] {i.get('code', '')} {i['problem'][:160]}" + (f" (location: {i['location'][:100]})" if i.get("location") else "") for i in waiting[:5]]
     return scrub("\n".join(lines + ["", "Status: " + status_line(s), f"ID: {s['id']}"]))[:3900]
 
 
@@ -90,6 +92,10 @@ def markdown(s):
     if s.get("spent"):
         most = R.RULES["story_budget"]
         add(f"- Used of its share: {s['spent']['calls']} of {most['calls']} questions, {s['spent']['tokens']} of {most['tokens']} tokens, {round(s['spent']['neurons'])} of {most['neurons']} neurons")
+    if s.get("repair_history"):
+        add("\n## Scoped repair history (private)\n")
+        for row in s["repair_history"]:
+            add(f"- Draft {row['draft']+1}: {row['mode']} / {row['outcome']}; targets {row['target_count']}; usage {row.get('usage',{})}")
     if s.get("research"):
         r = s["research"]
         add(f"\n## Research behind the idea\n\n- Evidence: {r['evidence']}")
@@ -117,7 +123,7 @@ def markdown(s):
     for i in s["issues"]:
         mark = "✅ solved" if i["state"] == "resolved" else "❗ open"
         add(f"- **{i['id']} {mark}** · {i['kind']} · {i['severity']} · {', '.join([NAMES.get(i['by'], i['by'])] + [NAMES.get(a, a) for a in i.get('also', [])])}, revision {i['revision']}\n"
-            f"  - Problem: {i['problem']}" + (f"\n  - Words: “{i['quote']}”" + ("" if i["quoted"] else " (these exact words are not in the text)") if i["quote"] else "")
+            f"  - Problem: {i['problem']}" + (f" (location {i['location']})" if i.get("location") else "") + (f"\n  - Words: “{i['quote']}”" + ("" if i["quoted"] else " (these exact words are not in the text)") if i["quote"] else "")
             + (f"\n  - Suggestion: {i['fix']}" if i["fix"] else "") + (f"\n  - Proof: {i['proof']}" if i["proof"] else ""))
     if not s["issues"]:
         add("None.")

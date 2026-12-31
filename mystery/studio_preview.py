@@ -10,7 +10,7 @@ import re
 import secrets
 import time
 
-from . import studio_flow, studio_morning, studio_opening, studio_episodes, studio_rules as R
+from . import studio_flow, studio_morning, studio_opening, studio_episodes, studio_rules as R, studio_repair as repair
 from .studio import LEASE, tell
 from .studio_providers import Providers
 from .studio_store import Changed, connect
@@ -73,10 +73,10 @@ def write_selection(selection, story_id, slot):
 
 # Diagnostics are deliberately restricted to known enum values. Never echo a
 # provider response, a private story ID, its words, raw reason, or a secret.
-STAGES = {"concepts", "write", "check", "review", "split", "shots", "faith", "release", "done"}
+STAGES = {"concepts", "write", "check", "repair", "review", "split", "shots", "faith", "release", "done"}
 STATES = {"working", "paused", "held", "rejected", "ready"}
 KINDS = {"skipped", "quota", "outage", "malformed", "unusable", "auth", "config", "refusal"}
-HOLDS = {"setup", "budget", "safety", "reviewer", "error", "episode_fit", "shots", "faith", "policy"}
+HOLDS = {"setup", "budget", "safety", "reviewer", "error", "episode_fit", "shots", "faith", "policy", "repair"}
 PROVIDERS = ("gemini", "claude", "groq", "cloudflare")
 AVAILABILITY = {"", "no key", "usage protection", "usage reading too old", "no usage reading",
                 "this story has used its share of Claude", "studio allowance for today used up", "cooling down"}
@@ -179,7 +179,17 @@ def replan_for_renderer(engine, s):
     engine.save(s)
 
 
-def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, renderer_replan=False):
+def eligible_technical_recovery(s, genre):
+    """One-time migration for a pre-repair-engine code-only rejection, never an editorial/safety veto."""
+    return (s.get("genre")==genre and s.get("status")=="rejected" and s.get("stage")=="review"
+            and not s.get("repair_recovery_attempted") and not s.get("reviews") and not s.get("refusals")
+            and not s.get("owner_ok") and bool(s.get("drafts"))
+            and s.get("reason","").startswith("revision limit reached: the code checks still fail:")
+            and bool(s.get("issues")) and all(i.get("by")=="code" and i.get("severity")!="critical" for i in s["issues"])
+            and bool(repair.local_plan(s["drafts"][-1],repair.diagnose(s["drafts"][-1],genre))))
+
+
+def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, renderer_replan=False, repair_rejected=False):
     if reuse_ready:
         chosen = select_ready(store, genre)
         if chosen is not None:
@@ -196,6 +206,16 @@ def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, 
         return False
     try:
         existing = [s for s in store.find("working", "paused") if s["genre"] == genre]
+        recovered=False
+        if repair_rejected:
+            if existing or not resume_only or reuse_ready:
+                print("Preparation held: technical recovery requires no competing active draft and resume-only.")
+                return False
+            existing=[s for s in store.find("rejected") if eligible_technical_recovery(s,genre)]
+            if len(existing)!=1:
+                print("Preparation held: exactly one eligible code-only rejection required.")
+                return False
+            recovered=True
         if resume_only and len(existing) != 1:
             print("Preparation held: recovery requires exactly one resumable story; no replacement created.")
             return False
@@ -212,6 +232,12 @@ def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, 
         ai.before = guard
         engine = studio_flow.Studio(store, ai, research=Research(research))
         story = existing[0] if existing else engine.new(genre)
+        if recovered:
+            story["repair_recovery_attempted"]=True
+            story["repair_recovery_previous_reason"]=story["reason"]
+            story.update(status="working",stage="check",reason="")
+            engine.save(story)
+            print("One-time scoped recovery of existing code-only rejection; original versions and budgets preserved.")
         if replan:
             print("Replanning incompatible approved episode; original text and provider limits unchanged.")
             replan_for_renderer(engine, story)
@@ -239,6 +265,7 @@ def main():
     p.add_argument("--selection", type=Path, help="private first-episode selection for the preview runner")
     p.add_argument("--reuse-ready", action="store_true", help="reuse a verified ready episode in this slot before writing")
     p.add_argument("--resume-only", action="store_true", help="do not create a replacement story")
+    p.add_argument("--repair-rejected", action="store_true", help="one-time migration of exactly one old code-only rejection")
     p.add_argument("--renderer-replan", action="store_true", help="one-time recovery of verified static duration mismatch")
     p = sub.add_parser("diagnose")
     p.add_argument("--genre", choices=list(R.TYPES), required=True)
@@ -257,7 +284,7 @@ def main():
     if a.command == "prepare":
         if os.getenv("STUDIO_FREE_ONLY_CONFIRMED") != "yes":
             raise Hold("free-only provider accounts must be confirmed")
-        return 0 if prepare(store, a.genre, a.selection, a.reuse_ready, a.resume_only, a.renderer_replan) else 3
+        return 0 if prepare(store, a.genre, a.selection, a.reuse_ready, a.resume_only, a.renderer_replan, a.repair_rejected) else 3
     script = ready_script(store, a.story, a.part, a.slot)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with a.out.open("x", encoding="utf-8") as f:

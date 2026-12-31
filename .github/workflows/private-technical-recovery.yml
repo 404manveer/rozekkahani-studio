@@ -1,0 +1,18 @@
+name: Private technical story recovery
+# Only a preexisting code-only rejection, never a new story or an editorial veto.
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/shared-story-studio]
+    paths: [.github/private-technical-recovery.request]
+permissions:
+  contents: read
+jobs:
+  morning:
+    uses: ./.github/workflows/shared-studio-preview.yml
+    with:
+      genre: emotional
+      reuse_ready: false
+      resume_only: true
+      repair_rejected: true
+    secrets: inherit

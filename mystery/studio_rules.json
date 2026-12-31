@@ -62,6 +62,15 @@
   "faith_rounds": 2,
   "pauses": 12
  },
+ "repair_engine": {
+  "_": "Per-story independent repair caps; every AI question also consumes the existing shared budget.",
+  "deterministic_rounds": 2,
+  "local_rounds": 2,
+  "editorial_local_rounds": 2,
+  "connected_rounds": 2,
+  "max_sentence_targets": 12,
+  "max_target_fraction": 0.5
+ },
  "story_budget": {
   "_": "The share of the free daily allowances that ONE story may use in its whole life. A usual story needs 15 to 35 questions. /storyretry adds half of it once more.",
   "calls": 80,

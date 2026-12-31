@@ -89,8 +89,8 @@ def genre_rules(genre):
 def staging_rules(genre):
     if TYPES[genre]["slot"] == "morning":
         return ("Morning cartoon images: three or fewer consistent characters; describe each action and visible clue, "
-                "a place, camera and warm lighting. Every shot must be drawable as one readable tableau.")
-    return STAGE
+                "a place, camera and warm lighting. Return 4 to 24 staging rows; each must have nonempty moment, place and action. Every shot must be drawable as one readable tableau.")
+    return STAGE + "\nReturn 4 to 24 staging rows, each with a place, action and optional object from the allowed values."
 
 
 def writer_rules(genre, form=""):
@@ -104,6 +104,7 @@ OPENING
 {_lines("opening")}
 LANGUAGE
 {_lines("language")}
+Hard measured limits: at most {RULES["limits"]["sentence_words"]} words per sentence, average at most {RULES["limits"]["average_sentence_words"]}.
 STRUCTURE
 {_lines("structure")}
 SAFETY AND ORIGINALITY

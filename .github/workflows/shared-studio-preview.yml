@@ -27,6 +27,9 @@ on:
       renderer_replan:
         type: boolean
         default: false
+      repair_rejected:
+        type: boolean
+        default: false
   push:
     branches: [experiment/shared-story-studio]
     paths: [.github/private-studio.request]
@@ -79,6 +82,7 @@ jobs:
           REUSE_READY: ${{ inputs.reuse_ready }}
           RESUME_ONLY: ${{ inputs.resume_only }}
           RENDERER_REPLAN: ${{ inputs.renderer_replan }}
+          REPAIR_REJECTED: ${{ inputs.repair_rejected }}
         run: |
           umask 077
           export PATH="$RUNNER_TEMP/studio-cli/node_modules/.bin:$PATH"
@@ -87,6 +91,7 @@ jobs:
           if [ "$REUSE_READY" = true ]; then EXTRA+=(--reuse-ready); fi
           if [ "$RESUME_ONLY" = true ]; then EXTRA+=(--resume-only); fi
           if [ "$RENDERER_REPLAN" = true ]; then EXTRA+=(--renderer-replan); fi
+          if [ "$REPAIR_REJECTED" = true ]; then EXTRA+=(--repair-rejected); fi
           python -m mystery.studio_preview diagnose --genre "$GENRE"
           python -m mystery.studio_preview prepare --genre "$GENRE" --selection "$RUNNER_TEMP/selection" "${EXTRA[@]}"
           mapfile -t SELECTED < "$RUNNER_TEMP/selection"
