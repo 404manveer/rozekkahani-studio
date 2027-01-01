@@ -3,7 +3,7 @@ from pathlib import Path
 import struct
 import unittest
 import wave
-from narration_service.audition.expression import plan,apply_envelopes
+from narration_service.audition.expression import plan,apply_envelopes,pcm_for_asr
 
 def aligned(tokens,prob=.95):
     return [{"word":word,"start":i*.6,"end":i*.6+.25,"probability":prob} for i,word in enumerate(tokens)]
@@ -68,10 +68,30 @@ class ExpressionTests(unittest.TestCase):
             words=[SimpleNamespace(word=x["word"],start=Scalar(x["start"]),end=Scalar(x["end"]),probability=Scalar(x["probability"])) for x in raw]
             class FakeModel:
                 def __init__(self,*a,**kw): pass
-                def transcribe(self,*a,**kw):
+                def transcribe(self,audio,**kw):
+                    import numpy as np
                     assert kw["word_timestamps"]
+                    assert isinstance(audio,np.ndarray), "File decoder must never receive a path"
+                    assert audio.dtype==np.float32
+                    assert audio.shape==(48000,)
                     return iter([SimpleNamespace(words=words)]),None
             create_expression(root,Path("fake"),model_factory=FakeModel)
             result=json.loads((root/"expression-report.json").read_text())
             self.assertEqual(result["edits"],2)
             self.assertTrue((root/"expressive.wav").is_file())
+
+
+    def test_pcm_resampling_avoids_file_decoder_and_preserves_original(self):
+        import numpy as np
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/"source.wav"
+            with wave.open(str(path),"wb") as w:
+                w.setparams((1,2,24000,0,"NONE","not compressed"))
+                w.writeframes(struct.pack("<h",1234)*24000)
+            original=path.read_bytes()
+            arr=pcm_for_asr(path)
+            self.assertEqual(arr.shape,(16000,))
+            self.assertEqual(arr.dtype,np.float32)
+            self.assertTrue(np.isfinite(arr).all())
+            self.assertAlmostEqual(float(arr[100]),1234/32768,places=4)
+            self.assertEqual(path.read_bytes(),original)

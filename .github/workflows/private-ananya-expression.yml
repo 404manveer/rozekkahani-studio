@@ -26,7 +26,9 @@ jobs:
         with:
           python-version: '3.11'
       - name: Test exact full-text coverage and safe silence edit
-        run: python -m unittest narration_service.test_expression narration_service.test_ananya_preview narration_service.test_audition -v
+        run: |
+          python -m pip install -q numpy==1.26.4 scipy==1.15.3
+          python -m unittest narration_service.test_expression narration_service.test_ananya_preview narration_service.test_audition -v
       - name: Read approved complete morning story
         id: source
         env:
@@ -62,7 +64,7 @@ jobs:
           set -euo pipefail
           python -m venv "$RUNNER_TEMP/ananya-asr"
           V="$RUNNER_TEMP/ananya-asr/bin/python"
-          "$V" -m pip install --no-cache-dir faster-whisper==1.2.1 ctranslate2==4.6.0 numpy==1.26.4
+          "$V" -m pip install --no-cache-dir faster-whisper==1.2.1 ctranslate2==4.6.0 numpy==1.26.4 scipy==1.15.3
           "$V" -c 'from huggingface_hub import snapshot_download; from mystery.connected_voice_preview import ASR_REVISION; import sys; snapshot_download(repo_id="Systran/faster-whisper-small",revision=ASR_REVISION,local_dir=sys.argv[1],token=False,allow_patterns=["config.json","model.bin","tokenizer.json","vocabulary.json","vocabulary.txt","preprocessor_config.json"])' "$RUNNER_TEMP/ananya-asr-model"
           HF_HUB_OFFLINE=1 "$V" -m narration_service.audition.expression "$RUNNER_TEMP/ananya-preview" "$RUNNER_TEMP/ananya-asr-model" | tee "$RUNNER_TEMP/ananya-expression-status.txt"
       - name: Deliver only the expressive candidate

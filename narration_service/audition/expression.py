@@ -120,6 +120,32 @@ def apply_envelopes(source, destination, cues):
     return edits
 
 
+def pcm_for_asr(path):
+    """Read validated mono PCM16 WAV directly, bypassing the PyAV file decoder.
+    
+    Whisper expects a 16 kHz float32 waveform when passed a NumPy array.
+    Resampling is for recognition only; the original WAV remains untouched.
+    """
+    import numpy as np
+    from scipy.signal import resample_poly
+    with wave.open(str(path),"rb") as w:
+        if w.getnchannels()!=1 or w.getsampwidth()!=2 or not 8000<=w.getframerate()<=48000:
+            raise ValueError("PCM_REQUIRED")
+        rate=w.getframerate()
+        frames=w.getnframes()
+        raw=w.readframes(frames)
+    if not raw or len(raw)!=frames*2:
+        raise ValueError("PCM_REQUIRED")
+    audio=np.frombuffer(raw,dtype="<i2").astype(np.float32)/np.float32(32768)
+    if rate!=16000:
+        divisor=math.gcd(rate,16000)
+        audio=resample_poly(audio,16000//divisor,rate//divisor)
+    audio=np.ascontiguousarray(audio,dtype=np.float32)
+    if not audio.size or not np.isfinite(audio).all():
+        raise ValueError("PCM_REQUIRED")
+    return audio
+
+
 def create_expression(root, model_path, model_factory=None):
     if model_factory is None:
         from faster_whisper import WhisperModel
@@ -130,7 +156,7 @@ def create_expression(root, model_path, model_factory=None):
     for index,beat in enumerate(manifest["beats"]):
         original=root/f"raw-{index:02}.wav"
         duration=check_audio(original)
-        segments,_=model.transcribe(str(original),language="hi",beam_size=3,
+        segments,_=model.transcribe(pcm_for_asr(original),language="hi",beam_size=3,
             vad_filter=False,condition_on_previous_text=False,word_timestamps=True)
         recognized=[{"word":getattr(w,"word",None),"start":getattr(w,"start",None),
                      "end":getattr(w,"end",None),"probability":getattr(w,"probability",None)}
