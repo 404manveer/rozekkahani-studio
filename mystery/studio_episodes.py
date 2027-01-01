@@ -26,7 +26,8 @@ def spoken_lines(text):
     where possible. Continuous audio / independent B-roll is a later renderer task.
     """
     limit = R.RULES["visual_pacing"]["morning_max_words_per_clip"]
-    tokens = text.split()
+    original = text.split()
+    tokens = original[:]
     out = []
     while tokens:
         if len(tokens) <= limit:
@@ -41,6 +42,25 @@ def spoken_lines(text):
         cut = max(candidates, key=lambda i: (strength(i), i))
         out.append(" ".join(tokens[:cut]))
         tokens = tokens[cut:]
+    if len(out) <= MORNING_MAX_CLIPS or len(original) > limit * MORNING_MAX_CLIPS:
+        return out
+    # The greedy punctuation preference can yield 17 short clips even when
+    # every word could fit in 16. Rebalance ONLY in that case. Keep the
+    # original order, words and punctuation, with the same per-clip maximum.
+    tokens=original[:]
+    out=[]
+    while tokens:
+        remaining=MORNING_MAX_CLIPS-len(out)
+        if len(tokens)<=limit:
+            out.append(" ".join(tokens))
+            break
+        lower=max(1,limit//2,len(tokens)-limit*(remaining-1))
+        def strength(i):
+            token=tokens[i-1].rstrip('"”’')
+            return 2 if token.endswith(("।","?","!",".")) else 1 if token.endswith((",",";",":","—")) else 0
+        cut=max(range(lower,limit+1),key=lambda i:(strength(i),i))
+        out.append(" ".join(tokens[:cut]))
+        tokens=tokens[cut:]
     return out
 
 

@@ -81,5 +81,21 @@ class CampaignTests(unittest.TestCase):
         with self.assertRaises(Hold):
             P.prepare(Mock(),"motivation",campaign=C.NEW_YEAR,final_replan=True)
 
+    def test_rebalance_without_removing_words(self):
+        from mystery import studio_episodes as E
+        # Structural glyph fixture: 173 tokens with punctuation every 10.
+        text=" ".join("क।" if i%10==9 else "क" for i in range(173))
+        spans=E.spoken_lines(text)
+        self.assertLessEqual(len(spans),16)
+        self.assertTrue(all(len(x.split())<=12 for x in spans))
+        self.assertEqual(" ".join(spans),text)
+        self.assertTrue(E.morning_fits(text))
+
+    def test_clip_recovery_only_for_preflight_without_ai(self):
+        s={"final_replan_attempted":True,"reason":"Unchanged approved story exceeds estimated single-reel duration/clip limits; no additional AI call made."}
+        self.assertTrue(P.eligible_clip_recovery(s))
+        self.assertFalse(P.eligible_clip_recovery(dict(s,clip_recovery_attempted=True)))
+        self.assertFalse(P.eligible_clip_recovery(dict(s,reason="Other rejection")))
+
 if __name__=="__main__":
     unittest.main()

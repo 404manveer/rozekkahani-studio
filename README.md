@@ -6,6 +6,8 @@ Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, th
 
 ## Where we are now (1 Jan 2027)
 
+**Motivational clip-boundary recovery:** owner-authorized private report run 53079518792 delivered successfully; the existing motivation draft contains 173 words, 17 clips and an estimated 87.2 seconds. Greedy punctuation splitting exceeded the 16-clip cap despite fitting the estimated time. Code now rebalances only an over-cap split when exact words can fit, with the same 12-word maximum per clip, preserving punctuation and source wording. One retry is allowed for the exact preflight hold that consumed no AI call. 19 focused tests passed; actual narration, planning, and real rendered video QA remain pending. Poetry still needs human review of the private draft. No publishing.
+
 **Owner-authorized private draft recovery:** after both seasonal render attempts stopped before narration, the owner explicitly approved retrieving both existing seasonal drafts and their exact blockers and sending them to the configured private Telegram chat. Read-only report with bounded delivery retry; no AI calls, public outputs or publication changes. Only aggregate word, clip and estimated duration metrics appear in CI. Live delivery pending.
 
 **CI dependency fix:** offline regression 53053235589 failed because its runner did not have the Hindi Noto font. Install `fonts-noto-core` in the test runner; this has no publishing, story generation or private data access. Full CI rerun pending. The two seasonal renders remain blocked before narration.

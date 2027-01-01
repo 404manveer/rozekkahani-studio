@@ -222,6 +222,12 @@ def eligible_technical_recovery(s, genre):
             and bool(repair.local_plan(s["drafts"][-1],repair.diagnose(s["drafts"][-1],genre))))
 
 
+def eligible_clip_recovery(s):
+    """Only recover the exact preflight hold that spent no AI call."""
+    return (s.get("final_replan_attempted") and not s.get("clip_recovery_attempted")
+            and s.get("reason")=="Unchanged approved story exceeds estimated single-reel duration/clip limits; no additional AI call made.")
+
+
 def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, renderer_replan=False, repair_rejected=False, campaign=None, owner_replan=None, final_replan=False):
     studio_campaign.check(campaign,genre)
     if final_replan and not owner_replan:
@@ -267,7 +273,7 @@ def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, 
                     final_replan and matches[0].get("status")=="held"
                     and matches[0].get("stage")=="split" and matches[0].get("hold")=="episode_fit"
                     and matches[0].get("owner_ok") and matches[0].get("owner_replan_attempted")
-                    and not matches[0].get("final_replan_attempted")):
+                    and (not matches[0].get("final_replan_attempted") or eligible_clip_recovery(matches[0]))):
                 tell(matches[0])
                 print("Private campaign held: existing record is not resumable.")
                 return False
@@ -306,6 +312,8 @@ def prepare(store, genre, selection=None, reuse_ready=False, resume_only=False, 
                 return False
             rate=store.get("words_per_second")
             text=story["drafts"][-1]["story"]
+            if eligible_clip_recovery(story):
+                story["clip_recovery_attempted"]=True
             story["final_replan_attempted"]=True
             if not studio_episodes.morning_fits(text,float(rate) if rate else None):
                 story["reason"]="Unchanged approved story exceeds estimated single-reel duration/clip limits; no additional AI call made."
