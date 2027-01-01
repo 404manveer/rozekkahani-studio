@@ -5,6 +5,7 @@ import json
 import math
 from pathlib import Path
 import struct
+import traceback
 import wave
 
 from mystery.connected_voice_preview import words, concatenate
@@ -34,11 +35,23 @@ def plan(text, recognized, duration):
     expected = words(text)
     tokens, timings = [], []
     for item in recognized:
+        if not isinstance(item, dict) or not isinstance(item.get("word"), str):
+            continue
         normalized = words(item["word"])
         if len(normalized) != 1:
             continue
+        # Runtime word dataclasses can contain NumPy scalars or absent
+        # timestamps. Keep recognized text for coverage, but never allow
+        # an untrusted/malformed timing into a gain edit or JSON report.
+        timing = None
+        try:
+            start,end,prob = (float(item[key]) for key in ("start","end","probability"))
+            if all(math.isfinite(v) for v in (start,end,prob)) and 0 <= start < end <= duration and 0 <= prob <= 1:
+                timing = {"start": start, "end": end, "probability": prob}
+        except (TypeError,ValueError,KeyError,OverflowError):
+            pass
         tokens.append(normalized[0])
-        timings.append(item)
+        timings.append(timing)
     if not expected:
         return []
     matching = SequenceMatcher(None, expected, tokens, autojunk=False)
@@ -46,7 +59,7 @@ def plan(text, recognized, duration):
     for block in matching.get_matching_blocks():
         for offset in range(block.size):
             aligned[block.a+offset] = timings[block.b+offset]
-    if len(aligned)/len(expected) < MIN_COVERAGE:
+    if sum(v is not None for v in aligned.values())/len(expected) < MIN_COVERAGE:
         return []
     cues = []
     for index in range(len(expected)):
@@ -107,18 +120,21 @@ def apply_envelopes(source, destination, cues):
     return edits
 
 
-def create_expression(root, model_path):
-    from faster_whisper import WhisperModel
+def create_expression(root, model_path, model_factory=None):
+    if model_factory is None:
+        from faster_whisper import WhisperModel
+        model_factory=WhisperModel
     manifest=json.loads((root/"manifest.json").read_text(encoding="utf8"))
-    model=WhisperModel(str(model_path),device="cpu",compute_type="int8",cpu_threads=4,local_files_only=True)
+    model=model_factory(str(model_path),device="cpu",compute_type="int8",cpu_threads=4,local_files_only=True)
     paths,report=[],[]
     for index,beat in enumerate(manifest["beats"]):
         original=root/f"raw-{index:02}.wav"
         duration=check_audio(original)
         segments,_=model.transcribe(str(original),language="hi",beam_size=3,
             vad_filter=False,condition_on_previous_text=False,word_timestamps=True)
-        recognized=[{"word":w.word,"start":w.start,"end":w.end,"probability":w.probability}
-                    for segment in segments for w in (segment.words or [])]
+        recognized=[{"word":getattr(w,"word",None),"start":getattr(w,"start",None),
+                     "end":getattr(w,"end",None),"probability":getattr(w,"probability",None)}
+                    for segment in segments for w in (getattr(segment,"words",None) or [])]
         cues=plan(beat["text"],recognized,duration)
         destination=root/f"expressive-{index:02}.wav"
         edits=apply_envelopes(original,destination,cues)
@@ -147,5 +163,11 @@ if __name__=="__main__":
     try:
         create_expression(args.root,args.model)
     except Exception as exc:
-        print("Private expression audition held:",type(exc).__name__)
+        # Only code locations, not exception messages, source text, paths
+        # or locals, can appear in this public Actions diagnostic.
+        frames=traceback.extract_tb(exc.__traceback__)
+        locations=" > ".join(f"{Path(f.filename).name}:{f.lineno}:{f.name}" for f in frames[-4:])
+        reason=str(exc) if type(exc) is ValueError and str(exc) in {
+            "NO_RELIABLY_ALIGNED_CUES","TIMING_CHANGED","PCM_REQUIRED"} else type(exc).__name__
+        print("Private expression audition held:",reason,"at",locations)
         raise SystemExit(1) from None

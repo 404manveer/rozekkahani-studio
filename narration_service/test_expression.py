@@ -40,3 +40,38 @@ class ExpressionTests(unittest.TestCase):
                 w.setparams((1,2,8000,0,"NONE","not compressed"))
                 w.writeframes(struct.pack("<h",32700)*8000)
             self.assertEqual(apply_envelopes(a,b,[{"start":.1,"end":.5,"gain_db":2}]),[])
+
+    def test_invalid_timestamps_are_never_used(self):
+        items=aligned(["क","लेकिन","ख","बेटा"])
+        items[1]["probability"]=None
+        items[3]["start"]=float("nan")
+        self.assertEqual(plan("क लेकिन ख बेटा",items,3),[])
+        items=aligned(["क","लेकिन","ख","बेटा"])
+        items[1]["start"]=None
+        self.assertEqual(plan("क लेकिन ख बेटा",items,3),[])
+
+    def test_scalar_conversion_and_full_candidate_serialization(self):
+        import json
+        from types import SimpleNamespace
+        from narration_service.audition.expression import create_expression
+        class Scalar:
+            def __init__(self,value): self.value=value
+            def __float__(self): return float(self.value)
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            wav=root/"raw-00.wav"
+            with wave.open(str(wav),"wb") as w:
+                w.setparams((1,2,8000,0,"NONE","not compressed"))
+                w.writeframes(struct.pack("<h",1000)*24000)
+            (root/"manifest.json").write_text(json.dumps({"revision":"fixture","beats":[{"text":"क लेकिन ख बेटा"}]}),encoding="utf8")
+            raw=aligned(["क","लेकिन","ख","बेटा"])
+            words=[SimpleNamespace(word=x["word"],start=Scalar(x["start"]),end=Scalar(x["end"]),probability=Scalar(x["probability"])) for x in raw]
+            class FakeModel:
+                def __init__(self,*a,**kw): pass
+                def transcribe(self,*a,**kw):
+                    assert kw["word_timestamps"]
+                    return iter([SimpleNamespace(words=words)]),None
+            create_expression(root,Path("fake"),model_factory=FakeModel)
+            result=json.loads((root/"expression-report.json").read_text())
+            self.assertEqual(result["edits"],2)
+            self.assertTrue((root/"expressive.wav").is_file())
