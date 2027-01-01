@@ -5,7 +5,7 @@ from pathlib import Path
 MODELS={
     "voxcpm2":("openbmb/VoxCPM2", None, ["*.json","*.safetensors","audiovae.pth","tokenization_voxcpm2.py"]),
     "pocket-hindi":("saryps-labs/pocket-tts-hindi","c09efe62d2b17c0848318104d8b88e20b83e32b8",["config.yaml","model.safetensors","tokenizer.model"]),
-    "kitten-mini":("KittenML/kitten-tts-2-mini",None,["config.json","vocab.json","kitten_tts_2_mini.onnx","voices_hi.npz","g2p/**"]),
+    "kitten-mini":("KittenML/kitten-tts-2-mini","8e89ae2a718ee4bb893c67d67657e520e6112faf",["config.json","vocab.json","kitten_tts_2_mini.onnx","voices_hi.npz","g2p/**"]),
     "indic-parler":("ai4bharat/indic-parler-tts",None,["*.json","*.safetensors","*.model","*.txt","*.tiktoken"]),
     "indicf5":("ai4bharat/IndicF5",None,["config.json","model.py","model.safetensors","f5_tts/**","checkpoints/**"]),
 }

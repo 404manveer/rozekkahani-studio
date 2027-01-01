@@ -10,3 +10,5 @@ description: Direct natural Hindi Dadi narration, safely compare local TTS provi
 - Score pronunciation/completeness, naturalness, emotion, pace, noise, and voice fit by listening. Waveform validation cannot establish any of these alone. ASR is advisory, never proof.
 - Keep the renderer and production voice unchanged until the owner approves a full connected episode. A provider outage is not permission to select a different narrator silently.
 - Keep provider SDKs in isolated environment adapters. Store only code and rules in Git; no weights, reference audio, embeddings, private excerpts or audio artifacts.
+
+- Owner casting choice (1 Jan 2027): Kitten TTS 2 Mini Hindi Ananya, INT8 CPU, speed 0.90, model revision 8e89ae2a718ee4bb893c67d67657e520e6112faf. This is the selected candidate, not production approval until the complete connected audition is accepted. Prefer gentle deterministic pause correction; do not change gain, pitch, speaker or story to force fit.
