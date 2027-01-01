@@ -18,6 +18,7 @@ import urllib.request
 
 from . import studio_flow as flow, studio_report as report, studio_rules as R, studio_run as net
 from .story_studio import Hold, Outage, Unavailable
+from . import studio_pause
 from .studio_providers import NEEDS, Providers, WRITERS
 from .studio_store import Changed, connect, scrub
 
@@ -201,6 +202,9 @@ def main(argv=None):
     a = p.parse_args(argv)
     now = time.time()
     if a.command == "refill":
+        if studio_pause.REVIEW_PAUSED:
+            print(studio_pause.PAUSE_CODE)
+            return 3
         if os.getenv("STUDIO_FREE_ONLY_CONFIRMED") != "yes":
             raise Hold("set STUDIO_FREE_ONLY_CONFIRMED=yes after checking that no provider account can bill you")
         if quiet(now) and not a.anyway:

@@ -12,7 +12,7 @@ import time
 
 from . import studio_flow, studio_morning, studio_opening, studio_episodes, studio_rules as R, studio_repair as repair
 from .studio import LEASE, tell
-from . import studio_campaign
+from . import studio_campaign, studio_pause
 from .studio_providers import Providers
 from .studio_store import Changed, connect
 from .story_studio import Hold, Unavailable
@@ -386,6 +386,9 @@ def main():
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--seo-source", type=Path, help="optional private structured SEO input")
     a = parser.parse_args()
+    if a.command == "prepare" and studio_pause.REVIEW_PAUSED:
+        print(studio_pause.PAUSE_CODE)
+        return 3
     if not os.getenv("STUDIO_D1_ID") or not os.getenv("STUDIO_D1_TOKEN"):
         raise Hold("private D1 is required for preview")
     store = connect()
