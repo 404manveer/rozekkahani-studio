@@ -36,7 +36,7 @@ jobs:
         if: vars.STUDIO_CLAUDE_ENABLED == 'yes'
         continue-on-error: true
         run: npm install --prefix "$RUNNER_TEMP/studio-cli" @anthropic-ai/claude-code@2.1.316
-      - name: Write and independently review original Hindi verse in private D1
+      - name: Load and independently review the owner-approved private Hindi verse
         id: poem
         env:
           STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
@@ -48,9 +48,11 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ vars.STUDIO_CLAUDE_ENABLED == 'yes' && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
           STUDIO_USAGE_JSON: ${{ vars.STUDIO_USAGE_JSON }}
           STUDIO_FREE_ONLY_CONFIRMED: 'yes'
-          # One owner-requested recovery; D1 records consumption before the call.
+          # Exact owner-approved words; no writer or automatic rewrite.
+          POETRY_OWNER_TEXT_REQUIRED: 'yes'
+          STUDIO_OWNER_POETRY: ${{ secrets.STUDIO_OWNER_POETRY }}
           POETRY_OWNER_REPAIR: 'no'
-          POETRY_FINAL_REPAIR: 'yes'
+          POETRY_FINAL_REPAIR: 'no'
         run: |
           umask 077
           export PATH="$RUNNER_TEMP/studio-cli/node_modules/.bin:$PATH"
@@ -119,7 +121,7 @@ jobs:
           test -n "$BOT_TOKEN" && test -n "$CHAT_ID"
           send() {
             local method="$1"; shift
-            curl -s --fail --max-time 120 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/$method" -F "chat_id=$CHAT_ID" "$@" > "$P/telegram.json"
+            curl -s --fail --retry 2 --retry-all-errors --retry-delay 2 --max-time 120 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/$method" -F "chat_id=$CHAT_ID" "$@" > "$P/telegram.json"
             jq -e '.ok == true' "$P/telegram.json" >/dev/null
           }
           if [ "$QA" != success ]; then
