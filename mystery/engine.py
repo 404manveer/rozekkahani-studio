@@ -4,6 +4,7 @@ import sys, json, subprocess, os
 from multiprocessing import Pool
 import soundfile as sf
 from sets import *
+from dialogue_acting import speaker_at, turn_focus, gesture_weight
 DO=dict(stand=0,walk=1,run=1,sneak=1,back_away=1,crouch=0,point=0,raise_lamp=0,pull_rope=0,wave=0,cover_face=0,reach=0,talk=0,fall=0,hug=0,glide=1,reveal=0,lunge=1)
 MOOD=dict(calm=(.12,0,0),happy=(.15,1,0),worried=(.5,0,0),scared=(.9,0,.35),shocked=(1,0,.6),angry=(0,0,.2),sad=(.35,0,0),thinking=(.0,0,0))
 FX=('window_lit','door_open','shadow','eyes','lamp_dying','dark','thunder','rain','fog','memory','day','shake')
@@ -47,6 +48,13 @@ def second_view(shot,S,pos,set_):
 def view_far(pos,who): return any(abs(p[0]-pos[who][0])>=600 for p in pos.values())            # people far apart never fit into one closer view
 def cam_of(shot,S,pos,set_):
     w,gy,a,b,*_=SETS[set_]; C_=shot.get('camera',{}); cut=cut_at(shot,S)
+    if ST_.get('story',{}).get('dialogue_preview') and not shot['scene'].get('insert'):
+        active=turn_focus(S['clips'],S.get('absolute_t',S['t0']+S['u']),pos)
+        if active and len(pos)>1:
+            # Stable medium shot, no dramatic push or shake.
+            return cam_of(dict(shot,camera=dict(view='medium',on=[active],move='still'),
+                               scene=dict(shot['scene'],insert={'prop':'dialogue-focus'})),S,pos,set_)
+
     if cut is not None and pos:
         if S['u']>=cut:
             v=second_view(shot,S,pos,set_); u2,d2=S['u']-cut,S['d']-cut
@@ -72,7 +80,7 @@ def cam_of(shot,S,pos,set_):
             if n not in on and gap<540/z+75: cx,z=(cx+x)/2,min(z,1080/(gap+300)); break           # they belong together: both faces, but closer
     return cx,cy,max(1.0,z,W/w*1.0001)
 def draw(i):
-    t=i/FPS; TL=ST_['tl']; Q=next((s for s in TL if t<s['t1']),TL[-1]); shot=ST_['story']['shots'][Q['n']-1]; S=dict(Q,u=t-Q['t0'],d=Q['t1']-Q['t0']); u,d=S['u'],S['d']; k=u/d
+    t=i/FPS; TL=ST_['tl']; Q=next((s for s in TL if t<s['t1']),TL[-1]); shot=ST_['story']['shots'][Q['n']-1]; S=dict(Q,u=t-Q['t0'],d=Q['t1']-Q['t0'],absolute_t=t); u,d=S['u'],S['d']; k=u/d
     if Q['n']==1: u=S['u']=min(d-.01,u+.45*(1-k)); k=u/d                                       # the film begins in the middle of a movement
     sc=shot['scene']; set_=sc['set']; w,gy,sa,sb,sky,amb=SETS[set_]; fx=sc.get('fx',[]); s,c=surf(W,H); rgb(c,(.02,.02,.05)); c.paint(); L=[]; eyes=[]; amb=list(amb); foga=.42 if 'fog' in fx else .24; fogy=1100 if 'fog' in fx else 1300; skyl=.38 if sky else 0
     warm=lambda p,R=400,g=1:L.append((p[0],p[1],R,g*(1+.05*sin(t*23)+.04*sin(t*37+1)),(.86,.50,.18))); cold=lambda p,R,g:L.append((p[0],p[1],R,g,(.14,.28,.46)))
@@ -135,7 +143,15 @@ def draw(i):
             elif do=='cover_face': kw.update(armN=(1.15,1.75),armF=(.95,1.85),tilt=.18); lan=None
             elif do=='reach': q=over(u,.2,.8); kw['armF' if lamp else 'armN']=(1.25*q,.15); P=dict(P,lean=.12*q)
             elif do=='hug': kw.update(armN=(1.05,.75),armF=(1.15,.6)); P=dict(P,lean=.1); lan=None
-            elif do=='talk': q=.22*sin(t*5+len(nm)); kw['armF' if lamp else 'armN']=(.75+q,1.15+q)
+            elif do=='talk':
+                if ST_['story'].get('dialogue_preview'):
+                    speaking=speaker_at(S['clips'],t)==nm
+                    weight=gesture_weight(lv,speaking)
+                    q=.15*sin(t*5+len(nm))*weight
+                    if speaking: kw['armF' if lamp else 'armN']=(.45+.3*weight+q,.8+.35*weight+q)
+                    else: kw.update(tilt=.035*sin(t*1.8+len(nm)))
+                else:
+                    q=.22*sin(t*5+len(nm)); kw['armF' if lamp else 'armN']=(.75+q,1.15+q)
             elif hold in('stick','diya','letter','photo','book','doll') and not lamp: kw['armN']=(.7,.95)
             elif br>.8 and not DO.get(do) and not lamp: kw.update(armN=(.75,1.7),armF=(.55,1.8))
             if a.get('mood')=='thinking': kw.update(eye=.62*kw['eye'],look=.5)
@@ -207,3 +223,4 @@ if __name__=="__main__":
         with Pool(os.cpu_count() or 2) as p:
             for f in p.imap(draw,range(int(END*FPS)),chunksize=4): ff.stdin.write(f.tobytes())
         ff.stdin.close(); sys.exit(ff.wait())
+

@@ -1,0 +1,118 @@
+name: Private dialogue acting rehearsal
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/character-dialogue-v1]
+    paths: [.github/workflows/private-dialogue-rehearsal.yml]
+permissions:
+  contents: read
+concurrency:
+  group: private-dialogue-acting-rehearsal
+  cancel-in-progress: false
+jobs:
+  sample:
+    if: github.ref == 'refs/heads/experiment/character-dialogue-v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ENGINE_DIR: ${{ github.workspace }}/engine
+      ROZ_MODELS: ${{ runner.temp }}/dialogue-models
+      OMP_NUM_THREADS: '4'
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Offline dialogue contracts
+        run: |
+          python -m pip install -q jsonschema
+          python -m unittest mystery.tests.test_dialogue_rehearsal -q
+      - name: Select approved dialogue before installing models
+        id: source
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/dialogue"
+          python -m pip install -q jsonschema requests
+          python -m mystery.dialogue_rehearsal source "$RUNNER_TEMP/dialogue/story.json" --folder "$RUNNER_TEMP/dialogue"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned free Kitten CPU voice
+        id: kitten_setup
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/dialogue-tts"
+          V="$RUNNER_TEMP/dialogue-tts/bin/python"
+          "$V" -m pip install --no-cache-dir kittenml==0.9.9 soundfile
+          "$V" -m narration_service.audition download kitten-mini "$RUNNER_TEMP/dialogue-kitten"
+      - name: Synthesize Ananya and Priya if cast
+        id: kitten
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: |
+          "$RUNNER_TEMP/dialogue-tts/bin/python" -m mystery.dialogue_rehearsal kitten "$RUNNER_TEMP/dialogue/story.json" --folder "$RUNNER_TEMP/dialogue" --model "$RUNNER_TEMP/dialogue-kitten"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install existing code renderer and male voice backend
+        id: renderer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libcairo2 fonts-dejavu-core espeak-ng
+          unzip -q engine2.zip -d engine
+          python -m pip install -q -r mystery/requirements.txt
+      - name: Generate separately cast male dialogue and measured timeline
+        id: timing
+        run: |
+          set -euo pipefail
+          P="$RUNNER_TEMP/dialogue"
+          python -m mystery.dialogue_rehearsal male "$P/story.json" --folder "$P"
+          python -m mystery.dialogue_rehearsal timeline "$P/story.json" --folder "$P"
+      - name: Render actual actor rehearsal with no music or effects audio
+        id: render
+        run: |
+          set -euo pipefail
+          P="$RUNNER_TEMP/dialogue"
+          python mystery/engine.py full "$P/story.json" "$P/timeline.json" "$P/mix.wav" "$P/sample.mp4" > "$P/render.log" 2>&1
+          ffmpeg -v error -y -i "$P/sample.mp4" -vf scale=720:1280 -c:v libx264 -preset veryfast -crf 24 -c:a aac -b:a 128k -movflags +faststart "$P/preview.mp4"
+          ffprobe -v error -show_entries format=duration:stream=codec_type,width,height -of json "$P/preview.mp4" > "$P/probe.json"
+          python -m mystery.dialogue_rehearsal_qa "$P/preview.mp4" "$P/probe.json"
+      - name: Deliver private rehearsal to Telegram
+        if: always() && !cancelled()
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+          SOURCE: ${{ steps.source.outcome }}
+          KITTEN: ${{ steps.kitten.outcome }}
+          TIMING: ${{ steps.timing.outcome }}
+          RENDER: ${{ steps.render.outcome }}
+        run: |
+          set -euo pipefail
+          P="$RUNNER_TEMP/dialogue"
+          mkdir -p "$P"
+          send() {
+            local method="$1"; shift
+            curl -sS --fail --retry 2 --retry-all-errors --max-time 90 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/$method" -F "chat_id=$CHAT_ID" "$@" > "$P/telegram.json"
+            jq -e '.ok == true' "$P/telegram.json" >/dev/null
+          }
+          if [[ "$RENDER" != success ]] || [[ ! -s "$P/preview.mp4" ]]; then
+            CODE=unavailable
+            if [[ -s "$P/status.txt" ]]; then CODE=$(cat "$P/status.txt"); fi
+            send sendMessage --form-string "text=Private character dialogue rehearsal held: source=$SOURCE, kitten=$KITTEN, timing=$TIMING, render=$RENDER, code=$CODE. Nothing posted."
+            exit 1
+          fi
+          send sendVideo -F "video=@$P/preview.mp4" -F "supports_streaming=true" --form-string "caption=Private Character Dialogue V1 audition. Approved story excerpt, separate voices, speech-driven gestures and camera focus. No music. Please review voices, pronunciation, reactions and body framing. Nothing posted."
+          echo "Telegram accepted private dialogue video"
+      - name: Delete private working files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/dialogue" "$RUNNER_TEMP/dialogue-kitten" "$RUNNER_TEMP/dialogue-tts" "$RUNNER_TEMP/dialogue-models"
