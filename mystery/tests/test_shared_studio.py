@@ -143,7 +143,9 @@ def test_private_preview_automatically_routes_without_publishing():
     assert "needs.prepare.outputs.slot == 'morning'" in caller
     assert "needs.prepare.outputs.slot == 'evening'" in caller
     assert "studio_preview prepare --genre" in caller and "--selection" in caller
-    for name in ("private-evening-preview", "private-voice-preview"):
+    assert caller.count("narrator: ananya") == 2
+    assert "private-voice-preview.yml" not in caller
+    for name in ("private-evening-preview", "test-engine"):
         flow = (ROOT / f".github/workflows/{name}.yml").read_text()
         assert "workflow_call:" in flow and "contents: read" in flow
         assert "upload-artifact" not in flow and "video-ready" not in flow
