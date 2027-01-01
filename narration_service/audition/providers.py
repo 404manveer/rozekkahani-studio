@@ -74,8 +74,14 @@ class KittenMini:
         self.model=KittenTTS(str(model_path),backend="onnx",device="cpu",weights="int8")
 
     def synthesize(self,sample,output,reference):
+        self.synthesize_at(sample,output,0.90)
+
+    def synthesize_at(self,sample,output,speed):
+        """Native Kitten Mini speed control, bounded for the casting experiment."""
         import soundfile as sf
-        wav=self.model.generate(sample.text,language="hi",voice=self.voice,speed=0.90)
+        if not 0.85 <= speed <= 0.95:
+            raise ValueError("UNSAFE_NARRATION_SPEED")
+        wav=self.model.generate(sample.text,language="hi",voice=self.voice,speed=speed)
         sf.write(str(output),wav,24000,subtype="PCM_16")
 
 class KittenAnanya(KittenMini):

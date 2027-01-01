@@ -14,3 +14,5 @@ description: Direct natural Hindi Dadi narration, safely compare local TTS provi
 - Owner casting choice (1 Jan 2027): Kitten TTS 2 Mini Hindi Ananya, INT8 CPU, speed 0.90, model revision 8e89ae2a718ee4bb893c67d67657e520e6112faf. This is the selected candidate, not production approval until the complete connected audition is accepted. Prefer gentle deterministic pause correction; do not change gain, pitch, speaker or story to force fit.
 
 - Owner preferred original A over cleaned B. Keep natural pauses. For emphasis or gentleness, only experiment with contextual, confidently aligned cues and bounded smooth local dynamics; loudness alone is not emotion. Do not add random pitch modulation or rewrite words. Confirm real listening before changing the accepted baseline.
+
+- Word-aligned C experimental gate yielded no trusted edits in real audio. Do not lower safety checks just to deliver. Prefer native model speed on connected thoughts with explicit semantic cues and narrative structure; keep a continuous thought at the same rate. This is heuristic phrase-level direction, not word-level emotional acting. Only use an accepted voice profile after owner review.
