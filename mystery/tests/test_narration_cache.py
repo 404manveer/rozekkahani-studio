@@ -116,7 +116,7 @@ class Checkpoints(unittest.TestCase):
     def test_duration_hold_and_retry_delay(self):
         original=dict(self.original,max_seconds=1)
         self.story.write_text(json.dumps(original))
-        with self.assertRaisesRegex(VoiceUnavailable,"measured narration exceeds"):
+        with self.assertRaisesRegex(VoiceUnavailable,"measured narration is .*renderer limit"):
             prepare_morning(self.story,Session("morning",lambda *a, **k:response()))
         self.assertEqual(json.loads(self.story.read_text()),original)
         self.assertEqual(retry_delay(None),3600)

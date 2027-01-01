@@ -1,0 +1,12 @@
+---
+name: voice-director
+description: Direct natural Hindi Dadi narration, safely compare local TTS providers and validate speech before any video or publication.
+---
+# Voice director
+- Read the audition guide and latest README. No paid service, old rejected reference, real person's unauthorized voice, or private text in Git.
+- Use the exact approved prose. Narration pace and visual shot duration are different responsibilities; do not shorten the story to fit an arbitrary visual scene.
+- Dadi should sound like a warm older Hindi-speaking storyteller, not a rushed announcer. Emotion and a natural pause must fit the meaning, and words must be clear.
+- Compare identical approved excerpts, no music, no added dramatic sound. Use private model-labelled speech and reports. Prefer stable voice identity within the episode.
+- Score pronunciation/completeness, naturalness, emotion, pace, noise, and voice fit by listening. Waveform validation cannot establish any of these alone. ASR is advisory, never proof.
+- Keep the renderer and production voice unchanged until the owner approves a full connected episode. A provider outage is not permission to select a different narrator silently.
+- Keep provider SDKs in isolated environment adapters. Store only code and rules in Git; no weights, reference audio, embeddings, private excerpts or audio artifacts.
