@@ -1,9 +1,6 @@
 name: Private Ananya directed performance
 on:
   workflow_dispatch:
-  push:
-    branches: [experiment/shared-story-studio]
-    paths: [.github/workflows/private-ananya-directed.yml]
 permissions:
   contents: read
 concurrency:

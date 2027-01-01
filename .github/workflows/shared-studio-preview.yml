@@ -9,10 +9,6 @@ on:
         type: choice
         options: [emotional, lesson, motivation, horror, mystery, suspense, psychological, interactive]
         required: true
-      compare_voice:
-        description: Also send four offline Hindi voice samples
-        type: boolean
-        default: false
   workflow_call:
     inputs:
       genre:
@@ -126,8 +122,7 @@ jobs:
       pictures: cloudflare
       story: ${{ needs.prepare.outputs.story }}
       part: '1'
-      narrator: independent
-      dadi_reference: ${{ needs.prepare.outputs.campaign == 'new-year-2027' }}
+      narrator: ananya
       seasonal_long_preview: ${{ needs.prepare.outputs.campaign == 'new-year-2027' }}
     secrets: inherit
 
@@ -138,10 +133,6 @@ jobs:
     with:
       story: ${{ needs.prepare.outputs.story }}
       part: '1'
-      narrator: independent
+      narrator: ananya
     secrets: inherit
 
-  voice-comparison:
-    if: github.event_name == 'workflow_dispatch' && inputs.compare_voice == true
-    uses: ./.github/workflows/private-voice-preview.yml
-    secrets: inherit

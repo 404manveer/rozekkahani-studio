@@ -11,7 +11,7 @@ on:
         required: true
       narrator:
         type: string
-        default: kokoro
+        default: ananya
 permissions:
   contents: read
 jobs:
@@ -50,7 +50,7 @@ jobs:
           PART: ${{ inputs.part }}
         run: python -m mystery.studio_preview export --slot evening --story "$STORY" --part "$PART" --out out/story.json
       - uses: actions/setup-python@v5
-        if: inputs.narrator == 'independent'
+        if: inputs.narrator == 'independent' || inputs.narrator == 'ananya'
         with:
           python-version: '3.11'
       - name: Install independent CPU narrator (isolated environment)
@@ -70,12 +70,28 @@ jobs:
           "$V" -m pip install --no-cache-dir -c narration_service/constraints.txt torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           "$V" -m pip install --no-cache-dir -c narration_service/constraints.txt -r narration_service/requirements.txt jsonschema
           "$V" -m narration_service.download
+      - name: Install approved Ananya CPU voice
+        id: ananya_voice
+        if: inputs.narrator == 'ananya'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          BOT_TOKEN: ''
+          CHAT_ID: ''
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+          HF_HUB_DISABLE_TELEMETRY: '1'
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/local-tts"
+          V="$RUNNER_TEMP/local-tts/bin/python"
+          "$V" -m pip install --no-cache-dir kittenml==0.9.9 soundfile jsonschema
+          "$V" -m narration_service.audition download kitten-mini "$RUNNER_TEMP/ananya-model"
       - uses: actions/setup-python@v5
-        if: inputs.narrator == 'independent'
+        if: inputs.narrator == 'independent' || inputs.narrator == 'ananya'
         with:
           python-version: '3.13'
       - name: Prepare evening narrator before render
-        if: inputs.narrator == 'independent' || inputs.narrator == 'gacrux'
+        if: inputs.narrator == 'independent' || inputs.narrator == 'gacrux' || inputs.narrator == 'ananya'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           VOICE_FREE_TIER_CONFIRMED: 'yes'
@@ -87,9 +103,11 @@ jobs:
           STUDIO_NARRATION_SCOPE: ${{ inputs.story }}:${{ inputs.part }}
           STUDIO_NARRATION_STATUS: ${{ runner.temp }}/narration-status.txt
           STUDIO_NARRATION_PROVIDER: ${{ runner.temp }}/narration-provider.txt
-          STUDIO_LOCAL_READY: ${{ steps.local_voice.outcome == 'success' && 'yes' || 'no' }}
+          STUDIO_LOCAL_READY: ${{ (steps.local_voice.outcome == 'success' || steps.ananya_voice.outcome == 'success') && 'yes' || 'no' }}
           NARRATOR: ${{ inputs.narrator }}
+          STUDIO_ANANYA_MODEL: ${{ runner.temp }}/ananya-model
           HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
           HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
         run: |
           umask 077

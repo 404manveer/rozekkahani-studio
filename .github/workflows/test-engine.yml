@@ -22,8 +22,8 @@ on:
       narrator:
         description: "Narrator (Gacrux uses confirmed free Gemini speech)"
         type: choice
-        options: [kokoro, gacrux, independent]
-        default: kokoro
+        options: [ananya, kokoro, gacrux, independent]
+        default: ananya
 
   workflow_call:
     inputs:
@@ -38,10 +38,7 @@ on:
         default: '1'
       narrator:
         type: string
-        default: kokoro
-      dadi_reference:
-        type: boolean
-        default: false
+        default: ananya
       seasonal_long_preview:
         type: boolean
         default: false
@@ -87,7 +84,7 @@ jobs:
         if: inputs.pictures == 'cloudflare'
         env:
           STORY_FILE: ${{ runner.temp }}/story.txt
-          SEASONAL_LONG: ${{ inputs.seasonal_long_preview == true && inputs.dadi_reference == true && 'yes' || 'no' }}
+          SEASONAL_LONG: ${{ inputs.seasonal_long_preview == true && 'yes' || 'no' }}
         run: |
           umask 077
           mkdir -p out
@@ -97,7 +94,7 @@ jobs:
           fi
 
       - uses: actions/setup-python@v5
-        if: inputs.narrator == 'independent'
+        if: inputs.narrator == 'independent' || inputs.narrator == 'ananya'
         with:
           python-version: '3.11'
       - name: Install independent CPU narrator (isolated environment)
@@ -117,14 +114,30 @@ jobs:
           "$V" -m pip install --no-cache-dir -c narration_service/constraints.txt torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           "$V" -m pip install --no-cache-dir -c narration_service/constraints.txt -r narration_service/requirements.txt jsonschema
           "$V" -m narration_service.download
+      - name: Install approved Ananya CPU voice
+        id: ananya_voice
+        if: inputs.narrator == 'ananya'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          BOT_TOKEN: ''
+          CHAT_ID: ''
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+          HF_HUB_DISABLE_TELEMETRY: '1'
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/local-tts"
+          V="$RUNNER_TEMP/local-tts/bin/python"
+          "$V" -m pip install --no-cache-dir kittenml==0.9.9 soundfile jsonschema
+          "$V" -m narration_service.audition download kitten-mini "$RUNNER_TEMP/ananya-model"
       - uses: actions/setup-python@v5
-        if: inputs.narrator == 'independent'
+        if: inputs.narrator == 'independent' || inputs.narrator == 'ananya'
         with:
           python-version: '3.13'
 
       - name: Prepare selected narrator
         id: narration
-        if: inputs.pictures == 'cloudflare' && (inputs.narrator == 'gacrux' || inputs.narrator == 'independent')
+        if: inputs.pictures == 'cloudflare' && (inputs.narrator == 'gacrux' || inputs.narrator == 'independent' || inputs.narrator == 'ananya')
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           VOICE_FREE_TIER_CONFIRMED: 'yes'
@@ -136,10 +149,11 @@ jobs:
           STUDIO_NARRATION_SCOPE: ${{ inputs.story }}:${{ inputs.part }}
           STUDIO_NARRATION_STATUS: ${{ runner.temp }}/narration-status.txt
           STUDIO_NARRATION_PROVIDER: ${{ runner.temp }}/narration-provider.txt
-          STUDIO_LOCAL_READY: ${{ steps.local_voice.outcome == 'success' && 'yes' || 'no' }}
-          NARRATOR: ${{ inputs.dadi_reference == true && 'dadi' || inputs.narrator }}
-          DADI_VOICE_REFERENCE: ${{ inputs.dadi_reference == true && secrets.DADI_VOICE_REFERENCE || '' }}
+          STUDIO_LOCAL_READY: ${{ (steps.local_voice.outcome == 'success' || steps.ananya_voice.outcome == 'success') && 'yes' || 'no' }}
+          NARRATOR: ${{ inputs.narrator }}
+          STUDIO_ANANYA_MODEL: ${{ runner.temp }}/ananya-model
           HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
           HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
         run: |
           umask 077
@@ -195,7 +209,7 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           STORY_FILE: ${{ runner.temp }}/story.txt
-          STUDIO_STRICT_VISUALS: ${{ inputs.narrator == 'independent' && 'yes' || 'no' }}
+          STUDIO_STRICT_VISUALS: ${{ (inputs.narrator == 'independent' || inputs.narrator == 'ananya') && 'yes' || 'no' }}
         run: |
           python3 - <<'PY'
           import json, os
@@ -214,7 +228,7 @@ jobs:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          STUDIO_STRICT_VISUALS: ${{ inputs.narrator == 'independent' && 'yes' || 'no' }}
+          STUDIO_STRICT_VISUALS: ${{ (inputs.narrator == 'independent' || inputs.narrator == 'ananya') && 'yes' || 'no' }}
         run: python -m director.image_loop out/plan.json out > out/image_loop.log 2>&1
 
       - name: Tell Telegram pictures are ready
@@ -271,12 +285,12 @@ jobs:
         run: |
           if [ -f ../out/final.mp4 ] && [ -f ../out/final.mp4.report.json ]; then
             LIMIT=90
-            if [ "${{ inputs.seasonal_long_preview == true && inputs.dadi_reference == true }}" = true ]; then LIMIT=165; fi
+            if [ "${{ inputs.seasonal_long_preview == true }}" = true ]; then LIMIT=165; fi
             python qa_video.py ../out/final.mp4 ../out/final.mp4.report.json ../out/work --outdir ../out/qa --max-seconds "$LIMIT" > ../out/qa_run.log 2>&1 || echo "qa script failed"
           fi
 
       - name: Sample rendered anatomy and framing
-        if: always() && inputs.narrator == 'independent' && hashFiles('out/story_only.mp4') != ''
+        if: always() && (inputs.narrator == 'independent' || inputs.narrator == 'ananya') && hashFiles('out/story_only.mp4') != ''
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python -m director.preview_quality out/story_only.mp4 out/final.mp4.report.json out/preview-quality.json
@@ -287,7 +301,7 @@ jobs:
           if [ -f out/final.mp4 ] && [ -f out/final.mp4.report.json ]; then
             QUALITY=UNVERIFIED
             if [ -f out/preview-quality.json ]; then QUALITY=$(jq -r .status out/preview-quality.json); fi
-            if [ "${{ inputs.narrator }}" = independent ] && { [ "$QUALITY" != PASS ] || ! jq -e '[.results[] | select(.critical == true and .status == "FAIL")] | length == 0' out/qa/qa_report.json >/dev/null 2>&1; }; then
+            if [[ "${{ inputs.narrator }}" == independent || "${{ inputs.narrator }}" == ananya ]] && { [ "$QUALITY" != PASS ] || ! jq -e '[.results[] | select(.critical == true and .status == "FAIL")] | length == 0' out/qa/qa_report.json >/dev/null 2>&1; }; then
               curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=Private reel held: sampled anatomy/framing $QUALITY or required video QA failed/missing. No publication." > "$RUNNER_TEMP/telegram.json"
               jq -e .ok "$RUNNER_TEMP/telegram.json" >/dev/null
               exit 1
@@ -308,7 +322,6 @@ jobs:
               DETAIL="Narration preparation failed."
               if [ -s "$RUNNER_TEMP/narration-status.txt" ]; then DETAIL=$(cat "$RUNNER_TEMP/narration-status.txt"); fi
               CACHE_NOTE="Saved clips can be reused if cached."
-              if [ "${{ inputs.dadi_reference == true }}" = true ]; then CACHE_NOTE="Dadi reference previews do not persist audio checkpoints."; fi
               MSG="☀️ Private morning preview held at narration. $DETAIL. No pictures or video generated. $CACHE_NOTE No public posting."
             elif [ "${{ steps.image_gate.outcome }}" = failure ]; then
               MSG="Private morning preview held at image anatomy/framing gate. Failed or unverified shots remain; no animation or posting."

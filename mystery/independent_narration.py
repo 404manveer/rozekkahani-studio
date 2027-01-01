@@ -209,7 +209,7 @@ class PreparedSession:
         self.root = root
         self.manifest = json.loads((root/"prepared-narration.json").read_text())
         provider = self.manifest["provider"]
-        if provider not in ("independent","gacrux") or self.manifest["folder"] != "speech-"+provider:
+        if provider not in ("independent","gacrux","ananya") or self.manifest["folder"] != "speech-"+provider:
             raise VoiceUnavailable("invalid prepared speech provider")
 
     def raw(self,text):
@@ -263,11 +263,14 @@ class CleanedSession:
 
 
 def run_track(slot, path, session, provider):
-    session = CleanedSession(session)
+    if provider != "ananya":
+        session = CleanedSession(session)
     if slot == "morning":
         prepare_morning(path, session, provider=provider)
     else:
         prepare_evening(path, session, provider)
+    if provider == "ananya":
+        return
     print(f"Narration cleanup: {len(session.reports)} clips processed; "
           f"{sum(r['tail_status']=='REVIEW_TAIL' for r in session.reports)} endings need listening.",
           flush=True)
@@ -335,6 +338,12 @@ def prepare_dadi_morning(path,cache,local_ready):
 def prepare(slot, path, genre, cache, local_ready=True, primary="independent",
             local_factory=LocalSession, fallback_factory=Session):
     # Success is atomic at the track level. Never mix local and fallback voices.
+    if primary == "ananya":
+        if not local_ready:
+            raise VoiceUnavailable("Ananya installation unavailable; no voice switch")
+        from .ananya_narration import AnanyaSession
+        run_track(slot,path,AnanyaSession(slot,genre,cache),"ananya")
+        return "ananya"
     if primary == "dadi":
         if slot != "morning":
             raise VoiceUnavailable("private Dadi renderer trial is morning only")
@@ -362,7 +371,7 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("slot",choices=["morning","evening"])
     parser.add_argument("path",type=Path)
-    parser.add_argument("--primary",choices=["independent","gacrux","dadi"],default="independent")
+    parser.add_argument("--primary",choices=["independent","gacrux","dadi","ananya"],default="independent")
     parser.add_argument("--metadata",type=Path)
     a=parser.parse_args()
     try:
