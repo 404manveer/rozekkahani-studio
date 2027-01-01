@@ -11,6 +11,7 @@ import sys
 import time
 
 from .story_studio import Hold, Unavailable
+from . import studio_pause
 from .studio_store import connect
 from .studio_providers import Providers, WRITERS, REVIEWERS, family
 
@@ -23,7 +24,7 @@ CODES = frozenset(("POEM_SCHEMA","POEM_STANZA","POEM_LENGTH","PRIVATE_D1_REQUIRE
     "STUDIO_BUSY","NO_WRITER","EDITOR_REJECTED","EDITOR_NOT_APPROVED",
     "EDITOR_FEEDBACK_UNAVAILABLE","EDITOR_PATCH_INVALID","EDITOR_PATCH_UNAVAILABLE",
     "HINDI_SHAPING_UNAVAILABLE","CAPTION_OVERFLOW","VOICE_TEXT_MISMATCH","DURATION","VIDEO_CONTRACT",
-    "FREE_ONLY_REQUIRED","POEM_STATE_INVALID","OWNER_TEXT_REQUIRED","OWNER_TEXT_CHANGED","OWNER_TEXT_TITLE","OWNER_TEXT_LAYOUT"))
+    studio_pause.PAUSE_CODE,"FREE_ONLY_REQUIRED","POEM_STATE_INVALID","OWNER_TEXT_REQUIRED","OWNER_TEXT_CHANGED","OWNER_TEXT_TITLE","OWNER_TEXT_LAYOUT"))
 
 def failure_code(exc):
     return str(exc) if type(exc) is Hold and str(exc) in CODES else type(exc).__name__
@@ -399,6 +400,8 @@ if __name__=="__main__":
     os.umask(0o077)
     stage=sys.argv[1]; path=Path(sys.argv[2])
     try:
+        if stage=="prepare" and studio_pause.REVIEW_PAUSED:
+            raise Hold(studio_pause.PAUSE_CODE)
         if stage=="voice":
             from .independent_narration import prepare_dadi_morning
             from .narration_cache import private_cache
