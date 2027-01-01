@@ -13,7 +13,8 @@ import sys
 import wave
 
 from narration_service.audition.contracts import Sample
-from narration_service.audition.directed import plan, gentle_gain
+from narration_service.audition.directed import gentle_gain
+from .dialogue_performance import delivery
 from narration_service.backend import check_audio
 from .ananya_narration import REVISION
 from .narration_timing import trim_edges
@@ -108,7 +109,7 @@ def kitten(story, folder, model_path):
     if (model_path/"revision.txt").read_text().strip()!=REVISION:
         raise ValueError("MODEL_REVISION")
     model=KittenTTS(str(model_path),backend="onnx",device="cpu",weights="int8")
-    for (name,v),direction in zip(utterances(story),plan([v["text"] for v in lines(story["shots"])])):
+    for (name,v),direction in zip(utterances(story),delivery(story["shots"])):
         voice=story["dialogue_cast"][v["who"]]
         if voice not in ("Ananya","Priya"): continue
         text=" ".join(v["text"].split())
@@ -119,12 +120,12 @@ def kitten(story, folder, model_path):
 def male(story,folder):
     sys.path.insert(0,os.environ["ENGINE_DIR"])
     from .pronounce import say
-    for (name,v),direction in zip(utterances(story),plan([v["text"] for v in lines(story["shots"])])):
+    for (name,v),direction in zip(utterances(story),delivery(story["shots"])):
         voice=story["dialogue_cast"][v["who"]]
         if voice not in ("hm_psi","hm_omega"): continue
         path=folder/name
         say(v["text"],str(path),voice,direction.speed,strict=True)
-        check_audio(path)
+        check_audio(path); gentle_gain(path,direction.gain_db); check_audio(path)
 
 def timeline(story,folder):
     # Sample-accurate schedule; timeline and mix use one source of truth.

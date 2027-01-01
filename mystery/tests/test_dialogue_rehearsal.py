@@ -6,6 +6,7 @@ import unittest
 import wave
 
 from mystery.dialogue_acting import speaker_at, turn_focus, gesture_weight
+from mystery.dialogue_performance import delivery
 from mystery.dialogue_rehearsal import choose_excerpt, lines, timeline, voice_cast
 from mystery.tests.test_independent_narration import tone
 
@@ -45,6 +46,17 @@ class DialogueTests(unittest.TestCase):
         self.assertEqual(turn_focus(clips,3.1,{"a","b"}),"b")
         self.assertEqual(gesture_weight(.7,False),0)
         self.assertEqual(gesture_weight(.7,True),.7)
+
+    def test_emotion_is_assigned_to_the_speaker_not_listener(self):
+        story=self.fixture()
+        for i,(mood,text) in enumerate([("angry","चुप रहो।"),("happy","चिंता मत करो।"),("thinking","सच बताओ?")]):
+            shot=story["shots"][i]; who=shot["voices"][0]["who"]
+            shot["voices"][0]["text"]=text
+            for a in shot["scene"]["actors"]:
+                a["mood"]=mood if a["name"]==who else "scared"
+        result=delivery(story["shots"][:3])
+        self.assertEqual([d.label for d in result],["anger","affection","suspicion"])
+        self.assertTrue(all(.85<=d.speed<=.95 and abs(d.gain_db)<=1.5 for d in result))
 
     def test_measured_timeline_matches_exact_pcm(self):
         story=choose_excerpt(self.fixture())
