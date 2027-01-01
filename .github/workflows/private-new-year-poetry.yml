@@ -48,7 +48,7 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ vars.STUDIO_CLAUDE_ENABLED == 'yes' && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
           STUDIO_USAGE_JSON: ${{ vars.STUDIO_USAGE_JSON }}
           STUDIO_FREE_ONLY_CONFIRMED: 'yes'
-          # Exact owner-approved words; no writer or automatic rewrite.
+          # Exact owner-approved words; tolerate Windows line-ending and blank-line formatting only.
           POETRY_OWNER_TEXT_REQUIRED: 'yes'
           STUDIO_OWNER_POETRY: ${{ secrets.STUDIO_OWNER_POETRY }}
           POETRY_OWNER_REPAIR: 'no'

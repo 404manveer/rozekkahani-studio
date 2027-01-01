@@ -134,3 +134,14 @@ class PoetryContract(unittest.TestCase):
             ai.ask.assert_called_once()
             self.assertIn(ai.ask.call_args.args[0],("claude","groq","cloudflare"))
             self.assertEqual(json.loads((Path(d)/"poem.json").read_text()),expected)
+
+
+    def test_owner_windows_layout_preserves_words(self):
+        line="क ख ग घ ङ च छ ज झ ञ ट ठ।"
+        original="क\n\n"+"\n\n".join([line]*4)
+        expected=owner_poem(original)
+        for raw in (original.replace("\n","\r\n"), "\ufeff"+original.replace("\n","\r"),
+                    original.replace("\n\n","\n"), "क\n"+" ".join([line]*4)):
+            self.assertEqual(owner_poem(raw),expected)
+        with self.assertRaisesRegex(Hold,"OWNER_TEXT_TITLE"):
+            owner_poem("????????")

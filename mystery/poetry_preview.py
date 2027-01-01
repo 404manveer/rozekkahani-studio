@@ -23,7 +23,7 @@ CODES = frozenset(("POEM_SCHEMA","POEM_STANZA","POEM_LENGTH","PRIVATE_D1_REQUIRE
     "STUDIO_BUSY","NO_WRITER","EDITOR_REJECTED","EDITOR_NOT_APPROVED",
     "EDITOR_FEEDBACK_UNAVAILABLE","EDITOR_PATCH_INVALID","EDITOR_PATCH_UNAVAILABLE",
     "HINDI_SHAPING_UNAVAILABLE","CAPTION_OVERFLOW","VOICE_TEXT_MISMATCH","DURATION","VIDEO_CONTRACT",
-    "FREE_ONLY_REQUIRED","POEM_STATE_INVALID","OWNER_TEXT_REQUIRED","OWNER_TEXT_CHANGED"))
+    "FREE_ONLY_REQUIRED","POEM_STATE_INVALID","OWNER_TEXT_REQUIRED","OWNER_TEXT_CHANGED","OWNER_TEXT_TITLE","OWNER_TEXT_LAYOUT"))
 
 def failure_code(exc):
     return str(exc) if type(exc) is Hold and str(exc) in CODES else type(exc).__name__
@@ -97,12 +97,43 @@ def patch_poem(poem, data, required_indexes=None):
     return revised
 
 def owner_poem(raw):
-    """Private owner text: title, then blank-line-separated groups; no writer."""
+    """Private owner text: recover formatting only; never replace spoken words."""
     if not isinstance(raw,str) or not raw.strip():
         raise Hold("OWNER_TEXT_REQUIRED")
-    blocks=re.split(r"\n\s*\n",raw.strip().replace("\r\n","\n"))
-    draft={"title":blocks[0].strip(),"stanzas":[{"text":v,"emphasis":""} for v in blocks[1:]]}
-    return validate(normalize(draft))
+    raw=raw.strip().lstrip("\ufeff").replace("\r\n","\n").replace("\r","\n")
+    raw=raw.replace("\u2028","\n").replace("\u2029","\n")
+    title, sep, body=raw.strip().partition("\n")
+    title=title.strip()
+    if not sep or not title or len(title)>60 or not re.search(r"[\u0900-\u097f]",title):
+        raise Hold("OWNER_TEXT_TITLE")
+    body=body.strip()
+    blocks=re.split(r"\n\s*\n",body)
+    def draft(groups):
+        return validate(normalize({"title":title,"stanzas":[{"text":v,"emphasis":""} for v in groups]}))
+    # Prefer the author's exact stanza boundaries when available.
+    if 4<=len(blocks)<=6:
+        return draft(blocks)
+    # Windows pipes or other transports may drop empty lines. Group consecutive
+    # lines at natural boundaries, without changing a token or its punctuation.
+    lines=[line.strip() for line in body.splitlines() if line.strip()]
+    if len(lines)<4:
+        lines=[v.strip() for v in re.split(r"(?<=[।॥!?])\s+",body) if v.strip()]
+    from itertools import combinations
+    for count in (6,5,4):
+        if not count<=len(lines)<=24:
+            continue
+        candidates=[]
+        for cuts in combinations(range(1,len(lines)),count-1):
+            bounds=(0,)+cuts+(len(lines),)
+            groups=[" ".join(lines[a:b]) for a,b in zip(bounds,bounds[1:])]
+            if max(map(len,groups))>185:
+                continue
+            candidates.append((sum(len(g)**2 for g in groups),groups))
+        for _,groups in sorted(candidates):
+            if " ".join(" ".join(groups).split())!=" ".join(body.split()):
+                raise Hold("OWNER_TEXT_LAYOUT")
+            return draft(groups)
+    raise Hold("OWNER_TEXT_LAYOUT")
 
 def prepare(path):
     if not os.getenv("STUDIO_D1_ID") or not os.getenv("STUDIO_D1_TOKEN"):

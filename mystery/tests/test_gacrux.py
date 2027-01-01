@@ -90,3 +90,16 @@ class TestGacrux(unittest.TestCase):
         with self.assertRaisesRegex(VoiceUnavailable, "unavailable"):
             s.speak("हाँ", self.tmp / "speech.wav")
         self.assertFalse((self.tmp / "speech.wav").exists())
+
+
+    def test_measured_duration_cap_is_explicit(self):
+        p=self.tmp/"story.json"
+        original={"shots":[{"text":"क"}],"tts":"kokoro","max_seconds":1}
+        p.write_text(json.dumps(original))
+        with self.assertRaisesRegex(VoiceUnavailable,r"measured narration is [0-9.]+s, renderer limit 1s"):
+            prepare_morning(p,Session("morning",lambda *a,**kw:response()))
+        self.assertEqual(json.loads(p.read_text()),original)
+        original["max_seconds"]=150
+        p.write_text(json.dumps(original))
+        prepare_morning(p,Session("morning",lambda *a,**kw:response()))
+        self.assertEqual(json.loads(p.read_text())["shots"][0]["text"],"क")

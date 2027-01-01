@@ -100,7 +100,9 @@ def main():
     # ---- 1. technical
     dur, w, h, fps, has_audio = probe(mp4)
     add("resolution 1080x1920", PASS if (w, h) == (1080, 1920) else FAIL, f"{w}x{h}")
-    add("duration <= 90 s", PASS if dur <= 90.05 else FAIL, f"{dur:.2f}s")
+    limit = int(sys.argv[sys.argv.index("--max-seconds") + 1]) if "--max-seconds" in sys.argv else 90
+    if limit not in (90, 165): raise ValueError("unsupported QA duration limit")
+    add(f"duration <= {limit} s", PASS if dur <= limit + .05 else FAIL, f"{dur:.2f}s")
     add("frame rate ~30", PASS if abs(fps - 30) < 1 else FAIL, f"{fps:.2f}", critical=False)
     add("audio track present", PASS if has_audio else FAIL, "yes" if has_audio else "no audio stream")
     # ---- 2. contact sheets: 3 frames per shot

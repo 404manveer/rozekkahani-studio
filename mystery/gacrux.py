@@ -195,7 +195,7 @@ def prepare_morning(path, session=None, provider="gacrux"):
         from .narration_timing import total_seconds
         total = total_seconds([validate_wav((path.parent / shot["audio"]).read_bytes()) for shot in shots])
     if total > float(story.get("max_seconds",90)):
-        raise VoiceUnavailable("measured narration exceeds the renderer duration; keep the approved story and adjust episode planning")
+        raise VoiceUnavailable(f"measured narration is {total:.1f}s, renderer limit {float(story.get('max_seconds',90)):.0f}s; preserve approved words and adjust episode planning")
     print(f"Narration ready: {len(shots)} clips; provider={provider}; {speech.calls} new segments; {speech.hits} checkpoint hits")
     # All voiced shots have audio, and must never fall back to another TTS engine.
     story["tts"] = "none"

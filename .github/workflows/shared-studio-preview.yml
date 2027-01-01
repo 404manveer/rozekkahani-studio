@@ -128,6 +128,7 @@ jobs:
       part: '1'
       narrator: independent
       dadi_reference: ${{ needs.prepare.outputs.campaign == 'new-year-2027' }}
+      seasonal_long_preview: ${{ needs.prepare.outputs.campaign == 'new-year-2027' }}
     secrets: inherit
 
   evening:

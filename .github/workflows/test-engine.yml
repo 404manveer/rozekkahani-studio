@@ -42,6 +42,9 @@ on:
       dadi_reference:
         type: boolean
         default: false
+      seasonal_long_preview:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -84,10 +87,14 @@ jobs:
         if: inputs.pictures == 'cloudflare'
         env:
           STORY_FILE: ${{ runner.temp }}/story.txt
+          SEASONAL_LONG: ${{ inputs.seasonal_long_preview == true && inputs.dadi_reference == true && 'yes' || 'no' }}
         run: |
           umask 077
           mkdir -p out
           python3 engine_patch/to_story_json.py "$STORY_FILE" . out/story.json kokoro
+          if [ "$SEASONAL_LONG" = yes ]; then
+            python3 -c 'import json; from pathlib import Path; p=Path("out/story.json"); s=json.loads(p.read_text(encoding="utf-8")); s["max_seconds"]=150; p.write_text(json.dumps(s,ensure_ascii=False),encoding="utf-8")'
+          fi
 
       - uses: actions/setup-python@v5
         if: inputs.narrator == 'independent'
@@ -263,7 +270,9 @@ jobs:
         working-directory: engine
         run: |
           if [ -f ../out/final.mp4 ] && [ -f ../out/final.mp4.report.json ]; then
-            python qa_video.py ../out/final.mp4 ../out/final.mp4.report.json ../out/work --outdir ../out/qa > ../out/qa_run.log 2>&1 || echo "qa script failed"
+            LIMIT=90
+            if [ "${{ inputs.seasonal_long_preview == true && inputs.dadi_reference == true }}" = true ]; then LIMIT=165; fi
+            python qa_video.py ../out/final.mp4 ../out/final.mp4.report.json ../out/work --outdir ../out/qa --max-seconds "$LIMIT" > ../out/qa_run.log 2>&1 || echo "qa script failed"
           fi
 
       - name: Sample rendered anatomy and framing
@@ -298,7 +307,9 @@ jobs:
             if [ "${{ steps.narration.outcome }}" = failure ]; then
               DETAIL="Narration preparation failed."
               if [ -s "$RUNNER_TEMP/narration-status.txt" ]; then DETAIL=$(cat "$RUNNER_TEMP/narration-status.txt"); fi
-              MSG="☀️ Private morning preview held at narration. $DETAIL. No pictures or video generated; saved clips can be reused. No public posting."
+              CACHE_NOTE="Saved clips can be reused if cached."
+              if [ "${{ inputs.dadi_reference == true }}" = true ]; then CACHE_NOTE="Dadi reference previews do not persist audio checkpoints."; fi
+              MSG="☀️ Private morning preview held at narration. $DETAIL. No pictures or video generated. $CACHE_NOTE No public posting."
             elif [ "${{ steps.image_gate.outcome }}" = failure ]; then
               MSG="Private morning preview held at image anatomy/framing gate. Failed or unverified shots remain; no animation or posting."
             elif [ -n "${{ steps.make.outputs.code }}" ]; then
