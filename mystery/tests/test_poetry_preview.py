@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 import unittest
 from pathlib import Path
-from mystery.poetry_preview import art, validate, normalize, patch_poem, prepare, failure_code, Hold
+from mystery.poetry_preview import art, validate, normalize, patch_poem, prepare, failure_code, Hold, owner_poem
 
 class PoetryContract(unittest.TestCase):
     def test_shape_and_layout(self):
@@ -115,3 +115,22 @@ class PoetryContract(unittest.TestCase):
             self.assertEqual(saved["status"],"approved")
             self.assertEqual(saved["poem"]["stanzas"][1:],draft["stanzas"][1:])
             self.assertEqual([c.args[0] for c in ai.ask.call_args_list],["gemini","groq"])
+
+    def test_owner_selection_uses_no_writer_and_preserves_words(self):
+        stanza="क ख ग घ ङ च छ ज झ ञ ट ठ।"
+        raw="क\n\n"+"\n\n".join([stanza]*4)
+        expected=owner_poem(raw)
+        store=Mock()
+        store.lease.return_value=True
+        store.get.return_value=None
+        ai=Mock()
+        ai.why_not.return_value=""
+        ai.ask.return_value=SimpleNamespace(data={"approved":True,"reason":"fixture"},provider="groq",model="llama")
+        with tempfile.TemporaryDirectory() as d,patch.dict(os.environ,{"STUDIO_D1_ID":"fixture","STUDIO_D1_TOKEN":"fixture","STUDIO_FREE_ONLY_CONFIRMED":"yes","POETRY_OWNER_TEXT_REQUIRED":"yes","STUDIO_OWNER_POETRY":raw}),patch("mystery.poetry_preview.connect",return_value=store),patch("mystery.poetry_preview.Providers",return_value=ai):
+            prepare(Path(d))
+            saved=json.loads(store.set.call_args.args[1])
+            self.assertEqual(saved["poem"],expected)
+            self.assertEqual(saved["status"],"approved")
+            ai.ask.assert_called_once()
+            self.assertIn(ai.ask.call_args.args[0],("claude","groq","cloudflare"))
+            self.assertEqual(json.loads((Path(d)/"poem.json").read_text()),expected)

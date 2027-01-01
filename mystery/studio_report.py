@@ -66,9 +66,8 @@ def summary(s):
     solved = [i for i in s["issues"] if i["state"] == "resolved"]
     waiting = [i for i in s["issues"] if i["state"] == "open"]
     if s.get("split_attempts"):
-        add("\n## Episode planning attempts (private)\n")
-        for attempt in s["split_attempts"]:
-            add("- " + ("; ".join(attempt["errors"]) if attempt["errors"] else "Passed") + "\n")
+        last=s["split_attempts"][-1]
+        lines.append("Episode planning: "+("passed" if not last["errors"] else "held — see private report"))
     if s.get("plan"):
         p = s["plan"]
         lines.append(f"Episodes: {p['episode_count']} (" + ", ".join(f"about {e['estimated_duration_seconds']} s" for e in p["episodes"]) + ")")
@@ -149,6 +148,10 @@ def markdown(s):
         add("## Provider trouble and fallbacks\n")
         for f in s["fallbacks"]:
             add(f"- {f['stage']}, revision {f['revision']}: {f['provider']} – {f['kind']}: {f['detail']}")
+    if s.get("split_attempts"):
+        add("\n## Episode planning attempts (private)\n")
+        for attempt in s["split_attempts"]:
+            add("- " + ("; ".join(attempt["errors"]) if attempt["errors"] else "Passed") + "\n")
     if s.get("plan"):
         p = s["plan"]
         add(f"\n## Episode plan\n\n- Story type: {p['story_type']}\n- Story: {p['story_words']} words\n- Episodes: **{p['episode_count']}**, together about {p['estimated_total_duration_seconds']} seconds (estimate)\n- Why: {p['planning_reason']}\n"

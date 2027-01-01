@@ -97,5 +97,11 @@ class CampaignTests(unittest.TestCase):
         self.assertFalse(P.eligible_clip_recovery(dict(s,clip_recovery_attempted=True)))
         self.assertFalse(P.eligible_clip_recovery(dict(s,reason="Other rejection")))
 
+    def test_summary_handles_saved_planner_attempt(self):
+        from mystery import studio_report as report
+        s={"genre":"motivation","title":"","drafts":[],"reviews":[],"issues":[],"revision":0,"status":"working","stage":"shots","id":"fixture","split_attempts":[{"errors":[]}],"plan":{"episode_count":1,"episodes":[{"estimated_duration_seconds":87}]}}
+        self.assertIn("Episode planning: passed",report.summary(s))
+        self.assertIn("Episodes: 1",report.summary(s))
+
 if __name__=="__main__":
     unittest.main()
