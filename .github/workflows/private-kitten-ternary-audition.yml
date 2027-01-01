@@ -13,7 +13,7 @@ jobs:
   audition:
     if: github.ref == 'refs/heads/experiment/character-dialogue-v1'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     env:
       OMP_NUM_THREADS: '4'
       MKL_NUM_THREADS: '4'
@@ -50,7 +50,7 @@ jobs:
           "$V" -m pip install -q --no-cache-dir kittenml==0.9.9 'transformers>=4.55,<5' soundfile
       - name: Download immutable public model snapshot
         id: download
-        timeout-minutes: 7
+        timeout-minutes: 10
         run: |
           "$RUNNER_TEMP/ternary-venv/bin/python" -m narration_service.kitten_ternary_audition download "$RUNNER_TEMP/ternary-audition" --model "$RUNNER_TEMP/ternary-model"
       - name: Generate stock Hindi anger and tenderness lines
@@ -82,7 +82,7 @@ jobs:
           }
           for item in anger affection; do
             if [[ -s "$P/$item.wav" ]]; then
-              send sendAudio -F "audio=@$P/$item.wav" --form-string "title=Kitten TTS 2 - $item" --form-string "caption=Private Kitten TTS 2 stock Hindi | $item | emb4 + student_w4. Please judge pronunciation and expression. Nothing posted."
+              send sendDocument -F "document=@$P/$item.wav" --form-string "caption=Private Kitten TTS 2 stock Hindi | $item | emb4 + student_w4. Please judge pronunciation and expression. Nothing posted."
               sent=$((sent+1))
               echo "Delivered $item sample."
             fi

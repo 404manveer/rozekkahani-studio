@@ -6,11 +6,15 @@ import os
 from pathlib import Path
 import re
 import sys
+import traceback
 
 from narration_service.backend import check_audio
 from mystery.dialogue_rehearsal import lines
 
 MODEL = "KittenML/kitten-tts-2"
+MODEL_REVISION = "c93cb7c271baa51d9ae8204d5277988906f235a2"
+VOCODER_REPO = "ResembleAI/chatterbox-turbo"
+VOCODER_FILE = "s3gen_meanflow.safetensors"
 VOICE = "Hindi"
 ORDER = (("anger", "angry"), ("affection", "tender"))
 PATTERNS = ("config.json", "LICENSE*", "README.md", "lm/*.json", "lm/*.txt",
@@ -31,16 +35,34 @@ def prompts(story):
         result.append((emotion, f"[{tag}] {text}"))
     return result
 
+def vocoder_cache(folder, *, offline):
+    """Upstream S3Codec requests this exact repo/file at the default revision.
+    Use one explicit cache for the online prefetch and offline model constructor.
+    """
+    from huggingface_hub import hf_hub_download
+    path = Path(hf_hub_download(repo_id=VOCODER_REPO,filename=VOCODER_FILE,
+        cache_dir=str(folder/"hub-cache"),revision="main",token=False,local_files_only=offline))
+    if not path.is_file() or path.stat().st_size==0:
+        raise ValueError("VOCODER_MISSING")
+    return path
+
 def download(folder):
     from huggingface_hub import HfApi, snapshot_download
-    sha = HfApi().model_info(MODEL, token=False).sha
-    if not sha or not re.fullmatch(r"[a-f0-9]{40}",sha):
+    sha = HfApi().model_info(MODEL, revision=MODEL_REVISION, token=False).sha
+    if sha != MODEL_REVISION:
         raise ValueError("MODEL_REVISION_UNAVAILABLE")
     snapshot_download(repo_id=MODEL, revision=sha, local_dir=str(folder),
                       allow_patterns=list(PATTERNS), token=False)
     for name in ("config.json", "lm/model-tl2-emb4.safetensors", "voices/voices.json", "decoders/student_w4.pt"):
         if not (folder/name).is_file():
             raise ValueError("MODEL_FILE_MISSING")
+    # student_w4 replaces the flow only; the S3 tokenizer/vocoder still comes
+    # from Chatterbox. A local Kitten snapshot alone is not an offline install.
+    cached = vocoder_cache(folder,offline=False)
+    offline = vocoder_cache(folder,offline=True)
+    if cached != offline:
+        raise ValueError("VOCODER_CACHE_MISMATCH")
+    print("Verified public S3Gen vocoder cache revision:",cached.parent.name)
     (folder/"revision.txt").write_text(sha,encoding="ascii")
     print(f"Kitten TTS 2 immutable audition snapshot: {sha}")
 
@@ -50,14 +72,19 @@ def synthesize(story, folder, model_path):
     import soundfile as sf
     import torch
     direction = prompts(story)
-    if not re.fullmatch(r"[a-f0-9]{40}",(model_path/"revision.txt").read_text().strip()):
+    if (model_path/"revision.txt").read_text().strip()!=MODEL_REVISION:
         raise ValueError("MODEL_REVISION_UNAVAILABLE")
     torch.set_num_threads(min(4,os.cpu_count() or 1))
-    model=KittenTTS(str(model_path),device="cpu",weights="emb4",decoder="student_w4")
+    (folder/"phase.txt").write_text("vocoder_preflight",encoding="ascii")
+    vocoder_cache(model_path,offline=True)
+    (folder/"phase.txt").write_text("model_load",encoding="ascii")
+    model=KittenTTS(str(model_path),device="cpu",weights="emb4",decoder="student_w4",
+                    cache_dir=str(model_path/"hub-cache"))
     if VOICE not in model.available_voices:
         raise ValueError("HINDI_VOICE_UNAVAILABLE")
     for i,(label, text) in enumerate(direction,1):
         # No speaker cloning, forced alignment, audio pitch shifting or rewriting.
+        (folder/"phase.txt").write_text("generate_"+label,encoding="ascii")
         torch.manual_seed(42+i)
         wav=np.asarray(model.generate(text,voice=VOICE,normalize=False,
                                       preset="expressive",max_new_tokens=350))
@@ -89,9 +116,23 @@ def main():
             print("Private Kitten TTS 2 audio generated and technically checked.")
     except Exception as exc:
         known={"MODEL_REVISION_UNAVAILABLE","MODEL_FILE_MISSING","HINDI_VOICE_UNAVAILABLE",
-               "INVALID_AUDIO","WRONG_RATE","OWNER_SCENE_REQUIRED","EMOTION_NOT_UNIQUE","INVALID_DIALOGUE_MARKUP"}
+               "VOCODER_MISSING","VOCODER_CACHE_MISMATCH","INVALID_AUDIO","WRONG_RATE","OWNER_SCENE_REQUIRED","EMOTION_NOT_UNIQUE","INVALID_DIALOGUE_MARKUP"}
         code=str(exc) if isinstance(exc,ValueError) and str(exc) in known else type(exc).__name__
-        (a.folder/"status.txt").write_text(a.stage+":"+code,encoding="ascii")
-        print("Private Kitten TTS 2 held:",a.stage,code)
+        phase=a.stage
+        if a.stage=="synthesize" and (a.folder/"phase.txt").is_file():
+            phase=(a.folder/"phase.txt").read_text(encoding="ascii")
+        # Only static source basename, line and function. No raw traceback, paths,
+        # exception message, input text, reference prompt or connection credentials.
+        frames=traceback.extract_tb(exc.__traceback__)
+        locations=[]
+        for item in frames[-5:]:
+            name=Path(item.filename).name
+            fn=item.name
+            if re.fullmatch(r"[A-Za-z0-9_.-]+",name) and re.fullmatch(r"[A-Za-z0-9_<>]+",fn):
+                locations.append(f"{name}:{item.lineno}:{fn}")
+        location=",".join(locations)
+        result=f"{phase}:{code}"+(":"+location if location else "")
+        (a.folder/"status.txt").write_text(result,encoding="ascii")
+        print("Private Kitten TTS 2 held:",result)
         sys.exit(1)
 if __name__=="__main__": main()
