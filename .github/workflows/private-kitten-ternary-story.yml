@@ -1,0 +1,96 @@
+name: Private Kitten TTS 2 full story audition
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/character-dialogue-v1]
+    paths: [.github/kitten-ternary-story.request]
+permissions:
+  contents: read
+concurrency:
+  group: private-kitten-ternary-story
+  cancel-in-progress: false
+jobs:
+  audition:
+    if: github.ref == 'refs/heads/experiment/character-dialogue-v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Read approved complete morning story before model setup
+        id: source
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          P="$RUNNER_TEMP/ternary-story"
+          mkdir -p "$P"
+          python -m unittest narration_service.test_kitten_ternary_audition narration_service.test_kitten_ternary_story -q
+          python -m pip install -q jsonschema requests
+          python -m narration_service.audition.ananya_preview source "$P/story.json"
+          python -c 'import json,sys; from narration_service.kitten_ternary_story import direction; direction(json.load(open(sys.argv[1])))' "$P/story.json"
+      - name: Install pinned local CPU inference
+        id: setup
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/ternary-story-venv"
+          V="$RUNNER_TEMP/ternary-story-venv/bin/python"
+          "$V" -m pip install -q --no-cache-dir torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          "$V" -m pip install -q --no-cache-dir kittenml==0.9.9 'transformers>=4.55,<5' soundfile
+      - name: Download immutable public model snapshot
+        id: download
+        timeout-minutes: 10
+        run: |
+          "$RUNNER_TEMP/ternary-story-venv/bin/python" -m narration_service.kitten_ternary_audition download "$RUNNER_TEMP/ternary-story" --model "$RUNNER_TEMP/ternary-story-model"
+      - name: Generate complete Hindi story with native emotion direction
+        id: synthesis
+        timeout-minutes: 22
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: |
+          "$RUNNER_TEMP/ternary-story-venv/bin/python" -m narration_service.kitten_ternary_audition story "$RUNNER_TEMP/ternary-story" --model "$RUNNER_TEMP/ternary-story-model"
+      - name: Deliver complete story privately
+        if: always() && !cancelled()
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          OWNER_CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+          SOURCE: ${{ steps.source.outcome }}
+          SETUP: ${{ steps.setup.outcome }}
+          DOWNLOAD: ${{ steps.download.outcome }}
+          SYNTHESIS: ${{ steps.synthesis.outcome }}
+        run: |
+          set -euo pipefail
+          P="$RUNNER_TEMP/ternary-story"
+          mkdir -p "$P"
+          send() {
+            local method="$1"; shift
+            curl -fsS --retry 2 --retry-all-errors --max-time 75 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/$method" -F "chat_id=$OWNER_CHAT_ID" "$@" > "$P/telegram.json"
+            jq -e '.ok == true' "$P/telegram.json" >/dev/null
+          }
+          if [[ "$SYNTHESIS" == success && -s "$P/full_story.wav" ]]; then
+            send sendDocument -F "document=@$P/full_story.wav" --form-string "caption=Private full Hindi story | Kitten TTS 2 native expression | same stock Hindi voice. Listen for natural pacing, dialogue emotion and pronunciation. No music or post."
+            echo "Telegram accepted complete story audio."
+          else
+            CODE=unavailable
+            if [[ -s "$P/status.txt" ]]; then CODE=$(cat "$P/status.txt"); fi
+            send sendMessage --form-string "text=Private Kitten TTS 2 full story held: source=$SOURCE, setup=$SETUP, download=$DOWNLOAD, synthesis=$SYNTHESIS; code=$CODE. No post."
+            exit 1
+          fi
+      - name: Remove private working files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/ternary-story" "$RUNNER_TEMP/ternary-story-venv" "$RUNNER_TEMP/ternary-story-model"

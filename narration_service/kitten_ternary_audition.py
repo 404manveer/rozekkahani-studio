@@ -66,12 +66,9 @@ def download(folder):
     (folder/"revision.txt").write_text(sha,encoding="ascii")
     print(f"Kitten TTS 2 immutable audition snapshot: {sha}")
 
-def synthesize(story, folder, model_path):
+def load_model(folder, model_path):
     from kittenml import KittenTTS
-    import numpy as np
-    import soundfile as sf
     import torch
-    direction = prompts(story)
     if (model_path/"revision.txt").read_text().strip()!=MODEL_REVISION:
         raise ValueError("MODEL_REVISION_UNAVAILABLE")
     torch.set_num_threads(min(4,os.cpu_count() or 1))
@@ -82,25 +79,34 @@ def synthesize(story, folder, model_path):
                     cache_dir=str(model_path/"hub-cache"))
     if VOICE not in model.available_voices:
         raise ValueError("HINDI_VOICE_UNAVAILABLE")
-    for i,(label, text) in enumerate(direction,1):
-        # No speaker cloning, forced alignment, audio pitch shifting or rewriting.
+    return model
+
+def render_segment(model, text, path, *, seed, max_tokens):
+    import numpy as np
+    import soundfile as sf
+    import torch
+    torch.manual_seed(seed)
+    wav=np.asarray(model.generate(text,voice=VOICE,normalize=False,
+                                  preset="expressive",max_new_tokens=max_tokens))
+    if wav.ndim!=1 or not len(wav) or not np.isfinite(wav).all():
+        raise ValueError("INVALID_AUDIO")
+    if int(model.sample_rate)!=24000:
+        raise ValueError("WRONG_RATE")
+    tmp=path.with_suffix(".partial.wav")
+    sf.write(str(tmp),wav,24000,subtype="PCM_16")
+    check_audio(tmp)
+    tmp.replace(path)
+
+def synthesize(story, folder, model_path):
+    direction=prompts(story)
+    model=load_model(folder,model_path)
+    for i,(label,text) in enumerate(direction,1):
         (folder/"phase.txt").write_text("generate_"+label,encoding="ascii")
-        torch.manual_seed(42+i)
-        wav=np.asarray(model.generate(text,voice=VOICE,normalize=False,
-                                      preset="expressive",max_new_tokens=350))
-        if wav.ndim!=1 or not len(wav) or not np.isfinite(wav).all():
-            raise ValueError("INVALID_AUDIO")
-        if int(model.sample_rate)!=24000:
-            raise ValueError("WRONG_RATE")
-        tmp=folder/f"{label}.partial.wav"
-        path=folder/f"{label}.wav"
-        sf.write(str(tmp),wav,24000,subtype="PCM_16")
-        check_audio(tmp)
-        tmp.replace(path)  # only completed and checked files are eligible for private delivery
+        render_segment(model,text,folder/f"{label}.wav",seed=42+i,max_tokens=350)
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("stage",choices=("download","synthesize"))
+    p.add_argument("stage",choices=("download","synthesize","story"))
     p.add_argument("folder",type=Path)
     p.add_argument("--model",type=Path,required=True)
     a=p.parse_args()
@@ -112,14 +118,18 @@ def main():
             story=json.loads((a.folder/"story.json").read_text(encoding="utf8"))
             # Inference libraries may print private words. Never put raw output in CI logs.
             with open(os.devnull,"w") as quiet,redirect_stdout(quiet),redirect_stderr(quiet):
-                synthesize(story,a.folder,a.model)
+                if a.stage=="story":
+                    from narration_service.kitten_ternary_story import generate
+                    generate(story,a.folder,a.model)
+                else:
+                    synthesize(story,a.folder,a.model)
             print("Private Kitten TTS 2 audio generated and technically checked.")
     except Exception as exc:
         known={"MODEL_REVISION_UNAVAILABLE","MODEL_FILE_MISSING","HINDI_VOICE_UNAVAILABLE",
                "VOCODER_MISSING","VOCODER_CACHE_MISMATCH","INVALID_AUDIO","WRONG_RATE","OWNER_SCENE_REQUIRED","EMOTION_NOT_UNIQUE","INVALID_DIALOGUE_MARKUP"}
         code=str(exc) if isinstance(exc,ValueError) and str(exc) in known else type(exc).__name__
         phase=a.stage
-        if a.stage=="synthesize" and (a.folder/"phase.txt").is_file():
+        if a.stage in ("synthesize","story") and (a.folder/"phase.txt").is_file():
             phase=(a.folder/"phase.txt").read_text(encoding="ascii")
         # Only static source basename, line and function. No raw traceback, paths,
         # exception message, input text, reference prompt or connection credentials.
