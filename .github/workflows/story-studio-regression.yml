@@ -1,8 +1,10 @@
 name: Story Studio offline regression
 on:
   push:
-    branches: [experiment/evening-story-studio, experiment/dynamic-episodes, experiment/story-research-engine, experiment/studio-reliability]
-    paths: [.github/workflows/story-studio-regression.yml, 'mystery/studio*', 'mystery/*.py', 'mystery/tests/**', 'research_engine/**', deploy/worker-next.js, 'tests/**']
+    branches: [main, story-style, experiment/shared-story-studio]
+    paths: [.github/workflows/story-studio-regression.yml, 'mystery/studio*', 'mystery/*.py', 'mystery/tests/**', 'narration_service/**', 'research_engine/**', 'director/**', 'engine_patch/**', '.github/workflows/**', deploy/worker-next.js, 'tests/**']
+  pull_request:
+    branches: [main]
 permissions:
   contents: read
 jobs:
@@ -24,10 +26,11 @@ jobs:
       - name: Install test dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg libcairo2 fonts-dejavu-core fonts-freefont-ttf
+          sudo apt-get install -y -qq ffmpeg libcairo2 fonts-dejavu-core fonts-freefont-ttf fonts-noto-core
           python -m pip install -q pytest jsonschema requests -r mystery/requirements.txt
       - name: Evening tests
         run: |
+          python -m unittest narration_service.test_backend narration_service.test_audition narration_service.test_ananya_preview narration_service.test_expression narration_service.test_directed -v
           python -m pytest mystery/tests research_engine/tests -q
           node --no-warnings tests/test_worker_research.mjs
       - name: General tests
@@ -40,3 +43,4 @@ jobs:
       - name: Asset registry
         if: always()
         run: python -m assetlib.cli validate
+

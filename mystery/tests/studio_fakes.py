@@ -112,7 +112,7 @@ class World:
         return self.studio
 
     def send(self, provider, model, system, user, room, warmth, schema):
-        stage = ("ideas" if "You invent original story ideas" in system else "judge" if "You choose the strongest idea" in system else "write" if "head writer" in system else "split" if "story analyst" in system else "shots" if "shot script" in system
+        stage = ("repair" if "You are a scoped Hindi story repair editor" in system else "ideas" if "You invent original story ideas" in system else "judge" if "You choose the strongest idea" in system else "write" if "head writer" in system else "split" if "story analyst" in system else "shots" if "shot script" in system
                  else "faith" if "You compare" in system else "review")
         self.calls.append((provider, stage, system, user, model))
         todo = self.plan.get((provider, stage), self.plan.get(provider, []))
@@ -146,3 +146,4 @@ class World:
 
     def run(self, genre="mystery"):
         return self.studio.advance(self.studio.new(genre))
+

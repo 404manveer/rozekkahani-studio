@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "approval_threshold": 85,
  "max_revisions": 3,
  "weights": {
@@ -20,8 +20,8 @@
   "urgency": "URGENCY: there is a meaningful reason to act now and to keep watching; something is lost otherwise.",
   "proof": "PROOF: evidence is shown by an object or an action, not explained by the narrator."
  },
- "opening": ["Start inside an interesting situation: no greeting, no introduction, no 'once upon a time'.", "The first line has at most 12 words and raises one concrete question.", "Within the first ten seconds (about 25 spoken words) show one physical clue and what the hero personally stands to lose.", "Before you write, think of five different first lines (an impossible object, a forbidden act, a wrong sentence, a choice, a contradiction) and use the most concrete one: a person, a thing and something that does not fit.", "No weather, no description of a place and no name list before something strange has happened.", "The hook must be honest: what it promises really happens in the story."],
- "language": ["Natural spoken Hindi in Devanagari, as people talk at home. No bookish or translated phrases.", "Short, emotional dialogue in quotes. No unnecessary explanation of what was just shown.", "Avoid words that are hard to say aloud. Correct grammar and gender.", "Sentences for the ear: usually 5 to 9 words, never more than 18. One thought per sentence.", "Vary the beginnings of sentences. The storyteller never explains a feeling that a gesture already shows.", "Every person speaks differently: grandmother, child and guard do not use the same words."],
+ "opening": ["Start inside an interesting situation: no greeting, no introduction, no 'once upon a time'.", "The opening raises one concrete question immediately; about 12 words is a guide, never a reason to break natural Hindi.", "Within the first ten seconds (about 25 spoken words) show one physical clue and what the hero personally stands to lose.", "Before you write, think of five different first lines (an impossible object, a forbidden act, a wrong sentence, a choice, a contradiction) and use the most concrete one: a person, a thing and something that does not fit.", "No weather, no description of a place and no name list before something strange has happened.", "The hook must be honest: what it promises really happens in the story."],
+ "language": ["Natural spoken Hindi in Devanagari, as people talk at home. No bookish or translated phrases.", "Short, emotional dialogue in quotes. No unnecessary explanation of what was just shown.", "Avoid words that are hard to say aloud. Correct grammar and gender.", "Write complete, natural spoken sentences of whatever length the thought needs. Preserve grammar, cause and effect, and emotional connection. Visual pacing is the director’s job, not a sentence-length target.", "Vary the beginnings of sentences. The storyteller never explains a feeling that a gesture already shows.", "Every person speaks differently: grandmother, child and guard do not use the same words."],
  "structure": [
   "The story is as long as its idea needs, no longer. One strong incident may need only 130 words; a mystery with many clues needs more. Never think about episodes while writing.",
   "Every scene brings information, action, emotion, evidence or a consequence. Cut everything else.",
@@ -32,7 +32,7 @@
   "Remove every sentence that repeats what was already said, shown or felt.",
   "The four principles are one chain: a REVEAL breaks what we believed (CONTRAST), therefore something must happen now (URGENCY), and an object or act makes it believable (PROOF)."
  ],
- "safety": ["Scary is wanted. Never blood, wounds, gore, weapons used on people, suicide, abuse, alcohol, religion, caste or real people.", "Original only: no retelling of films, books or known tales."],
+ "safety": ["Horror may be scary; morning stories must be child-safe. Never blood, wounds, gore, weapons used on people, suicide, abuse, alcohol, religion, caste or real people.", "Original only: no retelling of films, books or known tales."],
  "focus": {
   "claude": "You are the LEAD EDITOR. Weigh most: originality, emotional connection, curiosity, the opening hook, unpredictability, motivation, entertainment value and the final payoff.",
   "groq": "You are the LOGIC AND MYSTERY SPECIALIST. Weigh most: plot holes, the timeline, contradicting events, character decisions, clues, predictable twists, and whether earlier evidence supports the ending.",
@@ -41,11 +41,10 @@
  "limits": {
   "min_words": 110,
   "max_words": 1100,
-  "opening_words": 12,
-  "min_dialogue_lines": 3,
-  "sentence_words": 18,
-  "average_sentence_words": 11
+  "min_dialogue_lines": 3
  },
+ "readability_advice": {"opening_words": 12, "sentence_words": 18, "average_sentence_words": 11},
+ "visual_pacing": {"target_seconds": 4, "morning_max_words_per_clip": 12, "evening_max_words_per_clip": 17},
  "banned_openings": ["एक बार की बात", "एक समय की बात", "बहुत समय पहले", "बहुत पुरानी बात", "एक था राजा", "नमस्ते", "दोस्तों", "आज की कहानी", "once upon"],
  "worn_phrases": ["रोंगटे खड़े", "दिल दहला", "सन्नाटा छा गया", "पैरों तले ज़मीन", "पैरों तले जमीन", "खून जम", "साँसें थम", "सांसें थम", "अचानक से", "तभी अचानक", "किसी ने सोचा भी नहीं"],
  "stiff_words": ["तत्पश्चात", "अतः", "किंतु", "किन्तु", "परंतु", "परन्तु", "यद्यपि", "तथापि", "उपरांत", "अत्यंत", "अत्यन्त", "प्रतीत", "एवं", "तथा", "समक्ष", "वार्तालाप", "प्रस्थान", "भयभीत", "आश्चर्यचकित", "निःशब्द"],
@@ -61,6 +60,15 @@
   "shot_tries": 6,
   "faith_rounds": 2,
   "pauses": 12
+ },
+ "repair_engine": {
+  "_": "Per-story independent repair caps; every AI question also consumes the existing shared budget.",
+  "deterministic_rounds": 2,
+  "local_rounds": 2,
+  "editorial_local_rounds": 2,
+  "connected_rounds": 2,
+  "max_sentence_targets": 12,
+  "max_target_fraction": 0.5
  },
  "story_budget": {
   "_": "The share of the free daily allowances that ONE story may use in its whole life. A usual story needs 15 to 35 questions. /storyretry adds half of it once more.",
@@ -83,13 +91,13 @@
  },
  "story_types": {
   "horror": {
-   "brief": "HORROR: a threat that seems impossible, dread that grows, and a human secret behind it.",
+   "brief": "HORROR: a real supernatural threat, dread that grows, and fair evidence of its rule.",
    "central": "always",
    "slot": "evening",
    "hook": "A sign that something is here that cannot be here.",
    "emotional_goal": "Dread first, then unexpected pity or relief.",
-   "pacing": "Slow steps, short sentences, silence before the worst moment.",
-   "reveals": "Each sign comes closer; the human reason comes last.",
+   "pacing": "Slow steps, natural speech, silence before the worst moment.",
+   "reveals": "Each sign comes closer; the supernatural rule and its consequence come last.",
    "ending": "The threat is understood; one small fair chill may stay.",
    "boundary": "an unsettling discovery the hero cannot undo",
    "ask": "natural",
@@ -116,7 +124,7 @@
    "brief": "SUSPENSE: the audience knows the danger before the hero does, time runs out, and one hard decision settles it.",
    "central": "always",
    "slot": "evening",
-   "hook": "The audience sees the danger before the hero does.",
+   "hook": "The audience notices danger in the hero’s account before the hero understands it.",
    "emotional_goal": "Tension and care for one person.",
    "pacing": "Time gets shorter in every scene.",
    "reveals": "Each reveal costs time or closes a way out.",
@@ -171,17 +179,47 @@
    "scares": 0,
    "open_ending": false,
    "safety": "No cruelty and no lecture."
+  },
+  "lesson": {
+   "brief": "LESSON: a child-friendly choice whose consequences reveal a useful life lesson without preaching.",
+   "central": "optional",
+   "slot": "morning",
+   "hook": "An everyday choice with an unexpected consequence.",
+   "emotional_goal": "Empathy, curiosity and understanding.",
+   "pacing": "Active, short scenes with visible consequences.",
+   "reveals": "The hero notices what the earlier choice actually caused.",
+   "ending": "The hero demonstrates a better choice through an action.",
+   "boundary": "a meaningful everyday decision",
+   "ask": "natural",
+   "scares": 0,
+   "open_ending": false,
+   "safety": "Child-safe, no humiliation, danger or direct moral lecture."
+  },
+  "motivation": {
+   "brief": "MOTIVATION: a relatable achievable challenge, setbacks, a changed strategy and earned progress, not a speech or miracle.",
+   "central": "optional",
+   "slot": "morning",
+   "hook": "A small failure with a clear personal stake.",
+   "emotional_goal": "Determination, hope and pride.",
+   "pacing": "Visible attempts and improvements, no filler.",
+   "reveals": "Each attempt teaches the hero something new.",
+   "ending": "A modest earned success or meaningful progress.",
+   "boundary": "the moment the hero must try a different approach",
+   "ask": "natural",
+   "scares": 0,
+   "open_ending": false,
+   "safety": "Child-safe, no humiliation, danger or direct moral lecture."
   }
  },
  "forms": {
   "_": "HOW a story is told. Any form can be used with the genres named in it; the studio takes turns, so two stories in a row never feel the same.",
-  "storyteller": {"genres": "all", "brief": "Told by the storyteller from outside, close to one person."},
-  "first_person": {"genres": "horror mystery suspense psychological emotional", "brief": "The hero tells it himself: मैं. He only knows what he sees at that moment, and he does not say at the start how it ends."},
+  "storyteller": {"genres": "all", "brief": "Told by the hero in first person, close to the moment."},
+  "first_person": {"genres": "horror mystery suspense psychological interactive emotional lesson motivation", "brief": "The hero tells it himself: मैं. He only knows what he sees at that moment, and he does not say at the start how it ends."},
   "hidden_clue": {"genres": "horror mystery suspense interactive", "brief": "The deciding clue is openly visible in the first quarter and looks unimportant. The ending shows exactly this clue again."},
   "two_versions": {"genres": "mystery suspense psychological interactive", "brief": "Two people tell the same moment differently. One visible object shows who is wrong."},
   "backwards": {"genres": "mystery suspense psychological emotional", "brief": "Begin with the strange final picture, then tell how it came to it. The last scene returns to that picture, which now means something else."},
   "wrong_witness": {"genres": "horror mystery psychological", "brief": "The person we trust remembers something wrongly. Two small visible things do not fit, long before the truth comes out."},
-  "one_choice": {"genres": "suspense interactive emotional horror", "brief": "One decision with two real losses. The clock is visible, and the hero has to choose before he knows everything."}
+  "one_choice": {"genres": "suspense interactive emotional horror lesson motivation", "brief": "One decision with two real losses. The clock is visible, and the hero has to choose before he knows everything."}
  },
  "building_blocks": {
   "_": "The structure of a story in fixed words, so that an old plot is recognised even when every name and word is new.",
@@ -215,3 +253,4 @@
   }
  }
 }
+

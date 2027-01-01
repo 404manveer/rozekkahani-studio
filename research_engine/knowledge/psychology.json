@@ -19,7 +19,9 @@
     "suspense",
     "psychological",
     "interactive",
-    "emotional"
+    "emotional",
+    "lesson",
+    "motivation"
    ],
    "perspective": "any",
    "use": "the first two sentences and before every episode end",
@@ -58,7 +60,8 @@
     "suspense",
     "psychological",
     "interactive",
-    "emotional"
+    "emotional",
+    "motivation"
    ],
    "perspective": "any",
    "use": "to connect episodes",
@@ -198,7 +201,9 @@
     "suspense",
     "psychological",
     "interactive",
-    "emotional"
+    "emotional",
+    "lesson",
+    "motivation"
    ],
    "perspective": "any",
    "use": "before the first danger",
@@ -235,7 +240,9 @@
     "suspense",
     "psychological",
     "interactive",
-    "emotional"
+    "emotional",
+    "lesson",
+    "motivation"
    ],
    "perspective": "any",
    "use": "for the first episode",
@@ -439,7 +446,8 @@
    "genres": [
     "interactive",
     "emotional",
-    "suspense"
+    "suspense",
+    "lesson"
    ],
    "perspective": "any",
    "use": "before the climax",
@@ -545,7 +553,9 @@
     "suspense",
     "psychological",
     "interactive",
-    "emotional"
+    "emotional",
+    "lesson",
+    "motivation"
    ],
    "perspective": "any",
    "use": "for the final minute",
@@ -618,7 +628,9 @@
     "suspense",
     "psychological",
     "interactive",
-    "emotional"
+    "emotional",
+    "lesson",
+    "motivation"
    ],
    "perspective": "any",
    "use": "whenever the ending is hard to believe",
@@ -721,7 +733,9 @@
     "suspense",
     "psychological",
     "interactive",
-    "emotional"
+    "emotional",
+    "lesson",
+    "motivation"
    ],
    "perspective": "any",
    "use": "for openings",
@@ -756,7 +770,8 @@
    "genres": [
     "mystery",
     "emotional",
-    "psychological"
+    "psychological",
+    "lesson"
    ],
    "perspective": "any",
    "use": "with a cast of two or three",
@@ -862,7 +877,9 @@
     "suspense",
     "psychological",
     "interactive",
-    "emotional"
+    "emotional",
+    "lesson",
+    "motivation"
    ],
    "perspective": "any",
    "use": "in the finale",
@@ -884,3 +901,4 @@
   }
  ]
 }
+

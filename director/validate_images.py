@@ -34,8 +34,14 @@ def _ask(jpg_path, prompt):
                 DEAD.add(m); break
             except Exception as e: last = f"{m}: {type(e).__name__}"; time.sleep(2)
     return None, last
+STRICT_CHECKS = [
+    dict(id="anatomy",check="Every visible person has anatomically plausible limbs, exactly two arms and hands where visible, no extra or fused hands, no duplicate limbs; hidden limbs are not required to be visible; if no people are present this check passes",critical=True,kind="vision"),
+    dict(id="headroom",check="Every visible person's complete head and hair fit within the image with clear top and side margins of at least about 8 percent where heads are intended; no accidental cropping; if no people are present this check passes",critical=True,kind="vision"),
+]
 def question(shot):
     crit = [a for a in shot["acceptance"] if a.get("kind") == "vision"]
+    if os.getenv("STUDIO_STRICT_VISUALS") == "yes":
+        crit += STRICT_CHECKS
     lines = "\n".join(f'- id "{a["id"]}": {a["check"]}' for a in crit)
     return crit, f"""You are a strict quality checker for a children's cartoon picture. Look ONLY at the picture.
 Story sentence this picture must illustrate: "{shot['narration']}"
@@ -65,9 +71,9 @@ def validate(plan, outdir):
     return res
 def corrected_prompt(shot, item_results):
     bad = [i for i in item_results if i["status"] == "FAIL"]
-    fix = " ".join(f'MUST FIX: {next((a["check"] for a in shot["acceptance"] if a["id"] == i["id"]), i["id"])}.' for i in bad if i["id"] != "no-text")
+    fix = " ".join(f'MUST FIX: {next((a["check"] for a in shot["acceptance"] + STRICT_CHECKS if a["id"] == i["id"]), i["id"])}.' for i in bad if i["id"] != "no-text")
     extra = " No text, no letters. Only the characters named in this prompt." if any(i["id"] in ("no-text", "no-extra-characters") for i in bad) else ""
-    return (shot["gemini_prompt"] + " " + fix + extra)[:1900]
+    return (fix + extra + " " + shot["gemini_prompt"])[:1900] if os.getenv("STUDIO_STRICT_VISUALS") == "yes" else (shot["gemini_prompt"] + " " + fix + extra)[:1900]
 if __name__ == "__main__":
     plan = json.load(open(sys.argv[1])); outdir = sys.argv[2]; r = validate(plan, outdir)
     json.dump(r, open(os.path.join(outdir, "image_check.json"), "w"), ensure_ascii=False, indent=1)

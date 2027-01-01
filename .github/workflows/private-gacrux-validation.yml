@@ -1,0 +1,25 @@
+name: Private Gacrux full reel validation
+# Sequential owner-only previews. Never publish or touch production settings.
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/shared-story-studio]
+    paths: [.github/private-gacrux-validation.request]
+permissions:
+  contents: read
+jobs:
+  morning:
+    uses: ./.github/workflows/shared-studio-preview.yml
+    with:
+      genre: lesson
+      reuse_ready: true
+    secrets: inherit
+  evening:
+    # Do not use more speech quota if morning failed (review, provider, or render).
+    needs: morning
+    if: needs.morning.result == 'success'
+    uses: ./.github/workflows/shared-studio-preview.yml
+    with:
+      genre: horror
+      reuse_ready: true
+    secrets: inherit

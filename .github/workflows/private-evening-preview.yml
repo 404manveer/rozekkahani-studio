@@ -1,0 +1,189 @@
+name: Private evening preview
+# Reusable from the shared story preparation job. No publisher, artifact, legacy state or repo writes.
+on:
+  workflow_call:
+    inputs:
+      story:
+        type: string
+        required: true
+      part:
+        type: string
+        required: true
+      narrator:
+        type: string
+        default: ananya
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+      ENGINE_DIR: ${{ github.workspace }}/engine
+      ROZ_MODELS: ${{ github.workspace }}/models
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install offline renderer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libcairo2 fonts-dejavu-core
+          unzip -q engine2.zip -d engine
+          python -m pip install -q -r mystery/requirements.txt jsonschema
+          mkdir -p out/work
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: roz-voices-v1
+      - name: Read approved episode
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          STORY: ${{ inputs.story }}
+          PART: ${{ inputs.part }}
+        run: python -m mystery.studio_preview export --slot evening --story "$STORY" --part "$PART" --out out/story.json
+      - uses: actions/setup-python@v5
+        if: inputs.narrator == 'independent' || inputs.narrator == 'ananya'
+        with:
+          python-version: '3.11'
+      - name: Install independent CPU narrator (isolated environment)
+        id: local_voice
+        if: inputs.narrator == 'independent'
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          BOT_TOKEN: ''
+          CHAT_ID: ''
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+          HF_HUB_DISABLE_TELEMETRY: '1'
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+          python -m venv "$RUNNER_TEMP/local-tts"
+          V="$RUNNER_TEMP/local-tts/bin/python"
+          "$V" -m pip install --no-cache-dir -c narration_service/constraints.txt torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          "$V" -m pip install --no-cache-dir -c narration_service/constraints.txt -r narration_service/requirements.txt jsonschema
+          "$V" -m narration_service.download
+      - name: Install approved Ananya CPU voice
+        id: ananya_voice
+        if: inputs.narrator == 'ananya'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          BOT_TOKEN: ''
+          CHAT_ID: ''
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+          HF_HUB_DISABLE_TELEMETRY: '1'
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/local-tts"
+          V="$RUNNER_TEMP/local-tts/bin/python"
+          "$V" -m pip install --no-cache-dir kittenml==0.9.9 soundfile jsonschema
+          "$V" -m narration_service.audition download kitten-mini "$RUNNER_TEMP/ananya-model"
+      - uses: actions/setup-python@v5
+        if: inputs.narrator == 'independent' || inputs.narrator == 'ananya'
+        with:
+          python-version: '3.13'
+      - name: Prepare evening narrator before render
+        if: inputs.narrator == 'independent' || inputs.narrator == 'gacrux' || inputs.narrator == 'ananya'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VOICE_FREE_TIER_CONFIRMED: 'yes'
+          STUDIO_GACRUX_MAX_CALLS: ${{ vars.STUDIO_GACRUX_MAX_CALLS || '16' }}
+          STUDIO_GACRUX_DAILY_CALLS: ${{ vars.STUDIO_GACRUX_DAILY_CALLS || '16' }}
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          STUDIO_NARRATION_SCOPE: ${{ inputs.story }}:${{ inputs.part }}
+          STUDIO_NARRATION_STATUS: ${{ runner.temp }}/narration-status.txt
+          STUDIO_NARRATION_PROVIDER: ${{ runner.temp }}/narration-provider.txt
+          STUDIO_LOCAL_READY: ${{ (steps.local_voice.outcome == 'success' || steps.ananya_voice.outcome == 'success') && 'yes' || 'no' }}
+          NARRATOR: ${{ inputs.narrator }}
+          STUDIO_ANANYA_MODEL: ${{ runner.temp }}/ananya-model
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+        run: |
+          umask 077
+          V=python
+          if [ "$STUDIO_LOCAL_READY" = yes ]; then V="$RUNNER_TEMP/local-tts/bin/python"; fi
+          "$V" -m mystery.independent_narration evening out/story.json --primary "$NARRATOR"
+      - name: Render and check real video
+        env:
+          STUDIO_PREVIEW_NARRATOR: ${{ inputs.narrator == 'kokoro' && 'kokoro' || 'prepared' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VOICE_FREE_TIER_CONFIRMED: 'yes'
+          STUDIO_GACRUX_MAX_CALLS: ${{ vars.STUDIO_GACRUX_MAX_CALLS || '16' }}
+          STUDIO_GACRUX_DAILY_CALLS: ${{ vars.STUDIO_GACRUX_DAILY_CALLS || '16' }}
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          STUDIO_NARRATION_SCOPE: ${{ inputs.story }}:${{ inputs.part }}
+          STUDIO_NARRATION_STATUS: ${{ runner.temp }}/narration-status.txt
+        run: |
+          bash mystery/run_part.sh out/story.json out/work > out/render.log 2>&1
+          python mystery/endcard.py out/story.json out/work components/magical-night-outro/profile.png > out/end.log 2>&1
+          python components/magical-night-outro/append_outro.py out/work/story.mp4 out/work/end.mp4 out/joined.mp4 --overlap 0.4 > out/join.log 2>&1
+          ffmpeg -y -loglevel error -i out/joined.mp4 -c:v copy -af "alimiter=limit=0.89:level=disabled" -ar 48000 -c:a aac -b:a 160k -movflags +faststart out/final.mp4
+      - name: Real-video QA
+        id: qa
+        continue-on-error: true
+        run: python mystery/qa_evening.py out/final.mp4 out/story.json out/qa.txt out/work > out/qa_run.log 2>&1
+      - name: First ten seconds
+        continue-on-error: true
+        run: python mystery/qa_opening.py out/final.mp4 out/work/timeline.json > out/opening.log 2>&1
+      - name: Send owner a private preview
+        env:
+          QA: ${{ steps.qa.outcome }}
+        run: |
+          ffmpeg -y -loglevel error -i out/final.mp4 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 26 -maxrate 3500k -bufsize 7000k -c:a aac -b:a 96k -movflags +faststart out/preview.mp4
+          NARRATOR_USED=kokoro
+          if [ -s "$RUNNER_TEMP/narration-provider.txt" ]; then NARRATOR_USED=$(cat "$RUNNER_TEMP/narration-provider.txt"); fi
+          curl -sS --fail-with-body --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" -F "chat_id=${CHAT_ID}" -F "video=@out/preview.mp4" -F "supports_streaming=true" --form-string "caption=Private evening sample (not posted). Narrator: $NARRATOR_USED. QA: $QA. Please judge hook, narration, movement and story." > "$RUNNER_TEMP/telegram.json"
+          jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+          if [ -f out/qa.txt ]; then
+            curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F "chat_id=${CHAT_ID}" -F "document=@out/qa.txt" > "$RUNNER_TEMP/telegram.json"
+            jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+          fi
+          if [ "$QA" != "success" ]; then exit 1; fi
+      - name: Notify owner on failure
+        if: failure()
+        run: |
+          MSG="Private evening preview held or failed. No public posting; inspect Actions for status."
+          if [ -s "$RUNNER_TEMP/narration-status.txt" ]; then
+            MSG="Private evening preview held at narration. $(cat "$RUNNER_TEMP/narration-status.txt"). Approved story and completed checkpoints preserved. No public posting."
+          fi
+          curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$MSG" > "$RUNNER_TEMP/telegram.json"
+          jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+      - name: Measure real story visual pacing (advisory)
+        if: always() && hashFiles('out/work/story.mp4') != ''
+        continue-on-error: true
+        run: |
+          python -m mystery.studio_pacing out/work/story.mp4 out/visual-pacing.json
+          curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F "chat_id=${CHAT_ID}" -F "document=@out/visual-pacing.json" --form-string "caption=Private visual pacing check: possible low-motion holds for human review. Not a story rejection." > "$RUNNER_TEMP/telegram.json"
+          jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+      - name: Generate private SEO metadata and cover (no AI)
+        if: always() && vars.SEO_ENGINE != 'off' && hashFiles('out/final.mp4') != ''
+        continue-on-error: true
+        run: |
+          python -m mystery.studio_seo evening out/story.json out/final.mp4 out out/work/timeline.json
+      - name: Send SEO metadata and cover to owner
+        if: always() && hashFiles('out/seo.json') != ''
+        continue-on-error: true
+        run: |
+          curl -sS --fail-with-body --retry 2 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F "chat_id=${CHAT_ID}" -F "document=@out/seo.json" --form-string "caption=Private SEO preview: titles, descriptions, captions and tags. Not published." > "$RUNNER_TEMP/telegram.json"
+          jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+          if [ -f out/cover.jpg ]; then
+            curl -sS --fail-with-body --retry 2 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto" -F "chat_id=${CHAT_ID}" -F "photo=@out/cover.jpg" --form-string "caption=$(cat out/seo_preview.txt)" > "$RUNNER_TEMP/telegram.json"
+            jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+          fi
+
+      - name: Clean private files
+        if: always()
+        run: rm -rf out "$RUNNER_TEMP/narration-status.txt" "$RUNNER_TEMP/narration-provider.txt" "$RUNNER_TEMP/telegram.json"

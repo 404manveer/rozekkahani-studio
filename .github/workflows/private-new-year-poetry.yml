@@ -1,0 +1,144 @@
+name: Private New Year poetry
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/shared-story-studio]
+    paths: [.github/workflows/private-new-year-poetry.yml]
+permissions:
+  contents: read
+concurrency:
+  group: shared-private-studio
+  cancel-in-progress: false
+jobs:
+  poem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    env:
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install free editorial clients and Hindi fonts
+        run: |
+          python -m pip install -q groq==1.7.0 jsonschema pillow
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-core ffmpeg
+          python -m unittest mystery.tests.test_poetry_preview -v
+      - name: Install subscription reviewer when enabled
+        if: vars.STUDIO_CLAUDE_ENABLED == 'yes'
+        continue-on-error: true
+        run: npm install --prefix "$RUNNER_TEMP/studio-cli" @anthropic-ai/claude-code@2.1.316
+      - name: Load and independently review the owner-approved private Hindi verse
+        id: poem
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ vars.STUDIO_CLAUDE_ENABLED == 'yes' && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
+          STUDIO_USAGE_JSON: ${{ vars.STUDIO_USAGE_JSON }}
+          STUDIO_FREE_ONLY_CONFIRMED: 'yes'
+          # Exact owner-approved words; tolerate Windows line-ending and blank-line formatting only.
+          POETRY_OWNER_TEXT_REQUIRED: 'yes'
+          STUDIO_OWNER_POETRY: ${{ secrets.STUDIO_OWNER_POETRY }}
+          POETRY_OWNER_REPAIR: 'no'
+          POETRY_FINAL_REPAIR: 'no'
+        run: |
+          umask 077
+          export PATH="$RUNNER_TEMP/studio-cli/node_modules/.bin:$PATH"
+          python -m mystery.poetry_preview prepare "$RUNNER_TEMP/poetry"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned CPU narrator
+        timeout-minutes: 15
+        run: |
+          python -m venv "$RUNNER_TEMP/local-tts"
+          V="$RUNNER_TEMP/local-tts/bin/python"
+          "$V" -m pip install --no-cache-dir -c narration_service/constraints.txt torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          "$V" -m pip install --no-cache-dir -c narration_service/constraints.txt -r narration_service/requirements.txt jsonschema
+          "$V" -m narration_service.download
+      - name: Narrate with approved Dadi B
+        id: voice
+        timeout-minutes: 40
+        env:
+          DADI_VOICE_REFERENCE: ${{ secrets.DADI_VOICE_REFERENCE }}
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          STUDIO_NARRATION_SCOPE: poetry-270101:1
+          HF_HUB_OFFLINE: '1'
+        run: |
+          "$RUNNER_TEMP/local-tts/bin/python" -m mystery.poetry_preview voice "$RUNNER_TEMP/poetry"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Animate original landscape and measured captions with code
+        id: render
+        run: |
+          python -m pip install -q pillow jsonschema
+          python -m mystery.poetry_preview render "$RUNNER_TEMP/poetry"
+      - name: Render permanent morning closing card
+        id: outro
+        env:
+          ROZ_MODELS: ${{ github.workspace }}/models
+        run: |
+          unzip -q engine2.zip -d engine
+          mkdir -p engine/assets/outro
+          cp engine_patch/outro/*.png engine/assets/outro/
+          (cd engine && pip install -q -r requirements.lock.txt && npm ci --no-audit --no-fund && python -m pipeline.models)
+          P="$RUNNER_TEMP/poetry"
+          python components/magical-night-outro/validate.py
+          python components/magical-night-outro/render_preview.py --engine engine --out "$P/outro.mp4" --work "$P/outro_work" --blend
+          python components/magical-night-outro/append_outro.py "$P/story.mp4" "$P/outro.mp4" "$P/final.mp4"
+      - name: Decode and inspect video contract
+        id: qa
+        run: python -m mystery.poetry_preview verify "$RUNNER_TEMP/poetry"
+      - name: Deliver private video, cover and SEO or failure
+        if: always() && !cancelled()
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+          QA: ${{ steps.qa.outcome }}
+          POEM: ${{ steps.poem.outcome }}
+          VOICE: ${{ steps.voice.outcome }}
+          RENDER: ${{ steps.render.outcome }}
+          OUTRO: ${{ steps.outro.outcome }}
+        run: |
+          umask 077
+          P="$RUNNER_TEMP/poetry"
+          mkdir -p "$P"
+          test -n "$BOT_TOKEN" && test -n "$CHAT_ID"
+          send() {
+            local method="$1"; shift
+            curl -s --fail --retry 2 --retry-all-errors --retry-delay 2 --max-time 120 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/$method" -F "chat_id=$CHAT_ID" "$@" > "$P/telegram.json"
+            jq -e '.ok == true' "$P/telegram.json" >/dev/null
+          }
+          if [ "$QA" != success ]; then
+            CODE=UNKNOWN
+            if [ -s "$P/failure-code.txt" ]; then
+              read -r CODE < "$P/failure-code.txt" || true
+              [[ "$CODE" =~ ^(prepare|voice|render|verify):[A-Za-z_]{1,80}$ ]] || CODE=UNKNOWN
+            fi
+            send sendMessage --form-string "text=Private New Year poetry held. Reason=$CODE. Editor=$POEM, Dadi=$VOICE, animation=$RENDER, card=$OUTRO, QA=$QA. Nothing posted."
+            if [ -s "$P/editor-feedback.txt" ]; then
+              send sendDocument -F "document=@$P/editor-feedback.txt" --form-string "caption=Private poetry editorial feedback; not published."
+            fi
+            exit 1
+          fi
+          send sendVideo -F "video=@$P/final.mp4" -F supports_streaming=true --form-string "caption=1/2: New Year poetry — private review. Please check Hindi pronunciation, emotion, caption timing and image quality. Not published."
+          send sendPhoto -F "photo=@$P/first-cover.jpg" --form-string "caption=Poetry cover — private."
+          send sendDocument -F "document=@$P/seo.txt" --form-string "caption=Poetry SEO draft — private."
+      - name: Remove private working files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/poetry"

@@ -152,7 +152,7 @@ def test_code_checks_come_before_any_review_and_are_limited(w):
     n = []
     w.plan["gemini", "write"] = lambda user: n.append(1) or draft(1, story=story(1, len(n)).replace("राजू", "खून"))
     s = w.run()
-    assert s["status"] == "rejected" and not w.who("review") and len(w.who("write")) == 6
+    assert s["status"] == "rejected" and not w.who("review") and len(w.who("write")) == 4
     assert "cannot skip" in w.studio.owner(dict(action="approve", story_id=s["id"], note=""))
 
 
@@ -237,3 +237,4 @@ def test_error_classes():
 def test_studio_has_no_way_to_publish():
     code = "".join((R.HERE / n).read_text(encoding="utf-8") for n in ("studio.py", "studio_flow.py", "studio_store.py", "studio_report.py", "studio_providers.py"))
     assert not re.search(r"graph\.facebook|post_facebook|post_instagram|post_youtube|evening-state|PAGE_TOKEN", code)
+

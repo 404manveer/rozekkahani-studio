@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       story:
-        description: "test: 'next' = today's part, or 'write' = let Gemini write a new one"
+        description: "test: studio:<approved-story-id>:<part>, next, or write"
         default: "next"
         type: string
 
@@ -53,10 +53,12 @@ jobs:
           key: roz-voices-v1
 
       - name: Read the serial's memory
+        if: "!startsWith(inputs.story, 'studio:')"
         run: |
           if git fetch -q --depth 1 origin evening-state 2>/dev/null; then git show FETCH_HEAD:state.json > out/state.json; else echo "first evening: starting fresh"; fi
 
       - name: Choose or write today's part
+        if: "!startsWith(inputs.story, 'studio:')"
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
@@ -68,13 +70,23 @@ jobs:
           esac
           python check.py ../out/story.json
 
+      - name: Read approved evening episode from private D1
+        if: github.event_name == 'workflow_dispatch' && startsWith(inputs.story, 'studio:')
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          IFS=: read -r PREFIX ID PART <<< "$WANT"
+          python -m mystery.studio_preview export --slot evening --story "$ID" --part "$PART" --out out/story.json
+
       - name: Save the choice (so a skipped serial stays skipped)
         if: github.event_name == 'repository_dispatch'
         run: bash mystery/save_state.sh out/state.json "evening part chosen"
 
       - name: Draw the reel
         run: |
-          bash mystery/run_part.sh out/story.json out/work
+          bash mystery/run_part.sh out/story.json out/work > out/render.log 2>&1
           python mystery/endcard.py out/story.json out/work components/magical-night-outro/profile.png
           python components/magical-night-outro/append_outro.py out/work/story.mp4 out/work/end.mp4 out/joined.mp4 --overlap 0.4
           ffmpeg -y -loglevel error -i out/joined.mp4 -c:v copy -af "alimiter=limit=0.89:level=disabled" -ar 48000 -c:a aac -b:a 160k -movflags +faststart out/final.mp4
@@ -82,14 +94,14 @@ jobs:
       - name: Check the finished reel
         id: qa
         continue-on-error: true
-        run: python mystery/qa_evening.py out/final.mp4 out/story.json out/qa.txt out/work
+        run: python mystery/qa_evening.py out/final.mp4 out/story.json out/qa.txt out/work > out/qa_run.log 2>&1
 
       - name: Measure the first ten seconds (a note only, it never stops the reel)
         continue-on-error: true
         run: python mystery/qa_opening.py out/final.mp4 out/work/timeline.json
 
       - name: Title, description, tags and cover (SEO engine; a problem here never stops the reel)
-        if: vars.SEO_ENGINE != 'off'
+        if: vars.SEO_ENGINE != 'off' && github.event_name != 'workflow_dispatch'
         continue-on-error: true
         timeout-minutes: 8
         env:
@@ -97,6 +109,7 @@ jobs:
         run: python3 -m seo.make evening out/story.json out/final.mp4 out out/work/timeline.json
 
       - name: Keep the reel for posting (3 days)
+        if: github.event_name != 'workflow_dispatch'       # a test story must not be downloadable from a public repository
         uses: actions/upload-artifact@v4
         with:
           name: video-${{ env.STORY_ID }}
@@ -117,7 +130,9 @@ jobs:
           TITLE=$(jq -r 'if .series.of == 1 then .title else (.series_title // "हवेली की भूतनी") + ": " + .title end' out/story.json); PART=$(jq -r 'if .series.of == 1 then "Complete story" else "Part \(.series.part)/\(.series.of)" end' out/story.json)
           if [ "$IS_TEST" = "true" ]; then
             curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" -F "chat_id=${CHAT_ID}" -F "video=@out/preview.mp4" -F "supports_streaming=true" -F "width=720" -F "height=1280" \
-              --form-string "caption=🧪 TEST (not posted): ${TITLE} [${PART}] · check: $(cat out/qa.txt)" | cut -c1-200
+              --form-string "caption=🧪 TEST (not posted): ${TITLE} [${PART}] · check: $(cat out/qa.txt)" | jq -e '.ok == true' >/dev/null
+            (cd mystery && python -c 'import json,episode as E; print(E.readable(json.load(open("../out/story.json",encoding="utf-8")))[:3900])') > out/script.txt
+            curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text@out/script.txt" | jq -e '.ok == true' >/dev/null
             exit 0
           fi
           NOTE="Posts by itself at 7:00 PM. Tap Reject to stop it."; HOLD=false
@@ -158,3 +173,8 @@ jobs:
         run: |
           curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" \
             --data-urlencode "text=❌ The evening reel could not be made (${WANT}). Nothing will be posted at 7 PM. Send /evening now to try again, or open GitHub → Actions → Evening reel."
+
+
+      - name: Delete private test files
+        if: always() && github.event_name == 'workflow_dispatch'
+        run: rm -rf out

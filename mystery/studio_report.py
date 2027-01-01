@@ -1,19 +1,23 @@
 """Readable report of one story. Private: goes to the archive and to the owner's Telegram chat, never to the repository."""
 import difflib
 import json
+from datetime import datetime, timedelta, timezone
 
 from . import studio_rules as R
 from .studio_store import scrub
 
 NAMES = {"gemini": "Gemini", "groq": "Groq", "cloudflare": "Cloudflare", "claude": "Claude", "owner": "Owner", "code": "Code check", "planner": "Episode planner"}
-STATUS = {"working": "In progress", "paused": "Paused, continues by itself", "held": "Waits for you", "rejected": "Not good enough after the allowed rewrites",
+STATUS = {"working": "In progress", "paused": "Paused; saved for retry", "held": "Waits for you", "rejected": "Not good enough after the allowed rewrites",
           "ready": "Approved, in the reserve", "published": "Published", "withdrawn": "Dropped by you", "cleaned": "Old texts removed"}
 
 
 def status_line(s):
     if s["status"] == "working" and s["stage"] == "review" and s["revision"]:
         return "Awaiting final review"
-    return STATUS.get(s["status"], s["status"]) + (f" ({s['reason']})" if s.get("reason") else "")
+    status = STATUS.get(s["status"], s["status"])
+    if s["status"] == "paused" and s.get("next_try"):
+        status += " (eligible after " + datetime.fromtimestamp(s["next_try"], timezone(timedelta(hours=5, minutes=30))).strftime("%d %b %I:%M %p IST") + ")"
+    return status + (f" ({s['reason']})" if s.get("reason") else "")
 
 
 def reviewed_drafts(s):
@@ -36,7 +40,7 @@ def compare(old, new):
 def structured(s):
     "everything worth keeping, as plain data"
     out = {k: s.get(k) for k in ("id", "genre", "status", "stage", "title", "concept", "secret", "cast", "revision", "score", "threshold", "reason", "created", "finished",
-                                 "seconds", "drafts", "reviews", "issues", "fallbacks", "plan", "parts", "scripts", "split_by", "faith_by", "owner_ok", "notes", "research", "form", "build", "refusals", "faith_open", "techniques_used", "spent")}
+                                 "seconds", "drafts", "reviews", "issues", "fallbacks", "plan", "parts", "scripts", "split_by", "faith_by", "owner_ok", "notes", "research", "form", "build", "refusals", "faith_open", "techniques_used", "spent", "repair_history", "repair_counts")}
     pairs = reviewed_drafts(s)
     out["comparisons"] = [dict(compare(a, b), from_draft=n, to_draft=m) for (n, a), (m, b) in zip(pairs, pairs[1:])]
     calls = [d["writer"] for d in s["drafts"]] + s["reviews"] + [x["writer"] for x in s["scripts"]]
@@ -46,7 +50,8 @@ def structured(s):
 
 def summary(s):
     "the short Telegram message"
-    lines = ["🌙 Evening Story Review", "", f"Title: {s['title'] or '(not written yet)'}", f"Genre: {s['genre'].title()}"]
+    heading = "☀️ Morning Story Review" if R.TYPES.get(s["genre"], {}).get("slot") == "morning" else "🌙 Evening Story Review"
+    lines = [heading, "", f"Title: {s['title'] or '(not written yet)'}", f"Genre: {s['genre'].title()}"]
     if s["drafts"]:
         lines.append("Writer: " + NAMES[s["drafts"][-1]["writer"]["provider"]])
     latest = {}
@@ -60,13 +65,18 @@ def summary(s):
     lines.append(f"Revision: {s['revision']}/{R.RULES['max_revisions'] + s.get('extra', 0)}")
     solved = [i for i in s["issues"] if i["state"] == "resolved"]
     waiting = [i for i in s["issues"] if i["state"] == "open"]
+    if s.get("split_attempts"):
+        last=s["split_attempts"][-1]
+        lines.append("Episode planning: "+("passed" if not last["errors"] else "held — see private report"))
     if s.get("plan"):
         p = s["plan"]
         lines.append(f"Episodes: {p['episode_count']} (" + ", ".join(f"about {e['estimated_duration_seconds']} s" for e in p["episodes"]) + ")")
+    if s.get("repair_counts"):
+        lines.append("Scoped repairs: " + ", ".join(f"{k} {v}" for k,v in s["repair_counts"].items()))
     if solved:
         lines += ["", "Solved:"] + [f"• {i['problem'][:110]}" for i in solved[:5]]
     if waiting:
-        lines += ["", "Still open:"] + [f"• [{i['severity']}] {i['problem'][:110]}" for i in waiting[:5]]
+        lines += ["", "Still open:"] + [f"• [{i['severity']}] {i.get('code', '')} {i['problem'][:160]}" + (f" (location: {i['location'][:100]})" if i.get("location") else "") for i in waiting[:5]]
     return scrub("\n".join(lines + ["", "Status: " + status_line(s), f"ID: {s['id']}"]))[:3900]
 
 
@@ -76,6 +86,9 @@ def markdown(s):
     add(f"# {s['title'] or 'Untitled'}\n\n**Private. Not published.** ID `{s['id']}` · {s['genre'].title()} · {status_line(s)}\n")
     add(f"- Idea: {s['concept']}\n- Hidden truth: {s['secret']}\n- Rewrites after the first review: {s['revision']}\n- Work time: {round(s['seconds'] / 60, 1)} min · "
         f"tokens reported by the providers: {d['tokens_reported']['tokens_in']} in, {d['tokens_reported']['tokens_out']} out")
+    if s.get("drafts"):
+        m = R.readability_metrics(s["drafts"][-1]["story"])
+        add(f"- Narration length (advisory only, never a repair trigger): longest {m['longest']} words; average {m['average']}.")
     if s.get("owner_ok"):
         add("- Approved by the owner")
     if s.get("form"):
@@ -85,6 +98,10 @@ def markdown(s):
     if s.get("spent"):
         most = R.RULES["story_budget"]
         add(f"- Used of its share: {s['spent']['calls']} of {most['calls']} questions, {s['spent']['tokens']} of {most['tokens']} tokens, {round(s['spent']['neurons'])} of {most['neurons']} neurons")
+    if s.get("repair_history"):
+        add("\n## Scoped repair history (private)\n")
+        for row in s["repair_history"]:
+            add(f"- Draft {row['draft']+1}: {row['mode']} / {row['outcome']}; targets {row['target_count']}; usage {row.get('usage',{})}")
     if s.get("research"):
         r = s["research"]
         add(f"\n## Research behind the idea\n\n- Evidence: {r['evidence']}")
@@ -112,7 +129,7 @@ def markdown(s):
     for i in s["issues"]:
         mark = "✅ solved" if i["state"] == "resolved" else "❗ open"
         add(f"- **{i['id']} {mark}** · {i['kind']} · {i['severity']} · {', '.join([NAMES.get(i['by'], i['by'])] + [NAMES.get(a, a) for a in i.get('also', [])])}, revision {i['revision']}\n"
-            f"  - Problem: {i['problem']}" + (f"\n  - Words: “{i['quote']}”" + ("" if i["quoted"] else " (these exact words are not in the text)") if i["quote"] else "")
+            f"  - Problem: {i['problem']}" + (f" (location {i['location']})" if i.get("location") else "") + (f"\n  - Words: “{i['quote']}”" + ("" if i["quoted"] else " (these exact words are not in the text)") if i["quote"] else "")
             + (f"\n  - Suggestion: {i['fix']}" if i["fix"] else "") + (f"\n  - Proof: {i['proof']}" if i["proof"] else ""))
     if not s["issues"]:
         add("None.")
@@ -131,6 +148,10 @@ def markdown(s):
         add("## Provider trouble and fallbacks\n")
         for f in s["fallbacks"]:
             add(f"- {f['stage']}, revision {f['revision']}: {f['provider']} – {f['kind']}: {f['detail']}")
+    if s.get("split_attempts"):
+        add("\n## Episode planning attempts (private)\n")
+        for attempt in s["split_attempts"]:
+            add("- " + ("; ".join(attempt["errors"]) if attempt["errors"] else "Passed") + "\n")
     if s.get("plan"):
         p = s["plan"]
         add(f"\n## Episode plan\n\n- Story type: {p['story_type']}\n- Story: {p['story_words']} words\n- Episodes: **{p['episode_count']}**, together about {p['estimated_total_duration_seconds']} seconds (estimate)\n- Why: {p['planning_reason']}\n"
@@ -156,3 +177,4 @@ def markdown(s):
         if len(s["drafts"]) > 1:
             add("\n## First draft\n\n" + s["drafts"][0]["story"])
     return scrub("\n".join(L)) + "\n"
+

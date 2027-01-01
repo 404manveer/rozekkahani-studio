@@ -80,7 +80,7 @@ def readable(st):
     se=st["series"]; return f"📖 {st.get('series_title') or st['title']}\n"+(f"Part {se['part']}/{se['of']}: " if se['of']>1 else "")+f"{st['title']}\n\n"+"\n".join(f"{x['n']}. "+" ".join((f"{v['who'].title()}: " if v['who']!='narrator' else "")+v["text"] for v in (x["voices"] if isinstance(x['voices'][0],dict) else [dict(who='narrator',text=x['narration'])])) for x in st["shots"])
 if __name__=="__main__":
     cmd,sp=sys.argv[1:3]; s=load(sp)
-    if cmd=="pick": st=brand(pick(s,"--skip" in sys.argv)); json.dump(st,open(sys.argv[3],"w",encoding="utf-8"),ensure_ascii=False,indent=1); save(sp,s); print("today:",st["title"],st["series"]["part"],"/",st["series"]["of"])
+    if cmd=="pick": st=brand(pick(s,"--skip" in sys.argv)); json.dump(st,open(sys.argv[3],"w",encoding="utf-8"),ensure_ascii=False,indent=1); save(sp,s); print("today: part",st["series"]["part"],"/",st["series"]["of"])
     elif cmd=="ahead":                                     # ahead STATE STORY.json|- OUTDIR : one text file per new part, and stock.txt
         out=sys.argv[4]; os.makedirs(out,exist_ok=True); cur=json.load(open(sys.argv[3],encoding="utf-8")) if sys.argv[3]!="-" else None
         new,why=ahead(s,cur,saved=lambda:save(sp,s)); save(sp,s)

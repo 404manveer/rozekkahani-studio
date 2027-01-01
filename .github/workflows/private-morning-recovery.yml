@@ -1,0 +1,18 @@
+name: Private morning recovery
+# Single bounded recovery of the saved approved/reviewable morning story.
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/shared-story-studio]
+    paths: [.github/private-morning-recovery.request]
+permissions:
+  contents: read
+jobs:
+  morning:
+    uses: ./.github/workflows/shared-studio-preview.yml
+    with:
+      genre: lesson
+      reuse_ready: true
+      resume_only: true
+      renderer_replan: false
+    secrets: inherit

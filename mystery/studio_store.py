@@ -250,7 +250,9 @@ class Store:
         return n == 1
 
     def last_genre(self):
-        rows, _ = self.db.run("SELECT genre FROM stories WHERE seq>0 AND status<>'withdrawn' ORDER BY seq DESC LIMIT 1")
+        from .studio_rules import RULES
+        genres = RULES["genres"]
+        rows, _ = self.db.run("SELECT genre FROM stories WHERE seq>0 AND status<>'withdrawn' AND genre IN (" + ",".join("?" for _ in genres) + ") ORDER BY seq DESC LIMIT 1", *genres)
         return rows[0]["genre"] if rows else self.get("last_live_genre")
 
     def put_report(self, story_id, version, summary, markdown):
@@ -267,14 +269,22 @@ class Store:
         rows, _ = self.db.run("SELECT text_key FROM episodes WHERE story_id=? AND part=?", story_id, part)
         return bool(rows) and rows[0]["text_key"] == key_of(text)
 
-    def queue(self):
-        rows, _ = self.db.run("SELECT e.story_id,e.part,e.status,e.title,e.since,s.genre,s.title AS series,s.seq FROM episodes e JOIN stories s ON s.id=e.story_id WHERE s.status='ready' AND e.status<>'published' ORDER BY s.seq,e.part")
+    def queue(self, slot=None):
+        query = "SELECT e.story_id,e.part,e.status,e.title,e.since,s.genre,s.title AS series,s.seq FROM episodes e JOIN stories s ON s.id=e.story_id WHERE s.status='ready' AND e.status<>'published'"
+        args = ()
+        if slot is not None:
+            from .studio_rules import TYPES
+            if slot not in ("morning", "evening"):
+                raise ValueError("unknown publishing slot")
+            args = tuple(g for g, t in TYPES.items() if t["slot"] == slot)
+            query += " AND s.genre IN (" + ",".join("?" for _ in args) + ")"
+        rows, _ = self.db.run(query + " ORDER BY s.seq,e.part", *args)
         return rows
 
-    def coverage(self):
+    def coverage(self, slot="evening"):
         """What the reserve is really worth. An unconfirmed episode blocks everything behind it (the order is never broken).
         evenings = can be shown one after another from now on; prepared = finished episodes, also blocked ones"""
-        rows, blocked = self.queue(), False
+        rows, blocked = self.queue(slot), False
         out = dict(prepared=0, evenings=0, blocked=0, publishing=0, unclear=0, stories=len({r["story_id"] for r in rows}), next=bool(rows) and rows[0]["status"] == "ready")
         for row in rows:
             if row["status"] == "ready":
@@ -289,11 +299,11 @@ class Store:
         "evenings that can be shown without a gap and without a person's help"
         return self.coverage()["evenings"]
 
-    def take(self, token, now):
+    def take(self, token, now, *, slot="evening"):
         "the next episode for publishing. Only one job can win it; it is NOT published yet"
         if not token:
             return None
-        rows = self.queue()
+        rows = self.queue(slot)
         if not rows or rows[0]["status"] != "ready":
             return None                                       # empty, or the evening before is still unconfirmed
         a = rows[0]
@@ -455,3 +465,4 @@ class Store:
         "only ever for a story that really is 'cleaned'; a story that was approved at the last moment keeps everything"
         really = "EXISTS (SELECT 1 FROM stories WHERE id=? AND status='cleaned')"
         return [(sql + really, story_id, story_id) for sql in ("UPDATE episodes SET script='{}' WHERE story_id=? AND status='published' AND ", "DELETE FROM episodes WHERE story_id=? AND status<>'published' AND ", "DELETE FROM reports WHERE story_id=? AND ")]
+

@@ -30,7 +30,7 @@ def main(story,wd):
         if "thunder" in fx: u=E(2.6); z=f(r.standard_normal(len(u)),35,420)*np.exp(-u*1.5)*(1+.7*np.sin(2*np.pi*3.1*u)); add(z/np.abs(z).max(),a+.55,.42)
         if "rain" in fx: z=f(r.standard_normal(N),1500,7000); m+=z/np.abs(z).max()*.10*env(a,b,.2,.2)
         if n in(fst,B["proof_action"]["shot"]) and "shake" not in fx: hit(a+(.1 if n==fst else .9),.45)
-        if n in(fr,B["lesson"]["shot"]): u=E(2.4); add(sum(np.sin(2*np.pi*q*u*(1+.0008*k)) for k,q in enumerate((196,246.9,293.7,392)))*np.sin(np.pi*u/2.4)*.022,a+.3)
+        if n==fr: u=E(2.4); add(sum(np.sin(2*np.pi*q*u*(1+.0008*k)) for k,q in enumerate((196,246.9,293.7,392)))*np.sin(np.pi*u/2.4)*.022,a+.3)
         js=S.get("scare")
         if js:
             m+=hi*.010*env(a,js,1.0,.05); m[(T>js-.5)&(T<js)]*=.05; u=E(min(2.1,END-js) if n==len(TL) else b-js); q=760+520*np.clip(u/.35,0,1)-260*np.clip((u-.5)/1,0,1)+38*np.sin(2*np.pi*27*u)+r.standard_normal(len(u)).cumsum()/np.sqrt(len(u))*60; p=np.cumsum(q)/sr

@@ -223,7 +223,9 @@
    "genres": [
     "suspense",
     "emotional",
-    "interactive"
+    "interactive",
+    "lesson",
+    "motivation"
    ],
    "perspective": "first",
    "structure": [
@@ -531,7 +533,9 @@
    "genres": [
     "suspense",
     "emotional",
-    "mystery"
+    "mystery",
+    "lesson",
+    "motivation"
    ],
    "perspective": "first",
    "structure": [
@@ -800,7 +804,9 @@
    "category": "opening",
    "genres": [
     "emotional",
-    "mystery"
+    "mystery",
+    "lesson",
+    "motivation"
    ],
    "perspective": "any",
    "structure": [
@@ -923,7 +929,8 @@
    "genres": [
     "emotional",
     "suspense",
-    "psychological"
+    "psychological",
+    "lesson"
    ],
    "perspective": "any",
    "structure": [
@@ -954,7 +961,8 @@
    "genres": [
     "suspense",
     "mystery",
-    "emotional"
+    "emotional",
+    "motivation"
    ],
    "perspective": "any",
    "structure": [
@@ -979,3 +987,4 @@
   }
  ]
 }
+

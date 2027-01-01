@@ -1,0 +1,83 @@
+name: Private Ananya directed performance
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: private-ananya-directed
+  cancel-in-progress: false
+jobs:
+  audio:
+    if: github.ref == 'refs/heads/experiment/shared-story-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      OMP_NUM_THREADS: '4'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test direct performance and exact full-text coverage
+        run: python -m unittest narration_service.test_directed narration_service.test_ananya_preview narration_service.test_audition -v
+      - name: Read approved complete morning story
+        id: source
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python -m pip install -q jsonschema requests
+          python -m narration_service.audition.ananya_preview source "$RUNNER_TEMP/ananya-source.json"
+      - name: Install the same CPU Kitten Mini model
+        id: setup
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/ananya-venv"
+          V="$RUNNER_TEMP/ananya-venv/bin/python"
+          "$V" -m pip install --no-cache-dir kittenml==0.9.9 soundfile
+          "$V" -m narration_service.audition download kitten-mini "$RUNNER_TEMP/ananya-model"
+      - name: Render connected directed phrases with native speed control
+        id: directed
+        timeout-minutes: 8
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: |
+          "$RUNNER_TEMP/ananya-venv/bin/python" -m narration_service.audition.directed "$RUNNER_TEMP/ananya-source.json" "$RUNNER_TEMP/ananya-preview" "$RUNNER_TEMP/ananya-model"
+      - name: Deliver directed phrase candidate immediately
+        if: always() && !cancelled()
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+          SOURCE: ${{ steps.source.outcome }}
+          SETUP: ${{ steps.setup.outcome }}
+          DIRECTED: ${{ steps.directed.outcome }}
+        run: |
+          set -euo pipefail
+          umask 077
+          P="$RUNNER_TEMP/ananya-preview"
+          mkdir -p "$P"
+          test -n "$BOT_TOKEN" && test -n "$CHAT_ID"
+          send() {
+            local method="$1"; shift
+            curl -sS --fail --retry 2 --retry-all-errors --max-time 60 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/$method" -F "chat_id=$CHAT_ID" "$@" > "$P/telegram-response.json"
+            jq -e '.ok == true' "$P/telegram-response.json" >/dev/null
+          }
+          if [[ "$DIRECTED" != success ]] || [[ ! -s "$P/directed.wav" ]]; then
+            send sendMessage --form-string "text=Private Ananya directed audition held: source=$SOURCE, setup=$SETUP, directed=$DIRECTED. Approved A remains unchanged. Nothing posted."
+            exit 1
+          fi
+          send sendDocument -F "document=@$P/directed.wav" --form-string "caption=D — Ananya, natural connected phrases with context-directed native pace and subtle dynamics. No artificial pitch shifting. Private sample, compare with A."
+          send sendDocument -F "document=@$P/directed-report.json" --form-string "caption=Private D report: actual direction and speed by connected phrase. Heuristic, not true word-level control. Owner listening required."
+          echo "Telegram accepted candidate D and direction report"
+      - name: Delete private working files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/ananya-source.json" "$RUNNER_TEMP/ananya-preview" "$RUNNER_TEMP/ananya-venv" "$RUNNER_TEMP/ananya-model"

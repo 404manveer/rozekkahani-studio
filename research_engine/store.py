@@ -82,20 +82,21 @@ class Research:
         self.run("INSERT INTO research_library (version,items,at) VALUES (?,?,?) ON CONFLICT(version) DO UPDATE SET at=excluded.at", version, len(items), self.now())
         return len(items)
 
-    def techniques(self, *kinds):
+    def techniques(self, *kinds, genre=None):
         marks = f"WHERE t.kind IN ({','.join('?' * len(kinds))})" if kinds else ""
+        scope = " AND r.genre=?" if genre else ""
         rows, _ = self.run(f"""SELECT t.id,t.kind,t.name,t.origin,t.status,t.uses,t.last_used,t.data,t.search,
-            (SELECT COUNT(*) FROM research_ref_techniques x JOIN research_refs r ON r.id=x.ref_id WHERE x.technique_id=t.id AND r.status='approved') AS refs
-            FROM research_techniques t {marks} ORDER BY t.id""", *kinds)
+            (SELECT COUNT(*) FROM research_ref_techniques x JOIN research_refs r ON r.id=x.ref_id WHERE x.technique_id=t.id AND r.status='approved'{scope}) AS refs
+            FROM research_techniques t {marks} ORDER BY t.id""", *((genre,) if genre else ()), *kinds)
         return [dict(json.loads(r["data"]), **{k: r[k] for k in ("id", "kind", "name", "origin", "status", "search")}, uses=int(r["uses"]), refs=int(r["refs"]), last_used=int(r["last_used"] or 0)) for r in rows]
 
     # ---- sessions ----
     def start(self, objective, genre=""):
         open_now, _ = self.run("SELECT * FROM research_sessions WHERE status='open' ORDER BY started DESC LIMIT 1")
-        if open_now and day(int(open_now[0]["started"])) == day(self.now()):
+        if open_now and open_now[0]["genre"] == genre and day(int(open_now[0]["started"])) == day(self.now()):
             return open_now[0]["id"]
         self.run("UPDATE research_sessions SET status='closed',ended=? WHERE status='open'", self.now())
-        sid = f"S{day(self.now()).replace('-', '')}-{digest(objective, self.now(), n=4)}"
+        sid = f"S{day(self.now()).replace('-', '')}-{digest(objective, genre, self.now(), n=4)}"
         self.run("INSERT OR IGNORE INTO research_sessions (id,objective,genre,started) VALUES (?,?,?,?)", sid, objective[:300], genre, self.now())
         return sid
 
@@ -205,15 +206,17 @@ class Research:
         text = scrub(" ".join(text.split()))[:300]
         if kind not in ("like", "dislike", "mistake", "rule_idea") or len(text) < 5:
             raise Problem("a note is like, dislike, mistake or rule_idea, with a short text")
-        self.run("INSERT OR IGNORE INTO research_notes (id,kind,genre,text,origin,at) VALUES (?,?,?,?,?,?)", "N" + digest(kind, normal(text)), kind, genre, text, origin, self.now())
+        self.run("INSERT OR IGNORE INTO research_notes (id,kind,genre,text,origin,at) VALUES (?,?,?,?,?,?)", "N" + digest(kind, genre, normal(text)), kind, genre, text, origin, self.now())
 
-    def notes(self, *kinds):
-        return self.run(f"SELECT * FROM research_notes WHERE kind IN ({','.join('?' * len(kinds))}) ORDER BY at DESC LIMIT 200", *kinds)[0]
+    def notes(self, *kinds, genre=None):
+        scope = " AND genre IN ('',?)" if genre else ""
+        return self.run(f"SELECT * FROM research_notes WHERE kind IN ({','.join('?' * len(kinds))}){scope} ORDER BY at DESC LIMIT 200", *kinds, *((genre,) if genre else ()))[0]
 
-    def taste(self):
+    def taste(self, genre=None):
         "owner's average interest for references that show a technique -> {technique: (average, how many)}"
-        rows, _ = self.run("""SELECT x.technique_id AS t, AVG(f.score) AS a, COUNT(*) AS n FROM research_feedback f JOIN research_ref_techniques x ON x.ref_id=f.ref_id
-            JOIN research_refs r ON r.id=f.ref_id WHERE f.name='interest' AND r.status='approved' GROUP BY x.technique_id""")
+        scope = " AND r.genre=?" if genre else ""
+        rows, _ = self.run(f"""SELECT x.technique_id AS t, AVG(f.score) AS a, COUNT(*) AS n FROM research_feedback f JOIN research_ref_techniques x ON x.ref_id=f.ref_id
+            JOIN research_refs r ON r.id=f.ref_id WHERE f.name='interest' AND r.status='approved'{scope} GROUP BY x.technique_id""", *((genre,) if genre else ()))
         return {r["t"]: (float(r["a"]), int(r["n"])) for r in rows}
 
     # ---- concepts and use ----
@@ -328,3 +331,4 @@ def connect(now, path=None):
         store = Research(SQLite(path), now)
     store.sync_library()
     return store
+

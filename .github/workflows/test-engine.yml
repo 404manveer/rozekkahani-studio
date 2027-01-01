@@ -11,9 +11,37 @@ on:
         type: choice
         options: [cloudflare, examples]
       story:
-        description: "Story file in the test/ folder (only used when pictures = cloudflare)"
+        description: "Approved morning story ID in private D1 (only when pictures = cloudflare)"
         default: ""
         type: string
+      part:
+        description: "Episode number"
+        default: "1"
+        type: string
+
+      narrator:
+        description: "Narrator (Gacrux uses confirmed free Gemini speech)"
+        type: choice
+        options: [ananya, kokoro, gacrux, independent]
+        default: ananya
+
+  workflow_call:
+    inputs:
+      pictures:
+        type: string
+        default: cloudflare
+      story:
+        type: string
+        required: true
+      part:
+        type: string
+        default: '1'
+      narrator:
+        type: string
+        default: ananya
+      seasonal_long_preview:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,23 +56,111 @@ jobs:
       ROZ_MODELS: ${{ github.workspace }}/models
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
 
-      - name: A test story is needed
+      - name: Read approved morning episode from private D1
         if: inputs.pictures == 'cloudflare'
         env:
-          STORY_FILE: ${{ inputs.story }}
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          INPUT_STORY: ${{ inputs.story }}
+          INPUT_PART: ${{ inputs.part }}
         run: |
-          [ -f "$STORY_FILE" ] || { echo "No test story: the repo holds no stories. This test waits until it can read one from the database."; exit 1; }
+          python -m pip install -q jsonschema
+          python -m mystery.studio_preview export --slot morning --story "$INPUT_STORY" --part "$INPUT_PART" --out "$RUNNER_TEMP/story.txt" --seo-source "$RUNNER_TEMP/seo-source.json"
 
       - name: Tell Telegram the test started
         run: |
           curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${CHAT_ID}" \
-            --data-urlencode "text=🧪 Engine test started (test only, nothing will be posted). Making pictures first..."
+            --data-urlencode "text=🧪 Engine test started (test only, nothing will be posted). Checking approved narration before spending image quota..."
+
+      - name: Build approved narration input
+        if: inputs.pictures == 'cloudflare'
+        env:
+          STORY_FILE: ${{ runner.temp }}/story.txt
+          SEASONAL_LONG: ${{ inputs.seasonal_long_preview == true && 'yes' || 'no' }}
+        run: |
+          umask 077
+          mkdir -p out
+          python3 engine_patch/to_story_json.py "$STORY_FILE" . out/story.json kokoro
+          if [ "$SEASONAL_LONG" = yes ]; then
+            python3 -c 'import json; from pathlib import Path; p=Path("out/story.json"); s=json.loads(p.read_text(encoding="utf-8")); s["max_seconds"]=150; p.write_text(json.dumps(s,ensure_ascii=False),encoding="utf-8")'
+          fi
 
       - uses: actions/setup-python@v5
+        if: inputs.narrator == 'independent' || inputs.narrator == 'ananya'
         with:
-          python-version: "3.13"
+          python-version: '3.11'
+      - name: Install independent CPU narrator (isolated environment)
+        id: local_voice
+        if: inputs.narrator == 'independent'
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          BOT_TOKEN: ''
+          CHAT_ID: ''
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+          HF_HUB_DISABLE_TELEMETRY: '1'
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+          python -m venv "$RUNNER_TEMP/local-tts"
+          V="$RUNNER_TEMP/local-tts/bin/python"
+          "$V" -m pip install --no-cache-dir -c narration_service/constraints.txt torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          "$V" -m pip install --no-cache-dir -c narration_service/constraints.txt -r narration_service/requirements.txt jsonschema
+          "$V" -m narration_service.download
+      - name: Install approved Ananya CPU voice
+        id: ananya_voice
+        if: inputs.narrator == 'ananya'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          BOT_TOKEN: ''
+          CHAT_ID: ''
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+          HF_HUB_DISABLE_TELEMETRY: '1'
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/local-tts"
+          V="$RUNNER_TEMP/local-tts/bin/python"
+          "$V" -m pip install --no-cache-dir kittenml==0.9.9 soundfile jsonschema
+          "$V" -m narration_service.audition download kitten-mini "$RUNNER_TEMP/ananya-model"
+      - uses: actions/setup-python@v5
+        if: inputs.narrator == 'independent' || inputs.narrator == 'ananya'
+        with:
+          python-version: '3.13'
+
+      - name: Prepare selected narrator
+        id: narration
+        if: inputs.pictures == 'cloudflare' && (inputs.narrator == 'gacrux' || inputs.narrator == 'independent' || inputs.narrator == 'ananya')
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VOICE_FREE_TIER_CONFIRMED: 'yes'
+          STUDIO_GACRUX_MAX_CALLS: ${{ vars.STUDIO_GACRUX_MAX_CALLS || '16' }}
+          STUDIO_GACRUX_DAILY_CALLS: ${{ vars.STUDIO_GACRUX_DAILY_CALLS || '16' }}
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          STUDIO_NARRATION_SCOPE: ${{ inputs.story }}:${{ inputs.part }}
+          STUDIO_NARRATION_STATUS: ${{ runner.temp }}/narration-status.txt
+          STUDIO_NARRATION_PROVIDER: ${{ runner.temp }}/narration-provider.txt
+          STUDIO_LOCAL_READY: ${{ (steps.local_voice.outcome == 'success' || steps.ananya_voice.outcome == 'success') && 'yes' || 'no' }}
+          NARRATOR: ${{ inputs.narrator }}
+          STUDIO_ANANYA_MODEL: ${{ runner.temp }}/ananya-model
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+        run: |
+          umask 077
+          V=python
+          if [ "$STUDIO_LOCAL_READY" = yes ]; then V="$RUNNER_TEMP/local-tts/bin/python"; fi
+          "$V" -m mystery.independent_narration morning out/story.json --metadata "$RUNNER_TEMP/seo-source.json" --primary "$NARRATOR"
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -56,6 +172,7 @@ jobs:
           unzip -q engine2.zip -d engine
           cp engine_patch/gemini.py engine_patch/autorig.py engine/pipeline/   # fixes: Gemini model chain, solid (not see-through) animals
           cp engine_patch/compose.py engine/pipeline/          # no whoosh/chime sound on scene changes; outro card support
+          cp mystery/narration_timing.py engine/
           cp engine_patch/make.py engine_patch/to_story_json.py engine/   # fixed closing card instead of the written ending line
           mkdir -p engine/assets/outro && cp engine_patch/outro/*.png engine/assets/outro/
           cp engine_patch/qa_video.py engine/                   # checks of the real rendered video
@@ -67,21 +184,23 @@ jobs:
           python -m assetlib.cli validate
 
       - name: Director - make the shot plan and check it (Gate 1)
+        if: inputs.pictures == 'cloudflare'
         id: plan
         env:
-          STORY_FILE: ${{ inputs.story }}
+          STORY_FILE: ${{ runner.temp }}/story.txt
         run: |
           pip install -q jsonschema
           mkdir -p out
           python -m director.plan "$STORY_FILE" out/plan.json
-          python -m director.validate_plan out/plan.json | tee out/plan_check.txt
+          python -m mystery.narration_plan out/story.json out/plan.json
+          python -m director.validate_plan out/plan.json > out/plan_check.txt 2>&1
         continue-on-error: true
 
       - name: Tell Telegram if the plan failed Gate 1
         if: steps.plan.outcome == 'failure'
         run: |
           MSG="⛔ Gate 1 (shot plan) FAILED, so no pictures were made.%0A$(grep -E '^FAIL' out/plan_check.txt | head -8 | sed 's/$/%0A/' | tr -d '\n')"
-          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data "chat_id=${CHAT_ID}" --data "text=${MSG}"
+          curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data "chat_id=${CHAT_ID}" --data "text=${MSG}" > /dev/null
           exit 1
 
       - name: Make scene pictures
@@ -89,7 +208,8 @@ jobs:
         env:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          STORY_FILE: ${{ inputs.story }}
+          STORY_FILE: ${{ runner.temp }}/story.txt
+          STUDIO_STRICT_VISUALS: ${{ (inputs.narrator == 'independent' || inputs.narrator == 'ananya') && 'yes' || 'no' }}
         run: |
           python3 - <<'PY'
           import json, os
@@ -97,18 +217,19 @@ jobs:
           json.dump({"id": "enginetest", "title": "Engine test", "lang": "hi", "script": s}, open("payload.json", "w"), ensure_ascii=False)
           PY
           export PAYLOAD="$(cat payload.json)"
-          python3 scripts/images.py
+          python3 scripts/images.py > out/image_run.log 2>&1
           ls out | head -40
 
       - name: Director - check the pictures, redraw only the bad ones (Gate 2)
+        id: image_gate
         if: inputs.pictures == 'cloudflare'
         env:
-          STORY_FILE: ${{ inputs.story }}
+          STORY_FILE: ${{ runner.temp }}/story.txt
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python -m director.image_loop out/plan.json out
-        continue-on-error: true
+          STUDIO_STRICT_VISUALS: ${{ (inputs.narrator == 'independent' || inputs.narrator == 'ananya') && 'yes' || 'no' }}
+        run: python -m director.image_loop out/plan.json out > out/image_loop.log 2>&1
 
       - name: Tell Telegram pictures are ready
         run: |
@@ -131,16 +252,11 @@ jobs:
           npm ci --no-audit --no-fund
           python -m pipeline.models
 
-      - name: Build story.json
-        env:
-          STORY_FILE: ${{ inputs.story }}
+      - name: Load engine examples
+        if: inputs.pictures == 'examples'
         run: |
           mkdir -p out
-          if [ "${{ inputs.pictures }}" = "cloudflare" ]; then
-            PLAN=out/plan.json python3 engine/to_story_json.py "$STORY_FILE" . out/story.json kokoro
-          else
-            cp -r engine/examples/3b-auto/. out/
-          fi
+          cp -r engine/examples/3b-auto/. out/
 
       - name: Make the video
         id: make
@@ -149,7 +265,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           set +e
-          python make.py ../out/story.json --out ../out/final.mp4
+          python make.py ../out/story.json --out ../out/final.mp4 > ../out/render.log 2>&1
           echo "code=$?" >> "$GITHUB_OUTPUT"
           exit 0
 
@@ -164,43 +280,58 @@ jobs:
           python3 components/magical-night-outro/append_outro.py out/story_only.mp4 out/outro.mp4 out/final.mp4
 
       - name: Check the real video (QA)
-        if: always()
+        if: always() && hashFiles('out/final.mp4') != ''
         working-directory: engine
         run: |
           if [ -f ../out/final.mp4 ] && [ -f ../out/final.mp4.report.json ]; then
-            python qa_video.py ../out/final.mp4 ../out/final.mp4.report.json ../out/work --outdir ../out/qa || echo "qa script failed"
+            LIMIT=90
+            if [ "${{ inputs.seasonal_long_preview == true }}" = true ]; then LIMIT=165; fi
+            python qa_video.py ../out/final.mp4 ../out/final.mp4.report.json ../out/work --outdir ../out/qa --max-seconds "$LIMIT" > ../out/qa_run.log 2>&1 || echo "qa script failed"
           fi
 
-      - name: Keep the files for 3 days
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: engine-test
-          path: |
-            out/final.mp4
-            out/final.mp4.report.json
-            out/story.json
-            out/plan.json
-            out/plan_check.txt
-            out/image_check.json
-            out/needs_human.json
-            out/scene_*.jpg
-          retention-days: 3
+      - name: Sample rendered anatomy and framing
+        if: always() && (inputs.narrator == 'independent' || inputs.narrator == 'ananya') && hashFiles('out/story_only.mp4') != ''
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python -m director.preview_quality out/story_only.mp4 out/final.mp4.report.json out/preview-quality.json
 
       - name: Send video and report to Telegram (owner only)
         if: always()
         run: |
-          if [ -f out/final.mp4 ]; then
+          if [ -f out/final.mp4 ] && [ -f out/final.mp4.report.json ]; then
+            QUALITY=UNVERIFIED
+            if [ -f out/preview-quality.json ]; then QUALITY=$(jq -r .status out/preview-quality.json); fi
+            if [[ "${{ inputs.narrator }}" == independent || "${{ inputs.narrator }}" == ananya ]] && { [ "$QUALITY" != PASS ] || ! jq -e '[.results[] | select(.critical == true and .status == "FAIL")] | length == 0' out/qa/qa_report.json >/dev/null 2>&1; }; then
+              curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=Private reel held: sampled anatomy/framing $QUALITY or required video QA failed/missing. No publication." > "$RUNNER_TEMP/telegram.json"
+              jq -e .ok "$RUNNER_TEMP/telegram.json" >/dev/null
+              exit 1
+            fi
+            ffmpeg -y -loglevel error -i out/final.mp4 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 27 -maxrate 3000k -bufsize 6000k -c:a aac -b:a 96k -movflags +faststart out/preview.mp4
             SUMMARY=$(jq -r '"mode: \(.mode), \(.duration)s, ok: \(.ok)\nanimated shots: \([.shots[]|select(.mode=="animated")]|length) of \(.shots|length)\ntime: \(.timing.total_s)s (render \(.timing.render_s)s)\nfailed shots: \([.shots[]|select(.fails|length>0)|"#\(.shot+1) "+(.fails|join("; "))]|join(" | "))"' out/final.mp4.report.json)
+            NARRATOR_USED=kokoro
+            if [ -s "$RUNNER_TEMP/narration-provider.txt" ]; then NARRATOR_USED=$(cat "$RUNNER_TEMP/narration-provider.txt"); fi
             curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" \
-              -F "chat_id=${CHAT_ID}" -F "video=@out/final.mp4" -F "supports_streaming=true" -F "width=1080" -F "height=1920" \
-              --form-string "caption=🧪 Engine test (not posted)"
+              -F "chat_id=${CHAT_ID}" -F "video=@out/preview.mp4" -F "supports_streaming=true" -F "width=720" -F "height=1280" \
+              --form-string "caption=🧪 Engine test (not posted). Narrator: $NARRATOR_USED" > "$RUNNER_TEMP/telegram.json"
+            jq -e .ok "$RUNNER_TEMP/telegram.json" >/dev/null
             curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" \
-              -F "chat_id=${CHAT_ID}" -F "document=@out/final.mp4.report.json" --form-string "caption=${SUMMARY:0:900}"
+              -F "chat_id=${CHAT_ID}" -F "document=@out/final.mp4.report.json" --form-string "caption=${SUMMARY:0:900}" > /dev/null
           else
-            curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
-              --data-urlencode "chat_id=${CHAT_ID}" \
-              --data-urlencode "text=❌ Engine test made no video (make.py exit code: ${{ steps.make.outputs.code }}). Open GitHub → Actions → Test engine to see why."
+            MSG="Private preview made no video. Check Actions for the failed stage; approved story preserved."
+            if [ "${{ steps.narration.outcome }}" = failure ]; then
+              DETAIL="Narration preparation failed."
+              if [ -s "$RUNNER_TEMP/narration-status.txt" ]; then DETAIL=$(cat "$RUNNER_TEMP/narration-status.txt"); fi
+              CACHE_NOTE="Saved clips can be reused if cached."
+              MSG="☀️ Private morning preview held at narration. $DETAIL. No pictures or video generated. $CACHE_NOTE No public posting."
+            elif [ "${{ steps.image_gate.outcome }}" = failure ]; then
+              MSG="Private morning preview held at image anatomy/framing gate. Failed or unverified shots remain; no animation or posting."
+            elif [ -n "${{ steps.make.outputs.code }}" ]; then
+              MSG="Private morning rendering failed (make.py exit code: ${{ steps.make.outputs.code }}). No public posting."
+            fi
+            curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=$MSG" > "$RUNNER_TEMP/telegram.json"
+            jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+            exit 1
           fi
 
       - name: Send QA report to Telegram (owner only)
@@ -209,5 +340,33 @@ jobs:
           if [ -f out/qa/qa_report.md ]; then
             S=$(head -1 out/qa/qa_report.md | tr -d '#')
             curl -s --retry 3 --retry-all-errors -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" \
-              -F "chat_id=${CHAT_ID}" -F "document=@out/qa/qa_report.md" --form-string "caption=🔎 Real-video QA:${S}"
+              -F "chat_id=${CHAT_ID}" -F "document=@out/qa/qa_report.md" --form-string "caption=🔎 Real-video QA:${S}" > /dev/null
           fi
+
+
+      - name: Measure real story visual pacing (advisory)
+        if: always() && hashFiles('out/story_only.mp4') != ''
+        continue-on-error: true
+        run: |
+          python -m mystery.studio_pacing out/story_only.mp4 out/visual-pacing.json
+          curl -sS --fail-with-body -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F "chat_id=${CHAT_ID}" -F "document=@out/visual-pacing.json" --form-string "caption=Private visual pacing check: possible low-motion holds for human review. Not a story rejection." > "$RUNNER_TEMP/telegram.json"
+          jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+      - name: Generate private SEO metadata and cover (no AI)
+        if: always() && inputs.pictures == 'cloudflare' && vars.SEO_ENGINE != 'off' && hashFiles('out/final.mp4') != ''
+        continue-on-error: true
+        run: |
+          python -m mystery.studio_seo morning "$RUNNER_TEMP/seo-source.json" out/final.mp4 out
+      - name: Send SEO metadata and cover to owner
+        if: always() && hashFiles('out/seo.json') != ''
+        continue-on-error: true
+        run: |
+          curl -sS --fail-with-body --retry 2 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F "chat_id=${CHAT_ID}" -F "document=@out/seo.json" --form-string "caption=Private SEO preview: titles, descriptions, captions and tags. Not published." > "$RUNNER_TEMP/telegram.json"
+          jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+          if [ -f out/cover.jpg ]; then
+            curl -sS --fail-with-body --retry 2 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto" -F "chat_id=${CHAT_ID}" -F "photo=@out/cover.jpg" --form-string "caption=$(cat out/seo_preview.txt)" > "$RUNNER_TEMP/telegram.json"
+            jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+          fi
+
+      - name: Delete private render files
+        if: always()
+        run: rm -rf out payload.json "$RUNNER_TEMP/narration-status.txt" "$RUNNER_TEMP/narration-provider.txt" "$RUNNER_TEMP/seo-source.json" "$RUNNER_TEMP/story.txt" "$RUNNER_TEMP/telegram.json"

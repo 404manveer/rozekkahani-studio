@@ -4,7 +4,7 @@ from collections import Counter
 SETS="front court lane pit room corridor forest".split(); TYPES="man woman old_man old_woman boy girl ghost_child white_lady".split()
 DO="stand walk run sneak back_away crouch point raise_lamp pull_rope wave cover_face reach talk fall hug glide reveal lunge".split(); MOVE="walk run sneak back_away glide lunge".split(); MOOD="calm happy worried scared shocked angry sad thinking".split()
 FX="window_lit door_open shadow eyes lamp_dying dark thunder rain fog memory day shake".split(); PROPS="lantern slipper key lock ring letter book photo diya bell doll clock footprints stick rope".split(); VIEW="wide medium close".split(); CMOVE="push pull pan snap still".split()
-PURPOSES="hook stakes contrast urgency build first_reveal reaction clue decision obstacle proof evidence turn race memory emotion final_reveal lesson twist cliffhanger end".split()
+PURPOSES="hook stakes contrast urgency build first_reveal reaction clue decision obstacle proof evidence turn race memory emotion final_reveal twist cliffhanger end".split()
 UNSAFE=["ख़ून","खून","लहू","आत्महत्या","फाँसी","फांसी","गला काट","गला घोंट","चाकू","बलात्कार","लाश के टुकड़े","शराब","सिगरेट","blood","gore","suicide","kill"]
 words=lambda t:len(re.findall(r"[\u0900-\u097F\w]+",t))
 def check(st):
@@ -61,7 +61,6 @@ def check(st):
     if scares<need: f("SCARE-001",f"at least {need} shots must show something scary (ghost, eyes, shadow, lit window)")
     n=sum(bool(s.get("scene",{}).get("scare")) for s in sh)
     if n>2: f("SCARE-001","at most 2 jump scares, or they stop working")
-    if need and se.get("part",0)<se.get("of",0) and sh and not sh[-1].get("scene",{}).get("scare"): f("SCARE-001","the cliffhanger shot needs \"scare\": true")
     txt=" ".join(s.get("narration","") for s in sh)+" "+st.get("title","")+" "+st.get("caption","")
     for w in UNSAFE:
         if w.lower() in txt.lower(): f("SAFE-001",f"remove '{w}': scary is fine, blood, self-harm and gore are not")

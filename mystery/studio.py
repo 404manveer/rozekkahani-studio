@@ -18,6 +18,7 @@ import urllib.request
 
 from . import studio_flow as flow, studio_report as report, studio_rules as R, studio_run as net
 from .story_studio import Hold, Outage, Unavailable
+from . import studio_pause
 from .studio_providers import NEEDS, Providers, WRITERS
 from .studio_store import Changed, connect, scrub
 
@@ -144,7 +145,7 @@ def refill(store, ai, *, new=1, known=(), clock=time.time, notify=tell, say=lamb
                 print("Research note failed", type(exc).__name__)
         fresh = 0
         while True:
-            open_now = [s for s in store.find("working", "paused") if s["status"] == "working" or s.get("next_try", 0) <= clock()]
+            open_now = [s for s in store.find("working", "paused") if R.TYPES.get(s["genre"], {}).get("slot") == "evening" and (s["status"] == "working" or s.get("next_try", 0) <= clock())]
             if open_now:
                 s = open_now[0]
                 before = (s["status"], s.get("reason"))
@@ -155,7 +156,7 @@ def refill(store, ai, *, new=1, known=(), clock=time.time, notify=tell, say=lamb
                 if s["status"] == "paused":
                     break                                  # the providers are busy: more work now would only burn allowance
                 continue
-            if store.coverage()["prepared"] >= want or fresh >= new or store.find("paused"):
+            if store.coverage()["prepared"] >= want or fresh >= new or any(R.TYPES.get(s["genre"], {}).get("slot") == "evening" for s in store.find("paused")):
                 break
             studio.new(flow.sequence(store))
             fresh += 1
@@ -201,6 +202,9 @@ def main(argv=None):
     a = p.parse_args(argv)
     now = time.time()
     if a.command == "refill":
+        if studio_pause.REVIEW_PAUSED:
+            print(studio_pause.PAUSE_CODE)
+            return 3
         if os.getenv("STUDIO_FREE_ONLY_CONFIRMED") != "yes":
             raise Hold("set STUDIO_FREE_ONLY_CONFIRMED=yes after checking that no provider account can bill you")
         if quiet(now) and not a.anyway:
@@ -264,3 +268,4 @@ if __name__ == "__main__":
         sys.exit("Story studio stopped: " + scrub(str(exc))[:300])
     except Exception as exc:                              # the type is enough; the text could contain a draft
         sys.exit("Story studio stopped: " + type(exc).__name__)
+

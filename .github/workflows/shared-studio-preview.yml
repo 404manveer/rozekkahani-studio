@@ -1,0 +1,138 @@
+name: Shared Story Studio private preparation
+# This job writes only to private D1 and sends the owner's report.
+# It deliberately has no publisher, no repository write access and no artifacts.
+on:
+  workflow_dispatch:
+    inputs:
+      genre:
+        description: Story type
+        type: choice
+        options: [emotional, lesson, motivation, horror, mystery, suspense, psychological, interactive]
+        required: true
+  workflow_call:
+    inputs:
+      genre:
+        type: string
+        required: true
+      reuse_ready:
+        type: boolean
+        default: true
+      resume_only:
+        type: boolean
+        default: false
+      renderer_replan:
+        type: boolean
+        default: false
+      repair_rejected:
+        type: boolean
+        default: false
+  push:
+    branches: [experiment/shared-story-studio]
+    paths: [.github/private-studio.request]
+
+permissions:
+  contents: read
+concurrency:
+  group: shared-private-studio
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    outputs:
+      story: ${{ steps.prepare.outputs.story }}
+      slot: ${{ steps.prepare.outputs.slot }}
+      campaign: ${{ steps.prepare.outputs.campaign }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install free reviewer clients
+        run: python -m pip install -q groq==1.7.0 jsonschema
+      - name: Install subscription client when enabled
+        if: vars.STUDIO_CLAUDE_ENABLED == 'yes'
+        continue-on-error: true
+        run: npm install --prefix "$RUNNER_TEMP/studio-cli" @anthropic-ai/claude-code@2.1.316
+      - name: Prepare private story
+        id: prepare
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ vars.STUDIO_CLAUDE_ENABLED == 'yes' && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
+          STUDIO_USAGE_JSON: ${{ vars.STUDIO_USAGE_JSON }}
+          STUDIO_FREE_ONLY_CONFIRMED: 'yes'
+          STUDIO_RUN_SECONDS: '3600'
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          OWNER_CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+          GENRE: ${{ inputs.genre }}
+          REUSE_READY: ${{ inputs.reuse_ready }}
+          RESUME_ONLY: ${{ inputs.resume_only }}
+          RENDERER_REPLAN: ${{ inputs.renderer_replan }}
+          REPAIR_REJECTED: ${{ inputs.repair_rejected }}
+        run: |
+          umask 077
+          export PATH="$RUNNER_TEMP/studio-cli/node_modules/.bin:$PATH"
+          if [ -z "$GENRE" ]; then GENRE=$(cat .github/private-studio.request); fi
+          EXTRA=()
+          CAMPAIGN=
+          if [[ "$GENRE" == motivation:new-year-2027:final:mot-* ]]; then
+            ID="${GENRE##*:}"
+            EXTRA+=(--owner-replan "$ID" --final-replan)
+            GENRE=motivation:new-year-2027
+          fi
+          if [[ "$GENRE" == motivation:new-year-2027:replan:mot-* ]]; then
+            ID="${GENRE##*:}"
+            EXTRA+=(--owner-replan "$ID")
+            GENRE=motivation:new-year-2027
+          fi
+          if [[ "$GENRE" == motivation:new-year-2027 ]]; then
+            GENRE=motivation
+            CAMPAIGN=new-year-2027
+            EXTRA+=(--campaign "$CAMPAIGN")
+          fi
+          if [ "$REUSE_READY" = true ]; then EXTRA+=(--reuse-ready); fi
+          if [ "$RESUME_ONLY" = true ]; then EXTRA+=(--resume-only); fi
+          if [ "$RENDERER_REPLAN" = true ]; then EXTRA+=(--renderer-replan); fi
+          if [ "$REPAIR_REJECTED" = true ]; then EXTRA+=(--repair-rejected); fi
+          python -m mystery.studio_preview diagnose --genre "$GENRE"
+          python -m mystery.studio_preview prepare --genre "$GENRE" --selection "$RUNNER_TEMP/selection" "${EXTRA[@]}"
+          mapfile -t SELECTED < "$RUNNER_TEMP/selection"
+          [[ "${SELECTED[0]}" =~ ^[a-z0-9-]{1,100}$ ]]
+          [[ "${SELECTED[1]}" == "morning" || "${SELECTED[1]}" == "evening" ]]
+          printf 'story=%s\nslot=%s\n' "${SELECTED[0]}" "${SELECTED[1]}" >> "$GITHUB_OUTPUT"
+          printf 'campaign=%s\n' "$CAMPAIGN" >> "$GITHUB_OUTPUT"
+          rm -f "$RUNNER_TEMP/selection"
+
+  morning:
+    needs: prepare
+    if: needs.prepare.outputs.slot == 'morning'
+    uses: ./.github/workflows/test-engine.yml
+    with:
+      pictures: cloudflare
+      story: ${{ needs.prepare.outputs.story }}
+      part: '1'
+      narrator: ananya
+      seasonal_long_preview: ${{ needs.prepare.outputs.campaign == 'new-year-2027' }}
+    secrets: inherit
+
+  evening:
+    needs: prepare
+    if: needs.prepare.outputs.slot == 'evening'
+    uses: ./.github/workflows/private-evening-preview.yml
+    with:
+      story: ${{ needs.prepare.outputs.story }}
+      part: '1'
+      narrator: ananya
+    secrets: inherit
+

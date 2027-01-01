@@ -36,8 +36,8 @@ def example():
           "camera":{"view":"<wide|medium|close>","move":"<push|pull|pan|snap|still>"}}
     return json.dumps({"title":"<Hindi>","series_title":"<Hindi>","caption":"<Hindi>","cast":{"<latin_name>":{"type":"<type>","color":"<colour>"}},
         "series":{"id":"<id>","part":1,"of":1,"parts":[{"part":1,"title":"<Hindi>","reveal":"<Hindi>","cliffhanger":"<Hindi question, not on the last part>"}]},
-        "beats":{k:beat for k in ("hook","first_reveal","contrast","urgency","proof_action","final_reveal","lesson")},
-        "turning_points":[beat],"clue":{"shot":"<shot number>","evidence":"<exact words spoken in that shot>","why":"<why it matters>"},
+        "beats":{k:beat for k in ("hook","first_reveal","contrast","urgency","proof_action","final_reveal","rule","rule_broken")},
+        "turning_points":[beat],"clues":[{"shot":"<shot number>","evidence":"<exact words spoken in that shot>","why":"<why it matters>"}],
         "shots":[shot]},ensure_ascii=False,separators=(",",":"))
 TOOLBOX=f"""The film engine can ONLY draw these things. Use exactly these words:
 - places ("set"): front (outside an old haveli, one upstairs window), court (haveli courtyard: well at x 0.07, big door at x 0.79), lane (village lane with huts), pit (bottom of a dry well), room (old haveli room: chest at x 0.40, mirror at 0.66, door at 0.89), corridor (long corridor of closed doors), forest (dark forest with old stones)
@@ -47,20 +47,26 @@ TOOLBOX=f"""The film engine can ONLY draw these things. Use exactly these words:
 - "mood": {", ".join(VS.MOOD)}
 - "hold" and close-up "insert": {{"prop"}}: {", ".join(VS.PROPS)} (a photo also needs "of": a cast name)
 - "fx": {", ".join(VS.FX)} (window_lit only in front; door_open only in court; day = morning; memory = old memory look; eyes = two eyes open in the dark)
-- "thought": a cast name (a memory bubble); "scare": true = the horrible ghost face fills the screen after the line
+- "thought": a cast name (a memory bubble); there is NO full-screen ghost face, never write "scare"
 - "camera": {{"view": wide|medium|close, "on": [names], "move": push|pull|pan|snap|still}} (snap = sudden zoom for shocks)
 If the story needs something that is not in the list, change the story. Two people in one shot stand at least 0.10 apart in x; people who talk or touch stand 0.10 to 0.18 apart."""
 RULES="""STORY RULES (a program checks them; a story that breaks one is rejected)
-1. Shot 1 is the hook: the scariest or strangest fact, at most 11 words. No "once upon a time", no introductions.
-2. "beats" names the shot of: hook, first_reveal (in the first 40%), contrast, urgency (a clock, dying light, rising water...), proof_action (the hero DOES something that proves the truth), final_reveal (after the proof), lesson (after the final reveal, one short line).
-3. "turning_points": at least 3, one near the middle, never two side by side. At each one the hero's situation flips: friend becomes enemy, safe becomes trapped, ghost becomes helper. The "new" of a turning-point shot is information, decision, obstacle, consequence or reaction, never visual_change.
-4. No two neighbouring shots have the same "purpose" (or the second one has "escalates": {"kind": emotion|information|urgency, "how"}). Every shot brings something new ("new": information|decision|reaction|obstacle|consequence|visual_change, plus "what_is_new" in Hindi).
-5. "clue": an earlier shot whose spoken line contains the exact words in "evidence"; the final reveal must grow out of it. Viewers should think: I could have known!
-6. 16 to 18 shots, 120 to 155 spoken Hindi words in total, 5 to 13 words per shot. Short, spoken, everyday Hindi in Devanagari, correct grammar and gender. Commas where a storyteller would pause. Give characters a few short lines of their own.
-7. Scary, but no blood, wounds, weapons used on people, suicide, abuse, gore, religion, caste or real people. Fear comes from sound, dark, faces and what is NOT shown. Children also watch.
-8. Every event happens BECAUSE of an earlier one. The lines and the picture of a shot show the same moment.
-9. "narration" is exactly the texts of "voices" joined with one space.
-10. "caption": 2 short Hindi lines, one a question that invites guesses, "Part X/Y", then 3-4 hashtags starting with #DadiKiKahani. Never ask to like, share or tag."""
+1. Shot 1 is the hook: something impossible or wrong that is seen or heard, at most 11 words. No greeting, no introduction, no "once upon a time".
+2. The hero tells the story as "I". The narrator IS the hero: narrator lines use मैं, मुझे, मेरा with grammar matching the hero. Use them in the first three shots and often after.
+3. One clear rule or risk is told early ("beats.rule") and gets broken later ("beats.rule_broken"), and breaking it has a cost.
+4. "clues": 2 or 3 things the viewer can SEE or HEAR, in different earlier shots, each with the exact words said or done there. Each one pays off later.
+5. Every event happens BECAUSE of an earlier one, and every person has a clear reason. No sudden rescue, no magic cure.
+6. No lesson, no moral, no advice.
+7. For HORROR only: the ghost or monster is real. It is never "only a person", a dream or a trick. The cast has a white_lady or a ghost_child. Other genres need no ghost.
+8. "beats" names the shot of: hook, rule, rule_broken, first_reveal (in the first 40%), contrast, urgency (a clock, dying light, rising water...), proof_action (the hero DOES something that proves the truth), final_reveal (after the proof).
+9. "turning_points": at least 3, one near the middle, never two side by side. At each one the hero's situation flips. The "new" of a turning-point shot is information, decision, obstacle, consequence or reaction, never visual_change.
+10. No two neighbouring shots have the same "purpose" (or the second one has "escalates": {"kind": emotion|information|urgency, "how"}). Every shot brings something new ("new": information|decision|reaction|obstacle|consequence|visual_change, plus "what_is_new" in Hindi).
+11. 16 to 18 shots, 120 to 155 spoken Hindi words in total, 5 to 13 words per shot. Short, spoken, everyday Hindi in Devanagari, correct grammar and gender. Commas where a storyteller would pause.
+12. Scary, but no blood, wounds, weapons used on people, suicide, abuse, gore, religion, caste or real people. Fear comes from sound, dark, faces and what is NOT shown. Children also watch.
+13. The lines and the picture of a shot show the same moment. "narration" is exactly the texts of "voices" joined with one space.
+14. End with a meaningful new discovery or reversal that pays off earlier evidence; in horror, end with a new chill. Never add a full-screen scare effect.
+15. "caption": 2 short Hindi lines, one a question that invites guesses, "Part X/Y", then 3-4 hashtags starting with #DadiKiKahani. Never ask to like, share or tag.
+16. Whatever the narrator names must be ON SCREEN in that shot: the place, the object, the person. A well exists only in the set "court" (or "pit", inside it): say कुआँ only there."""
 def used_words(history,n=4):
     "title words of the last serials, so the next one does not feel like the same story again"
     return {w for h in history[-n:] for w in re.findall(r"[\u0900-\u097F]+",h.split(":")[0]) if len(w)>3}
@@ -70,12 +76,12 @@ It must be clearly different from everything already told:
 {chr(10).join('- '+h for h in history[-40:]) or '- (nothing yet)'}
 The title must not use these words again: {', '.join(sorted(used_words(history))) or '-'}. The main place must also be a new one (a forest path, a village lane, a dry well, an old rest house...), not the place of the last serial.
 
-What makes people come back: a mystery that can be told in one sentence; every part answers one question and opens a bigger one; each part has its own surprising reveal; suspicion moves from person to person; the last part explains everything and feels fair because the clues were there. A human secret behind the ghost story works better than a monster.
+What makes people come back: a mystery that can be told in one sentence; every part answers one question and opens a bigger one; each part has its own surprising reveal; the last part answers the mystery, feels fair because the clues were there, and then hits with one new shock. The ghost or monster is real and has a clear rule: what it wants and what you must never do. The hero is a grown man who tells it as "I".
 {TOOLBOX}
 {RULES}
 
 Return ONLY JSON:
-{{"id":"short-latin-slug","series_title":"Hindi title","premise":"one English sentence","secret":"the full truth, 3-5 English sentences","cast":{{"latin_name":{{"type":"...","color":"..."}}}} (3 to 5 people, names in latin letters, simple Indian names),"parts":[{{"part":1,"title":"Hindi","reveal":"Hindi","cliffhanger":"Hindi question","what_happens":"3-4 English sentences"}}, ...]}}
+{{"id":"short-latin-slug","series_title":"Hindi title","premise":"one English sentence","secret":"the full truth, 3-5 English sentences","cast":{{"latin_name":{{"type":"...","color":"..."}}}} (3 to 5 people, names in latin letters, simple Indian names),"parts":[{{"part":1,"title":"Hindi","reveal":"Hindi","cliffhanger":"Hindi line: the new shock that ends this part","what_happens":"3-4 English sentences"}}, ...]}}
 The last part has no "cliffhanger"."""
     err=""
     for _ in range(4):
@@ -90,6 +96,7 @@ The last part has no "cliffhanger"."""
         if any(re.sub(r"\W","",str(d.get("series_title",""))) in re.sub(r"\W","",h) for h in history) or not d.get("series_title"): F.append("the title was already used or is missing")
         same=used_words(history)&set(re.findall(r"[\u0900-\u097F]+",str(d.get("series_title",""))))
         if same: F.append("the title repeats a word of a recent serial: "+", ".join(sorted(same))+"; choose a new title and a new main place")
+        if not {"white_lady","ghost_child"}&{v.get("type") for v in c.values() if isinstance(v,dict)}: F.append("the ghost is real: the cast needs a white_lady or a ghost_child")
         txt=json.dumps(d,ensure_ascii=False); F+=[f"remove '{w}'" for w in VS.UNSAFE if re.search(r"[\u0900-\u097F]",w) and w in txt]
         if not F:
             for i,x in enumerate(ps,1): x["part"]=i
@@ -104,7 +111,7 @@ Cast (use these names; you may leave some out, never add new ones): {json.dumps(
 Whole plan: {json.dumps(ps,ensure_ascii=False)}
 Already told: {told or '(this is the first part)'}
 This part: {json.dumps(x,ensure_ascii=False)}
-{"This is the COMPLETE story in one reel: leave out 'Part X/Y' in the caption and end it; the last shot has purpose 'end'." if of==1 else "This is the LAST part: answer every open question, end in peace; the last shot has purpose 'end' and is not a cliffhanger." if last else "The LAST shot has purpose 'cliffhanger', asks the open question (with a ?) and has scene.scare = true. Do not answer it."}
+{"This is the COMPLETE story in one reel: leave out 'Part X/Y' in the caption and end it; the last shot has purpose 'end'." if of==1 else "This is the LAST part: answer the mystery, then end on one new shock; the last shot has purpose 'end'." if last else "The LAST shot has purpose 'cliffhanger', is a new shock. Do not explain it."}
 {"" if part==1 else "New viewers arrive every day: within the first three shots, remind them in a few words who is who and what is at stake, without a boring recap."}
 
 {TOOLBOX}
@@ -120,27 +127,29 @@ Return ONLY the JSON object of the new part, with the same keys as the format.""
     for rnd in range(6):
         if isinstance(st,dict):
             st["series"]=dict(id=plan["id"],part=part,of=of,parts=[{k:v for k,v in q.items() if k!="what_happens"} for q in ps]); st["cast"]=plan["cast"]; st["series_title"]=plan["series_title"]; st.pop("custom",None)
+            cl=st.get("clues"); st["clue"]=cl[0] if isinstance(cl,list) and cl and isinstance(cl[0],dict) else {}
             for i,s in enumerate(st.get("shots") or [],1):
                 if isinstance(s,dict): s["n"]=i; s["narration"]=" ".join(str(v.get("text","")).strip() for v in s.get("voices") or [] if isinstance(v,dict))
-            F=problems(st)
+            st["genre"]="horror"; F=problems(st)
         else: F=[("FORMAT","the answer was not one JSON object")]
-        print(f"[writer] part {part}, draft {rnd+1}: {len(F)} problem(s)"); [print("   -",*q) for q in F[:12]]
+        print(f"[writer] part {part}, draft {rnd+1}: {len(F)} problem(s)"); print("    rules:",", ".join(sorted({q[0] for q in F})) or "-")
         if not F: return polish(st,plan)
         if rnd==5: break
         st=ask(head+"\n\nYOUR LAST DRAFT:\n"+json.dumps(st,ensure_ascii=False,separators=(",",":"))+"\n\n"+correction(F[:14])+"\nKeep everything that was good. Return the whole corrected JSON.",.6)
-    raise Busy("the story kept failing the rules: "+"; ".join(f"{a} {b}" for a,b in F[:4]))
+    raise Busy("the story kept failing the rules: "+", ".join(sorted({a for a,_ in F})))
 def polish(st,plan):
     "a second pair of eyes for the language and the logic; its version is used only if it still passes every rule"
     try:
         d=ask(f"""You are a strict Hindi editor and mystery critic. Improve this Reel script WITHOUT changing its structure, number of shots, names or keys.
-Fix: wrong Hindi grammar or gender, stiff or translated-sounding lines, lines that do not match the picture, effects without a cause, weak hook, weak last line. Make lines shorter and scarier, never longer. If "clue.evidence" words change in a line, change the evidence too.
+Fix: wrong Hindi grammar or gender, stiff or translated-sounding lines, lines that do not match the picture, effects without a cause, weak hook, weak last line. Make lines shorter and scarier, never longer. If words quoted in "clues" change in a line, change the evidence too. Keep the hero speaking as "I", add no moral line.
 Secret truth: {plan['secret']}
 {json.dumps(st,ensure_ascii=False,separators=(",",":"))}
 Return ONLY the whole JSON.""",.4)
-        for k in("series","cast","series_title"): d[k]=st[k]
+        for k in("series","cast","series_title","genre"): d[k]=st[k]
         for i,s in enumerate(d["shots"],1): s["n"]=i; s["narration"]=" ".join(v["text"].strip() for v in s["voices"])
         if len(d["shots"])==len(st["shots"]) and not problems(d): print("[writer] editor version used"); return d
         print("[writer] editor version broke a rule; first version kept")
     except Exception as e: print("[writer] no editor pass:",type(e).__name__)
     return st
 def summary(st): return " ".join(s["narration"] for s in st["shots"])
+

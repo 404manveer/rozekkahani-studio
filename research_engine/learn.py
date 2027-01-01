@@ -43,12 +43,12 @@ def compare(yes, no):
     return dict(lift=round((a - b) / max(b, 1e-9), 3), wins=round(wins, 2), n=(len(yes), len(no)), a=a, b=b)
 
 
-def associations(store, metric_order=MAIN):
+def associations(store, metric_order=MAIN, genre=None):
     """One result per technique, metric AND platform, never mixed: every platform counts a play in its own way.
     Needs at least proven_items different stories on BOTH sides. verdict: better | worse | mixed | unclear"""
     from .store import CONFIG
     need, sure, out = CONFIG["evidence"]["proven_items"], CONFIG["evidence"]["wins"], {}
-    rows = [r for r in items(store) if r["known"]]
+    rows = [r for r in items(store) if r["known"] and (genre is None or r["about"].get("genre") == genre)]
     names = {t["id"]: t["name"] for t in store.techniques()} if rows else {}
     for metric in metric_order:
         for platform in PLATFORMS:
@@ -112,5 +112,6 @@ def apply(store, rows):
     for tid, old, new, _ in rows:
         store.run("UPDATE research_techniques SET status=?,updated=? WHERE id=? AND status=?", new, store.now(), tid, old)
     return len(rows)
+
 
 
