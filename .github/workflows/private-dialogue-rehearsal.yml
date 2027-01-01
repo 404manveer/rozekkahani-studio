@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 45
     env:
       ENGINE_DIR: ${{ github.workspace }}/engine
-      ROZ_MODELS: ${{ runner.temp }}/dialogue-models
+      ROZ_MODELS: ${{ github.workspace }}/dialogue-models
       OMP_NUM_THREADS: '4'
       HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
       HF_HUB_DISABLE_TELEMETRY: '1'
@@ -115,4 +115,4 @@ jobs:
           echo "Telegram accepted private dialogue video"
       - name: Delete private working files
         if: always()
-        run: rm -rf "$RUNNER_TEMP/dialogue" "$RUNNER_TEMP/dialogue-kitten" "$RUNNER_TEMP/dialogue-tts" "$RUNNER_TEMP/dialogue-models"
+        run: rm -rf "$RUNNER_TEMP/dialogue" "$RUNNER_TEMP/dialogue-kitten" "$RUNNER_TEMP/dialogue-tts" "$ROZ_MODELS"
