@@ -12,3 +12,5 @@ description: Direct natural Hindi Dadi narration, safely compare local TTS provi
 - Keep provider SDKs in isolated environment adapters. Store only code and rules in Git; no weights, reference audio, embeddings, private excerpts or audio artifacts.
 
 - Owner casting choice (1 Jan 2027): Kitten TTS 2 Mini Hindi Ananya, INT8 CPU, speed 0.90, model revision 8e89ae2a718ee4bb893c67d67657e520e6112faf. This is the selected candidate, not production approval until the complete connected audition is accepted. Prefer gentle deterministic pause correction; do not change gain, pitch, speaker or story to force fit.
+
+- Owner preferred original A over cleaned B. Keep natural pauses. For emphasis or gentleness, only experiment with contextual, confidently aligned cues and bounded smooth local dynamics; loudness alone is not emotion. Do not add random pitch modulation or rewrite words. Confirm real listening before changing the accepted baseline.

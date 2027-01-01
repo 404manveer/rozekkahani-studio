@@ -30,7 +30,7 @@ jobs:
           python -m pip install -q pytest jsonschema requests -r mystery/requirements.txt
       - name: Evening tests
         run: |
-          python -m unittest narration_service.test_backend narration_service.test_audition narration_service.test_ananya_preview -v
+          python -m unittest narration_service.test_backend narration_service.test_audition narration_service.test_ananya_preview narration_service.test_expression -v
           python -m pytest mystery/tests research_engine/tests -q
           node --no-warnings tests/test_worker_research.mjs
       - name: General tests
