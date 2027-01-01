@@ -1,0 +1,98 @@
+name: Private Kitten TTS 2 expression audition
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/character-dialogue-v1]
+    paths: [.github/kitten-ternary-audition.request]
+permissions:
+  contents: read
+concurrency:
+  group: private-kitten-ternary-audition
+  cancel-in-progress: false
+jobs:
+  audition:
+    if: github.ref == 'refs/heads/experiment/character-dialogue-v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate private source and direction before model setup
+        id: source
+        env:
+          STUDIO_DIALOGUE_SCENE: ${{ secrets.STUDIO_DIALOGUE_SCENE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          P="$RUNNER_TEMP/ternary-audition"
+          mkdir -p "$P"
+          python -m unittest narration_service.test_kitten_ternary_audition -q
+          python -m mystery.dialogue_rehearsal manual "$P/story.json" --folder "$P"
+          python -c 'import json,sys; from narration_service.kitten_ternary_audition import prompts; prompts(json.load(open(sys.argv[1])))' "$P/story.json"
+      - name: Install pinned local CPU inference
+        id: setup
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/ternary-venv"
+          V="$RUNNER_TEMP/ternary-venv/bin/python"
+          "$V" -m pip install -q --no-cache-dir torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          "$V" -m pip install -q --no-cache-dir kittenml==0.9.9 'transformers>=4.55,<5' soundfile
+      - name: Download immutable public model snapshot
+        id: download
+        timeout-minutes: 7
+        run: |
+          "$RUNNER_TEMP/ternary-venv/bin/python" -m narration_service.kitten_ternary_audition download "$RUNNER_TEMP/ternary-audition" --model "$RUNNER_TEMP/ternary-model"
+      - name: Generate stock Hindi anger and tenderness lines
+        id: synthesis
+        timeout-minutes: 12
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: |
+          "$RUNNER_TEMP/ternary-venv/bin/python" -m narration_service.kitten_ternary_audition synthesize "$RUNNER_TEMP/ternary-audition" --model "$RUNNER_TEMP/ternary-model"
+      - name: Deliver each completed sample privately
+        if: always() && !cancelled()
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          OWNER_CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+          SOURCE: ${{ steps.source.outcome }}
+          SETUP: ${{ steps.setup.outcome }}
+          DOWNLOAD: ${{ steps.download.outcome }}
+          SYNTHESIS: ${{ steps.synthesis.outcome }}
+        run: |
+          set -euo pipefail
+          P="$RUNNER_TEMP/ternary-audition"
+          mkdir -p "$P"
+          sent=0
+          send() {
+            local method="$1"; shift
+            curl -fsS --retry 2 --retry-all-errors --max-time 75 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/$method" -F "chat_id=$OWNER_CHAT_ID" "$@" > "$P/telegram.json"
+            jq -e '.ok == true' "$P/telegram.json" >/dev/null
+          }
+          for item in anger affection; do
+            if [[ -s "$P/$item.wav" ]]; then
+              send sendAudio -F "audio=@$P/$item.wav" --form-string "title=Kitten TTS 2 - $item" --form-string "caption=Private Kitten TTS 2 stock Hindi | $item | emb4 + student_w4. Please judge pronunciation and expression. Nothing posted."
+              sent=$((sent+1))
+              echo "Delivered $item sample."
+            fi
+          done
+          if [[ "$sent" != 2 ]]; then
+            CODE=unavailable
+            if [[ -s "$P/status.txt" ]]; then CODE=$(cat "$P/status.txt"); fi
+            send sendMessage --form-string "text=Private Kitten TTS 2 audition: $sent/2 audio samples; source=$SOURCE, setup=$SETUP, download=$DOWNLOAD, synthesis=$SYNTHESIS; code=$CODE. No post."
+            exit 1
+          fi
+      - name: Remove private working files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/ternary-audition" "$RUNNER_TEMP/ternary-venv" "$RUNNER_TEMP/ternary-model"
