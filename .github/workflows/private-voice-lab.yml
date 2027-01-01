@@ -8,7 +8,7 @@ permissions:
   contents: read
 concurrency:
   group: private-voice-lab
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   audition:
     if: github.ref == 'refs/heads/experiment/shared-story-studio'
@@ -40,6 +40,7 @@ jobs:
           umask 077
           python -m pip install -q jsonschema requests
           python -m narration_service.audition source "$RUNNER_TEMP/voice-lab-source.json"
+          python -c 'import json,sys; from pathlib import Path; p=Path(sys.argv[1]); d=json.loads(p.read_text()); d["samples"]=d["samples"][:1]; p.write_text(json.dumps(d,ensure_ascii=False),encoding="utf8")' "$RUNNER_TEMP/voice-lab-source.json"
       - name: Install and download Kitten TTS 2 Mini CPU
         id: kitten_setup
         if: steps.source.outcome == 'success'
@@ -51,81 +52,19 @@ jobs:
           V="$RUNNER_TEMP/voice-kitten/bin/python"
           "$V" -m pip install --no-cache-dir kittenml==0.9.9 soundfile
           "$V" -m narration_service.audition download kitten-mini "$RUNNER_TEMP/voice-kitten-model"
-      - name: Audition both Hindi female Kitten Mini presets
+      - name: Create fresh Kitten reference only (already auditioned)
         id: kitten
         if: steps.kitten_setup.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 5
         env:
           HF_HUB_OFFLINE: '1'
           TRANSFORMERS_OFFLINE: '1'
         run: |
-          set -uo pipefail
-          STATUS=0
-          for M in kitten-mini kitten-mini-ananya; do
-            "$RUNNER_TEMP/voice-kitten/bin/python" -m narration_service.audition run "$M" "$RUNNER_TEMP/voice-lab" "$RUNNER_TEMP/voice-lab-source.json" "$RUNNER_TEMP/voice-kitten-model" || STATUS=1
-          done
-          exit "$STATUS"
-      - name: Send early Kitten samples to owner
-        if: always() && !cancelled()
-        continue-on-error: true
-        env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
-        run: |
-          set -euo pipefail
-          umask 077
-          P="$RUNNER_TEMP/voice-lab"
-          mkdir -p "$P"
-          send() {
-            local method="$1"; shift
-            curl -sS --fail --retry 2 --retry-all-errors --max-time 120 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/$method" -F "chat_id=$CHAT_ID" "$@" > "$P/telegram.json"
-            jq -e '.ok == true' "$P/telegram.json" >/dev/null
-          }
-          COUNT=0
-          for MODEL in kitten-mini kitten-mini-ananya; do
-            if [ ! -s "$P/$MODEL/report.json" ]; then continue; fi
-            for GENRE in motivation lesson emotional horror suspense mystery; do
-              FILE="$P/$MODEL/$GENRE.wav"
-              if [ ! -s "$FILE" ]; then continue; fi
-              if ! jq -e --arg g "$GENRE" '.checks[] | select(.style == $g and .status == "OWNER_LISTENING_REQUIRED")' "$P/$MODEL/report.json" >/dev/null; then continue; fi
-              if [ -f "$FILE.sent" ]; then COUNT=$((COUNT+1)); continue; fi
-              send sendDocument -F "document=@$FILE" --form-string "caption=Private voice lab — $MODEL / $GENRE. New synthetic Dadi audition; rate pronunciation, naturalness, pacing, emotion and noise. Not published."
-              touch "$FILE.sent"
-              COUNT=$((COUNT+1))
-            done
-            if [ -f "$P/$MODEL/report.sent" ]; then continue; fi
-            send sendDocument -F "document=@$P/$MODEL/report.json" --form-string "caption=Private $MODEL audition report; audio validation only, not proof of pronunciation quality."
-            touch "$P/$MODEL/report.sent"
-          done
-          echo "Early Kitten samples delivered: $COUNT"
+          "$RUNNER_TEMP/voice-kitten/bin/python" -m narration_service.audition run kitten-mini "$RUNNER_TEMP/voice-lab" "$RUNNER_TEMP/voice-lab-source.json" "$RUNNER_TEMP/voice-kitten-model"
       - name: Release Kitten packages and weights
         if: always()
         run: rm -rf "$RUNNER_TEMP/voice-kitten" "$RUNNER_TEMP/voice-kitten-model"
-      - name: Install and download VoxCPM2 CPU
-        id: vox_setup
-        continue-on-error: true
-        timeout-minutes: 20
-        run: |
-          set -euo pipefail
-          python -m venv "$RUNNER_TEMP/voice-vox"
-          V="$RUNNER_TEMP/voice-vox/bin/python"
-          "$V" -m pip install --no-cache-dir torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
-          "$V" -m pip install --no-cache-dir voxcpm==2.0.3 torchcodec==0.6.0 transformers==4.57.1
-          "$V" -m narration_service.audition download voxcpm2 "$RUNNER_TEMP/voice-vox-model"
-      - name: Design original voice and audition VoxCPM2
-        id: vox
-        if: steps.vox_setup.outcome == 'success'
-        continue-on-error: true
-        timeout-minutes: 30
-        env:
-          HF_HUB_OFFLINE: '1'
-          TRANSFORMERS_OFFLINE: '1'
-        run: |
-          "$RUNNER_TEMP/voice-vox/bin/python" -m narration_service.audition run voxcpm2 "$RUNNER_TEMP/voice-lab" "$RUNNER_TEMP/voice-lab-source.json" "$RUNNER_TEMP/voice-vox-model"
-      - name: Release VoxCPM2 weights and packages
-        if: always()
-        run: rm -rf "$RUNNER_TEMP/voice-vox" "$RUNNER_TEMP/voice-vox-model"
       - name: Install and download Pocket Hindi CPU
         id: pocket_setup
         if: steps.source.outcome == 'success'
@@ -149,6 +88,15 @@ jobs:
           TRANSFORMERS_OFFLINE: '1'
         run: |
           "$RUNNER_TEMP/voice-pocket/bin/python" -m narration_service.audition run pocket-hindi "$RUNNER_TEMP/voice-lab" "$RUNNER_TEMP/voice-lab-source.json" "$RUNNER_TEMP/voice-pocket-model"
+      - name: Deliver pocket-hindi private sample immediately
+        if: always() && !cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+          MODEL_STATUS: ${{ steps.pocket.outcome }}
+        run: bash narration_service/audition/deliver.sh "$RUNNER_TEMP/voice-lab" pocket-hindi
       - name: Release Pocket weights and packages
         if: always()
         run: rm -rf "$RUNNER_TEMP/voice-pocket" "$RUNNER_TEMP/voice-pocket-model"
@@ -192,6 +140,15 @@ jobs:
           TRANSFORMERS_OFFLINE: '1'
         run: |
           "$RUNNER_TEMP/voice-indic/bin/python" -m narration_service.audition run indicf5 "$RUNNER_TEMP/voice-lab" "$RUNNER_TEMP/voice-lab-source.json" "$RUNNER_TEMP/voice-indic-model"
+      - name: Deliver indicf5 private sample immediately
+        if: always() && !cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+          MODEL_STATUS: ${{ steps.indic.outcome }}
+        run: bash narration_service/audition/deliver.sh "$RUNNER_TEMP/voice-lab" indicf5
       - name: Release IndicF5 packages and weights
         if: always()
         run: rm -rf "$RUNNER_TEMP/voice-indic" "$RUNNER_TEMP/voice-indic-model"
@@ -231,6 +188,49 @@ jobs:
           TRANSFORMERS_OFFLINE: '1'
         run: |
           "$RUNNER_TEMP/voice-parler/bin/python" -m narration_service.audition run indic-parler "$RUNNER_TEMP/voice-lab" "$RUNNER_TEMP/voice-lab-source.json" "$RUNNER_TEMP/voice-parler-model"
+      - name: Deliver indic-parler private sample immediately
+        if: always() && !cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+          MODEL_STATUS: ${{ steps.parler.outcome }}
+        run: bash narration_service/audition/deliver.sh "$RUNNER_TEMP/voice-lab" indic-parler
+      - name: Install and download VoxCPM2 CPU
+        id: vox_setup
+        if: steps.source.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/voice-vox"
+          V="$RUNNER_TEMP/voice-vox/bin/python"
+          "$V" -m pip install --no-cache-dir torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          "$V" -m pip install --no-cache-dir voxcpm==2.0.3 torchcodec==0.6.0 transformers==4.57.1
+          "$V" -m narration_service.audition download voxcpm2 "$RUNNER_TEMP/voice-vox-model"
+      - name: Design original voice and audition VoxCPM2
+        id: vox
+        if: steps.vox_setup.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: |
+          "$RUNNER_TEMP/voice-vox/bin/python" -m narration_service.audition run voxcpm2 "$RUNNER_TEMP/voice-lab" "$RUNNER_TEMP/voice-lab-source.json" "$RUNNER_TEMP/voice-vox-model"
+      - name: Deliver voxcpm2 private sample immediately
+        if: always() && !cancelled()
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+          MODEL_STATUS: ${{ steps.vox.outcome }}
+        run: bash narration_service/audition/deliver.sh "$RUNNER_TEMP/voice-lab" voxcpm2
+      - name: Release VoxCPM2 weights and packages
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/voice-vox" "$RUNNER_TEMP/voice-vox-model"
       - name: Send only validated private audios to Telegram
         if: always() && !cancelled()
         env:
@@ -260,7 +260,7 @@ jobs:
             jq -e '.ok == true' "$P/telegram.json" >/dev/null
           }
           COUNT=0
-          for MODEL in voxcpm2 kitten-mini kitten-mini-ananya pocket-hindi indicf5 indic-parler; do
+          for MODEL in pocket-hindi indicf5 indic-parler voxcpm2; do
             if [ ! -s "$P/$MODEL/report.json" ]; then continue; fi
             for GENRE in motivation lesson emotional horror suspense mystery; do
               FILE="$P/$MODEL/$GENRE.wav"

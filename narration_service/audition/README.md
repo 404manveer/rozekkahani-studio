@@ -32,3 +32,6 @@ Other adapters use the dependency commands in the private workflow; CUDA-capable
 
 ## Listening gate
 Rate 1–5: correct Hindi/full words, believable Dadi, natural flow, emotion, unhurried delivery, clean audio. Reject missing words, distracting noise, or unstable speaker identity. Select by listening first, latency/resource use second. Retest a full episode with the selected voice and exact approved script before any production integration. Local WAV structure and levels do not prove naturalness; no made-up reviewer scores.
+
+## Quick follow-up audition
+After the owner liked both Kitten presets, the workflow was changed to test one approved paragraph per remaining engine. A fresh Kitten preset is synthesized only as a private reference; no duplicate Kitten sample is sent. Pocket runs first, IndicF5 and Parler next, then VoxCPM2 last (15-minute synthesis cap). Each model sends a private sample or hold notice immediately; the final step retries undelivered files. A newer run supersedes an older private audition. For full episode evaluation use the selected backend on the local PC after the owner chooses a voice. Quick audio quality is not full episode approval.

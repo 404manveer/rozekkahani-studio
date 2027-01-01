@@ -15,7 +15,8 @@ A row is only closed when the fix was checked on a real rendered frame or a real
 
 ## Log
 | # | What went wrong | Why | Fix | How to check next time |
-|---|---|---|---|---|
+|---|---|---|---|
+| Voice delivery latency | No next candidate arrived while slow VoxCPM2 CPU inference ran | Sequential workflow waited until all remaining models finished | One approved paragraph, Pocket first, immediate per-model private Telegram delivery, Vox last with bounded timeout | Verify Telegram accepts each actual candidate or a hold notice independently; open pending live run |
 | Voice lab | Old narrator sounded artificial, rushed and emotionally flat; reference rejected | Single-model tuning did not establish a suitable Dadi voice | Separate free local model auditions, exact same approved excerpts, no rejected reference, explicit owner casting gate | Listen to real audio for Hindi words, natural pacing, emotion, noise and consistent identity; test full episode after casting. Open until owner approval |
 | 1 | Instagram refused the new-ending video (error 2207076) | Facebook accepted the full file but Instagram rejected its audio track (inferred: tests without audio passed, with audio failed) | Make a 720p H.264 copy and rebuild the audio clean (WAV round-trip, trimmed to the video length, AAC 128k) before posting | After any change to the ending or audio, post a test to Instagram only. NOTE: the daily flow (`post-video.yml`) still lacks this conversion |
 | 2 | Black / broken pixels in a render | A formula `exp(-(x)**2 % 1e9)`: operator precedence turned a negative number into a huge positive one, exp() overflowed to infinity, inf*0 gave NaN | Remove the `% 1e9`; write formulas with explicit brackets | Look for NumPy "invalid value" warnings; count black pixels per frame; test any new formula on a small array first |
