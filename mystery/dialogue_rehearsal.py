@@ -1,4 +1,4 @@
-"""Read-only approved dialogue excerpt; free CPU speech and a speech-only timeline.
+"""Read-only approved dialogue excerpt or owner's private acting scene; free CPU speech and speech-only timing.
 
 No new story, no D1 writes, no publishing, no music, no voice cloning.
 The excerpt is a private acting/voice audition, not a full episode.
@@ -7,6 +7,7 @@ import argparse
 import copy
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -39,6 +40,63 @@ def voice_cast(cast, utterances):
     for name, voice in zip(male, ("hm_psi","hm_omega")):
         result[name]=voice
     return result
+
+ACTING_MOODS = {
+    "fear": "scared", "suspicion": "thinking", "anger": "angry",
+    "affection": "calm", "shock": "shocked", "whisper": "scared",
+    "sad": "sad", "calm": "calm",
+}
+
+def manual_scene(raw):
+    """Owner-only transient input: speaker|emotion|Hindi line, one turn per row.
+    First speaker is female, second male. Never changes a stored story or approval.
+    Only the private rehearsal consumes this format.
+    """
+    if not raw or not raw.strip():
+        raise ValueError("MANUAL_SCENE_MISSING")
+    if len(raw)>2400:
+        raise ValueError("MANUAL_SCENE_INVALID")
+    rows=[]
+    names=[]
+    for row in raw.lstrip("\ufeff").splitlines():
+        if not row.strip(): continue
+        parts=row.split("|")
+        if len(parts)!=3:
+            raise ValueError("MANUAL_SCENE_INVALID")
+        name,emotion,text=parts
+        name=name.strip(); emotion=emotion.strip(); text=text.strip()
+        if not re.fullmatch(r"[\u0900-\u097fA-Za-z]{1,24}",name) or emotion not in ACTING_MOODS:
+            raise ValueError("MANUAL_SCENE_INVALID")
+        if re.search(r"[A-Za-z]", text):
+            raise ValueError("MANUAL_SCENE_INVALID")
+        Sample("mystery",text)
+        if name not in names: names.append(name)
+        rows.append((name,emotion,text))
+    if not (3<=len(rows)<=8 and len(names)==2 and 36<=sum(len(t.split()) for _,_,t in rows)<=74):
+        raise ValueError("MANUAL_SCENE_INVALID")
+    if any(a[0]==b[0] for a,b in zip(rows,rows[1:])):
+        raise ValueError("MANUAL_SCENE_INVALID")
+    ids=dict(zip(names,("a","b")))
+    cast={"a":{"type":"woman","color":"purple"}, "b":{"type":"man","color":"teal"}}
+    shots=[]
+    for i,(name,emotion,text) in enumerate(rows):
+        who=ids[name]
+        actors=[{"name":n,"x":x,"face":face,"do":"talk" if n==who else "stand",
+                 "mood":ACTING_MOODS[emotion] if n==who else ("worried" if emotion in ("fear","shock","whisper") else "calm")}
+                 for n,x,face in (("a",.35,"right"),("b",.65,"left"))]
+        if emotion=="whisper":
+            next(a for a in actors if a["name"]==who)["look_back"]=True
+        shots.append({"narration":text,"voices":[{"who":who,"text":text,"emotion":emotion}],
+                      "scene":{"set":"corridor","actors":actors,"fx":[]},
+                      "camera":{"view":"wide" if i==0 else "medium","on":["a","b"] if i==0 else [who],"move":"still"}})
+    return {"genre":"mystery","series":{"id":"private-acting","part":1,"of":1},
+            "cast":cast,"shots":shots,"dialogue_preview":True,"manual_rehearsal":True,
+            "dialogue_cast":voice_cast(cast,lines(shots))}
+
+def manual_source(path):
+    data=manual_scene(os.getenv("STUDIO_DIALOGUE_SCENE",""))
+    path.write_text(json.dumps(data,ensure_ascii=False),encoding="utf8")
+    print("Owner-supplied private acting scene loaded; no AI review or database access.")
 
 def choose_excerpt(script):
     if script.get("custom") or script.get("genre") not in GENRES:
@@ -155,13 +213,16 @@ def timeline(story,folder):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("stage",choices=["source","kitten","male","timeline"])
+    p.add_argument("stage",choices=["source","manual","kitten","male","timeline"])
     p.add_argument("story",type=Path); p.add_argument("--folder",type=Path)
     p.add_argument("--model",type=Path)
     a=p.parse_args()
     try:
         os.umask(0o077)
         if a.stage=="source": source(a.story); return
+        if a.stage=="manual":
+            a.story.parent.mkdir(parents=True,exist_ok=True)
+            manual_source(a.story); return
         story=json.loads(a.story.read_text(encoding="utf8"))
         a.folder.mkdir(parents=True,exist_ok=True)
         # Underlying model diagnostics may contain original words.
@@ -172,8 +233,11 @@ def main():
         print(a.stage+" private speech complete.")
     except Exception as exc:
         code=str(exc) if isinstance(exc,ValueError) and str(exc) in {
+            "MANUAL_SCENE_MISSING","MANUAL_SCENE_INVALID","INVALID_SAMPLE","INVALID_HINDI_TEXT",
             "NO_APPROVED_DIALOGUE_EXCERPT","MEASURED_EXCERPT_DURATION","PCM_FORMAT","MODEL_REVISION"} else type(exc).__name__
         print("Private dialogue rehearsal held:",a.stage,code)
-        if a.folder: (a.folder/"status.txt").write_text(a.stage+":"+code)
+        if a.folder:
+            a.folder.mkdir(parents=True,exist_ok=True)
+            (a.folder/"status.txt").write_text(a.stage+":"+code)
         raise SystemExit(1) from None
 if __name__=="__main__": main()

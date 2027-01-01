@@ -7,6 +7,11 @@ SUSPICION = Direction("suspicion", .87, .3, "speaker's suspicious or thinking di
 FEAR = Direction("fear", .89, .6, "speaker's fearful reaction")
 SAD = Direction("sad", .86, -.6, "speaker's sad acting direction")
 
+SHOCK = Direction("shock", .94, 1.4, "startled phrase direction")
+QUIET = Direction("whisper", .85, -1.3, "quiet fearful phrasing; not synthesized whisper")
+EXPLICIT = {"anger": ANGER, "affection": AFFECTION, "suspicion": SUSPICION,
+            "fear": FEAR, "sad": SAD, "shock": SHOCK, "whisper": QUIET}
+
 AFFECTION_CUES = ("प्यार", "प्यारी", "मेरे बच्चे", "मेरी बच्ची", "मेरे साथ", "चिंता मत करो", "माफ कर दो")
 SUSPICION_CUES = ("सच बताओ", "तुमने", "किसने", "कैसे", "क्यों", "यकीन", "झूठ")
 
@@ -24,6 +29,8 @@ def delivery(shots):
         tokens=words(v["text"])
         if v["who"]=="narrator":
             direction=default
+        elif v.get("emotion") in EXPLICIT:
+            direction=EXPLICIT[v["emotion"]]
         elif mood=="angry":
             direction=ANGER
         elif mood in ("scared","shocked"):

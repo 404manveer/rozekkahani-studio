@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [experiment/character-dialogue-v1]
-    paths: [.github/workflows/private-dialogue-rehearsal.yml]
+    paths: [.github/dialogue-rehearsal.request]
 permissions:
   contents: read
 concurrency:
@@ -31,44 +31,15 @@ jobs:
         run: |
           python -m pip install -q jsonschema
           python -m unittest mystery.tests.test_dialogue_rehearsal -q
-      - name: Select approved dialogue before installing models
+      - name: Load owner-approved private acting scene
         id: source
-        continue-on-error: true
         env:
-          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
-          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          STUDIO_DIALOGUE_SCENE: ${{ secrets.STUDIO_DIALOGUE_SCENE }}
         run: |
           set -euo pipefail
           umask 077
           mkdir -p "$RUNNER_TEMP/dialogue"
-          python -m pip install -q jsonschema requests
-          python -m mystery.dialogue_rehearsal source "$RUNNER_TEMP/dialogue/story.json" --folder "$RUNNER_TEMP/dialogue"
-      - name: One bounded free story preparation if reserve has no suitable excerpt
-        id: recovery
-        if: steps.source.outcome == 'failure'
-        timeout-minutes: 14
-        env:
-          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
-          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          OWNER_CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
-          STUDIO_FREE_ONLY_CONFIRMED: 'yes'
-          STUDIO_RUN_SECONDS: '600'
-          STUDIO_DIALOGUE_REHEARSAL: 'yes'
-        run: |
-          set -euo pipefail
-          umask 077
-          P="$RUNNER_TEMP/dialogue"
-          [[ "$(cat "$P/status.txt")" == source:NO_APPROVED_DIALOGUE_EXCERPT ]]
-          python -m pip install -q groq==1.7.0 jsonschema requests
-          python -m mystery.studio_preview prepare --genre mystery --selection "$P/selection"
-          rm -f "$P/status.txt"
-          python -m mystery.dialogue_rehearsal source "$P/story.json" --folder "$P"
+          python -m mystery.dialogue_rehearsal manual "$RUNNER_TEMP/dialogue/story.json" --folder "$RUNNER_TEMP/dialogue"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -109,6 +80,7 @@ jobs:
         run: |
           set -euo pipefail
           P="$RUNNER_TEMP/dialogue"
+          python mystery/engine.py still "$P/story.json" "$P/timeline.json" "$P/preflight.jpg" 0.5 > "$P/preflight.log" 2>&1
           python mystery/engine.py full "$P/story.json" "$P/timeline.json" "$P/mix.wav" "$P/sample.mp4" > "$P/render.log" 2>&1
           ffmpeg -v error -y -i "$P/sample.mp4" -vf scale=720:1280 -c:v libx264 -preset veryfast -crf 24 -c:a aac -b:a 128k -movflags +faststart "$P/preview.mp4"
           ffprobe -v error -show_entries format=duration:stream=codec_type,width,height -of json "$P/preview.mp4" > "$P/probe.json"
@@ -119,7 +91,6 @@ jobs:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
           SOURCE: ${{ steps.source.outcome }}
-          RECOVERY: ${{ steps.recovery.outcome }}
           KITTEN: ${{ steps.kitten.outcome }}
           TIMING: ${{ steps.timing.outcome }}
           RENDER: ${{ steps.render.outcome }}
@@ -135,10 +106,10 @@ jobs:
           if [[ "$RENDER" != success ]] || [[ ! -s "$P/preview.mp4" ]]; then
             CODE=unavailable
             if [[ -s "$P/status.txt" ]]; then CODE=$(cat "$P/status.txt"); fi
-            send sendMessage --form-string "text=Private character dialogue rehearsal held: source=$SOURCE, preparation=$RECOVERY, kitten=$KITTEN, timing=$TIMING, render=$RENDER, code=$CODE. Nothing posted."
+            send sendMessage --form-string "text=Private character dialogue rehearsal held: source=$SOURCE, kitten=$KITTEN, timing=$TIMING, render=$RENDER, code=$CODE. Nothing posted."
             exit 1
           fi
-          send sendVideo -F "video=@$P/preview.mp4" -F "supports_streaming=true" --form-string "caption=Private Character Dialogue V1 audition. Approved story excerpt, separate voices, speech-driven gestures and camera focus. No music. Please review voices, pronunciation, reactions and body framing. Nothing posted."
+          send sendVideo -F "video=@$P/preview.mp4" -F "supports_streaming=true" --form-string "caption=Private Character Dialogue V1 audition. Owner-approved acting scene, separate voices, speech-driven gestures and camera focus. No music. Please review voices, pronunciation, reactions and body framing. Nothing posted."
           echo "Telegram accepted private dialogue video"
       - name: Delete private working files
         if: always()

@@ -7,7 +7,7 @@ import wave
 
 from mystery.dialogue_acting import speaker_at, turn_focus, gesture_weight
 from mystery.dialogue_performance import delivery
-from mystery.dialogue_rehearsal import choose_excerpt, lines, timeline, voice_cast
+from mystery.dialogue_rehearsal import choose_excerpt, lines, timeline, voice_cast, manual_scene
 from mystery.tests.test_independent_narration import tone
 
 class DialogueTests(unittest.TestCase):
@@ -74,3 +74,20 @@ class DialogueTests(unittest.TestCase):
                         w.setpos(round(clip["t"]*24000))
                         with wave.open(str(root/clip["f"]),"rb") as source:
                             self.assertEqual(w.readframes(round(clip["d"]*24000)),source.readframes(source.getnframes()))
+
+    def test_manual_private_scene_keeps_exact_lines_and_explicit_direction(self):
+        # Synthetic words only; no real draft in the repository.
+        text="शब्द एक दो तीन चार पाँच छह सात आठ नौ दस।"
+        emotions=("fear","suspicion","anger","affection","shock","whisper")
+        raw="\n".join(f"{'a' if i%2==0 else 'b'}|{emotion}|{text}" for i,emotion in enumerate(emotions))
+        story=manual_scene(raw)
+        self.assertEqual(story["dialogue_cast"],{"a":"Priya","b":"hm_psi"})
+        self.assertEqual([v["text"] for v in lines(story["shots"])],[text]*6)
+        self.assertEqual([d.label for d in delivery(story["shots"])],list(emotions))
+        self.assertEqual(story["shots"][0]["camera"]["on"],["a","b"])
+        self.assertTrue(all(not s["scene"]["fx"] for s in story["shots"]))
+        self.assertTrue(story["manual_rehearsal"])
+        with self.assertRaisesRegex(ValueError,"MANUAL_SCENE_MISSING"):
+            manual_scene("")
+        with self.assertRaisesRegex(ValueError,"MANUAL_SCENE_INVALID"):
+            manual_scene(raw.replace("|anger|","|unknown|"))

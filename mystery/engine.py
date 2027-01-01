@@ -48,7 +48,9 @@ def second_view(shot,S,pos,set_):
 def view_far(pos,who): return any(abs(p[0]-pos[who][0])>=600 for p in pos.values())            # people far apart never fit into one closer view
 def cam_of(shot,S,pos,set_):
     w,gy,a,b,*_=SETS[set_]; C_=shot.get('camera',{}); cut=cut_at(shot,S)
-    if ST_.get('story',{}).get('dialogue_preview') and not shot['scene'].get('insert'):
+    if ST_.get('story',{}).get('manual_rehearsal'):
+        cut=None   # keep the planned opening two-shot and stable speaker framing
+    elif ST_.get('story',{}).get('dialogue_preview') and not shot['scene'].get('insert'):
         active=turn_focus(S['clips'],S.get('absolute_t',S['t0']+S['u']),pos)
         if active and len(pos)>1:
             # Stable medium shot, no dramatic push or shake.
