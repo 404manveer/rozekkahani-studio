@@ -1,0 +1,92 @@
+name: Private multi-character story audition
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/character-dialogue-v1]
+    paths: [.github/character-story-audition.request]
+permissions:
+  contents: read
+concurrency:
+  group: private-character-story-audition
+  cancel-in-progress: false
+jobs:
+  audition:
+    if: github.ref == 'refs/heads/experiment/character-dialogue-v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate owner private complete story
+        id: source
+        env:
+          STUDIO_DIALOGUE_STORY: ${{ secrets.STUDIO_DIALOGUE_STORY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          P="$RUNNER_TEMP/character-story"
+          mkdir -p "$P"
+          python -m unittest narration_service.test_character_story_audition narration_service.test_kitten_audio_quality narration_service.test_kitten_ternary_audition narration_service.test_kitten_ternary_story -q
+          python -m narration_service.character_story_audition source "$P"
+      - name: Install pinned free local inference
+        id: setup
+        timeout-minutes: 9
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/character-venv"
+          V="$RUNNER_TEMP/character-venv/bin/python"
+          "$V" -m pip install -q --no-cache-dir torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          "$V" -m pip install -q --no-cache-dir kittenml==0.9.9 'transformers>=4.55,<5' soundfile
+      - name: Download approved narrator and float32 character models
+        id: download
+        timeout-minutes: 12
+        run: |
+          "$RUNNER_TEMP/character-venv/bin/python" -m narration_service.character_story_audition download "$RUNNER_TEMP/character-story" --models "$RUNNER_TEMP/character-models"
+      - name: Synthesize distinct voices and measured speech timeline
+        id: synthesis
+        timeout-minutes: 25
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: |
+          "$RUNNER_TEMP/character-venv/bin/python" -m narration_service.character_story_audition generate "$RUNNER_TEMP/character-story" --models "$RUNNER_TEMP/character-models"
+      - name: Deliver privately
+        if: always() && !cancelled()
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          OWNER_CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+          SOURCE: ${{ steps.source.outcome }}
+          SETUP: ${{ steps.setup.outcome }}
+          DOWNLOAD: ${{ steps.download.outcome }}
+          SYNTHESIS: ${{ steps.synthesis.outcome }}
+        run: |
+          set -euo pipefail
+          P="$RUNNER_TEMP/character-story"
+          mkdir -p "$P"
+          send() {
+            local method="$1"; shift
+            curl -fsS --retry 2 --retry-all-errors --max-time 75 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/$method" -F "chat_id=$OWNER_CHAT_ID" "$@" > "$P/telegram.json"
+            jq -e '.ok == true' "$P/telegram.json" >/dev/null
+          }
+          if [[ "$SYNTHESIS" == success && -s "$P/character_story.wav" ]]; then
+            send sendDocument -F "document=@$P/character_story.wav" --form-string "caption=Private complete dialogue story | Narrator: approved Kitten TTS 2 default | Character A: Ananya FP32 | Character B: Priya FP32. Native narrator expression and character pace; judge distinct voices, clarity and acting. No music or post."
+            echo "Telegram accepted the private complete dialogue story."
+          else
+            CODE=unavailable
+            if [[ -s "$P/status.txt" ]]; then CODE=$(cat "$P/status.txt"); fi
+            send sendMessage --form-string "text=Private multi-character story held: source=$SOURCE, setup=$SETUP, download=$DOWNLOAD, synthesis=$SYNTHESIS; code=$CODE. No post."
+            exit 1
+          fi
+      - name: Remove private files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/character-story" "$RUNNER_TEMP/character-venv" "$RUNNER_TEMP/character-models"
