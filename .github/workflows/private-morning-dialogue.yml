@@ -38,13 +38,26 @@ jobs:
           P="$RUNNER_TEMP/character-story"
           mkdir -p "$P"
           python -m pip install -q jsonschema
-          python -m unittest narration_service.test_morning_dialogue narration_service.test_mithi_character_audition narration_service.test_character_story_audition narration_service.test_kitten_audio_quality narration_service.test_kitten_ternary_audition narration_service.test_kitten_ternary_story -q
+          python -m unittest narration_service.test_morning_checkpoint narration_service.test_morning_review narration_service.test_morning_dialogue narration_service.test_mithi_character_audition narration_service.test_character_story_audition narration_service.test_kitten_audio_quality narration_service.test_kitten_ternary_audition narration_service.test_kitten_ternary_story -q
           python -m narration_service.morning_dialogue source "$P"
           mkdir -p out
           python -m director.plan "$P/story.txt" out/plan.json
           python -m director.validate_plan out/plan.json > out/plan_check.txt 2>&1
+      - name: Restore private audio checkpoint
+        id: audio_cache
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          RESULT=$(python -m narration_service.morning_checkpoint restore audio "$RUNNER_TEMP/character-story" out) || { printf '%s\n' "$RESULT"; exit 1; }
+          [[ "$RESULT" == hit || "$RESULT" == miss ]]
+          echo "result=$RESULT" >> "$GITHUB_OUTPUT"
+          echo "Private audio checkpoint: $RESULT"
       - name: Install pinned free local inference
         id: setup
+        if: steps.audio_cache.outputs.result == 'miss'
         timeout-minutes: 9
         run: |
           set -euo pipefail
@@ -54,6 +67,7 @@ jobs:
           "$V" -m pip install -q --no-cache-dir kittenml==0.9.9 'transformers>=4.55,<5' soundfile
       - name: Build isolated Mithi CPU runtime
         id: alternate_setup
+        if: steps.audio_cache.outputs.result == 'miss'
         timeout-minutes: 16
         run: |
           set -euo pipefail
@@ -66,11 +80,13 @@ jobs:
           docker build --tag "studio-mithi-audition:$GITHUB_RUN_ID" "$CTX"
       - name: Download pinned alternate model
         id: alternate_download
+        if: steps.audio_cache.outputs.result == 'miss'
         timeout-minutes: 8
         run: |
           "$RUNNER_TEMP/character-venv/bin/python" -m narration_service.mithi_character_audition download "$RUNNER_TEMP/mithi-model"
       - name: Verify phonemizer and complete public Hindi probe before private synthesis
         id: public_probe
+        if: steps.audio_cache.outputs.result == 'miss'
         timeout-minutes: 6
         run: |
           set -euo pipefail
@@ -79,6 +95,7 @@ jobs:
           bash narration_service/run_mithi_container.sh "studio-mithi-audition:$GITHUB_RUN_ID" "$RUNNER_TEMP/mithi-model" "$OUT" probe
       - name: Generate Radha voice offline
         id: alternate_synthesis
+        if: steps.audio_cache.outputs.result == 'miss'
         timeout-minutes: 12
         run: |
           set -euo pipefail
@@ -101,11 +118,13 @@ jobs:
           rm -f "$P/status.txt"
       - name: Download approved narrator and float32 character models
         id: download
+        if: steps.audio_cache.outputs.result == 'miss'
         timeout-minutes: 12
         run: |
           "$RUNNER_TEMP/character-venv/bin/python" -m narration_service.character_story_audition download "$RUNNER_TEMP/character-story" --models "$RUNNER_TEMP/character-models"
       - name: Synthesize distinct voices and measured speech timeline
         id: synthesis
+        if: steps.audio_cache.outputs.result == 'miss'
         timeout-minutes: 25
         env:
           HF_HUB_OFFLINE: '1'
@@ -117,6 +136,14 @@ jobs:
         run: |
           python -m narration_service.morning_dialogue attach "$RUNNER_TEMP/character-story" --out out
           python -m mystery.narration_plan out/story.json out/plan.json
+      - name: Save private audio checkpoint
+        id: audio_saved
+        if: steps.synthesis.outcome == 'success'
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: python -m narration_service.morning_checkpoint save audio "$RUNNER_TEMP/character-story" out
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -139,8 +166,21 @@ jobs:
           pip install -q jsonschema pillow
           python -m assetlib.cli validate
 
+      - name: Restore private pictures checkpoint
+        id: pictures_cache
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          RESULT=$(python -m narration_service.morning_checkpoint restore pictures "$RUNNER_TEMP/character-story" out) || { printf '%s\n' "$RESULT"; exit 1; }
+          [[ "$RESULT" == hit || "$RESULT" == miss ]]
+          echo "result=$RESULT" >> "$GITHUB_OUTPUT"
+          echo "Private pictures checkpoint: $RESULT"
       - name: Make scene pictures
         id: pictures
+        if: steps.pictures_cache.outputs.result == 'miss'
         env:
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -156,6 +196,14 @@ jobs:
           python3 scripts/images.py > out/image_run.log 2>&1
           ls out | head -40
 
+      - name: Save private pictures checkpoint
+        id: pictures_saved
+        if: steps.pictures.outcome == 'success'
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: python -m narration_service.morning_checkpoint save pictures "$RUNNER_TEMP/character-story" out
       - name: Director - check the pictures, redraw only the bad ones (Gate 2)
         id: image_gate
         env:
@@ -164,7 +212,22 @@ jobs:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           STUDIO_STRICT_VISUALS: 'yes'
-        run: python -m director.image_loop out/plan.json out > out/image_loop.log 2>&1
+        run: |
+          set -euo pipefail
+          rc=0
+          python -m director.image_loop out/plan.json out > out/image_loop.log 2>&1 || rc=$?
+          if [[ "$rc" != 0 && "$rc" != 1 ]]; then exit "$rc"; fi
+          # A complete report can hold confirmed failures or mark uncertainty for private owner review.
+          # Missing report never passes; no public posting path exists here.
+          python -m narration_service.morning_review images out
+      - name: Save private pictures checkpoint
+        id: redraws_saved
+        if: always() && !cancelled() && (steps.pictures.outcome == 'success' || steps.pictures_cache.outputs.result == 'hit') && hashFiles('out/image_check.json') != ''
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: python -m narration_service.morning_checkpoint save pictures "$RUNNER_TEMP/character-story" out
 
       - uses: actions/cache@v4
         with:
@@ -201,8 +264,7 @@ jobs:
         run: |
           (cd engine && python qa_video.py ../out/final.mp4 ../out/final.mp4.report.json ../out/work --outdir ../out/qa --max-seconds 90 > ../out/qa_run.log 2>&1)
           python -m director.preview_quality out/story_only.mp4 out/final.mp4.report.json out/preview-quality.json
-          jq -e '.status == "PASS"' out/preview-quality.json >/dev/null
-          jq -e '[.results[] | select(.critical == true and .status != "PASS")] | length == 0' out/qa/qa_report.json >/dev/null
+          python -m narration_service.morning_review video out
           jq -e '.ok == true and .mode == "3d" and ([.shots[]|select(.mode=="animated")]|length)>0' out/final.mp4.report.json >/dev/null
       - name: Generate private SEO and cover
         id: seo
@@ -222,7 +284,11 @@ jobs:
             curl -fsS --retry 2 --retry-all-errors --max-time 120 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/$method" -F "chat_id=$OWNER_CHAT_ID" "$@" > "$RUNNER_TEMP/telegram.json"
             jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
           }
-          send sendVideo -F "video=@out/preview.mp4" -F "supports_streaming=true" --form-string "caption=☀️ Private morning reel: Dadi + Ananya + Vaidehi, measured dialogue audio. Existing animation (no phoneme-level lip-sync yet). Not published."
+          IMAGE_STATUS=$(cat out/images-review-status.txt)
+          VIDEO_STATUS=$(cat out/video-review-status.txt)
+          send sendVideo -F "video=@out/preview.mp4" -F "supports_streaming=true" --form-string "caption=☀️ Private morning reel: Dadi + Ananya + Vaidehi. Picture checks: $IMAGE_STATUS; video checks: $VIDEO_STATUS. Any UNVERIFIED requires your human review. Existing animation (no phoneme-level lip-sync yet). NOT PUBLISHED."
+          send sendDocument -F "document=@out/qa/qa_report.json" --form-string "caption=Private actual-video QA. UNVERIFIED is not PASS."
+          send sendDocument -F "document=@out/image_check.json" --form-string "caption=Private per-shot checks. UNVERIFIED is not PASS."
           send sendPhoto -F "photo=@out/cover.jpg"
           send sendDocument -F "document=@out/seo.json" --form-string "caption=Private SEO. Not published."
       - name: Report exact failed stage privately
@@ -231,6 +297,8 @@ jobs:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           OWNER_CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
           SOURCE: ${{ steps.source.outcome }}
+          AUDIO_CACHE: ${{ steps.audio_cache.outputs.result }}
+          IMAGE_CACHE: ${{ steps.pictures_cache.outputs.result }}
           SETUP: ${{ steps.setup.outcome }}
           ALT: ${{ steps.alternate_synthesis.outcome }}
           AUDIO: ${{ steps.synthesis.outcome }}
@@ -245,14 +313,28 @@ jobs:
         run: |
           DETAIL=""
           if [ -s out/needs_human.json ]; then
-            DETAIL=$(jq -c '[.[]|{shot,status}]' out/needs_human.json)
+            DETAIL=$(jq -c '[.[]|{shot,status,checks:[.items[]|{id,status}]}]' out/needs_human.json | cut -c1-1400)
           elif [ -s "$RUNNER_TEMP/character-story/status.txt" ]; then
             DETAIL=$(cat "$RUNNER_TEMP/character-story/status.txt")
           fi
-          curl -fsS --max-time 30 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" -F "chat_id=$OWNER_CHAT_ID" --form-string "text=Private morning dialogue reel held: source=$SOURCE, setup=$SETUP, alternate=$ALT, speech=$AUDIO, handoff=$HANDOFF, pictures=$PICTURES, gate=$GATE, render=$RENDER, outro=$OUTRO, QA=$QA, SEO=$SEO, delivery=$DELIVERY. $DETAIL. No public post." > /dev/null
+          curl -fsS --max-time 30 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" -F "chat_id=$OWNER_CHAT_ID" --form-string "text=Private morning dialogue reel held: source=$SOURCE, audio_cache=$AUDIO_CACHE, image_cache=$IMAGE_CACHE, setup=$SETUP, alternate=$ALT, speech=$AUDIO, handoff=$HANDOFF, pictures=$PICTURES, gate=$GATE, render=$RENDER, outro=$OUTRO, QA=$QA, SEO=$SEO, delivery=$DELIVERY. $DETAIL. No public post." > /dev/null
+          if [[ -s out/image_check.json && "$GATE" == failure ]]; then
+            curl -fsS --max-time 60 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F "chat_id=$OWNER_CHAT_ID" -F "document=@out/image_check.json" --form-string "caption=Private full picture QA: check IDs, model notes and exact failures." > /dev/null
+            while read -r shot status; do
+              [[ "$shot" =~ ^[0-9]+$ ]] || continue
+              printf -v picture 'out/scene_%02d.jpg' "$shot"
+              if [[ -s "$picture" ]]; then
+                curl -fsS --max-time 60 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto" -F "chat_id=$OWNER_CHAT_ID" -F "photo=@$picture" --form-string "caption=Private shot $shot: $status. Human inspection." > /dev/null
+              fi
+            done < <(jq -r '.results[]|select(.status!="PASS")|"\(.shot) \(.status)"' out/image_check.json)
+          fi
+          if [[ -s out/qa/qa_report.json && "$QA" == failure ]]; then
+            curl -fsS --max-time 60 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F "chat_id=$OWNER_CHAT_ID" -F "document=@out/qa/qa_report.json" --form-string "caption=Private actual-video QA; confirmed failures remain held." > /dev/null
+          fi
       - name: Remove private files
         if: always()
         run: |
           docker image rm "studio-mithi-audition:$GITHUB_RUN_ID" >/dev/null 2>&1 || true
           rm -rf out payload.json overrides.json "$RUNNER_TEMP/mithi-probe" "$RUNNER_TEMP/mithi-build" "$RUNNER_TEMP/mithi-output" "$RUNNER_TEMP/mithi-model" "$RUNNER_TEMP/character-story" "$RUNNER_TEMP/character-venv" "$RUNNER_TEMP/character-models" "$RUNNER_TEMP/telegram.json"
+
 
