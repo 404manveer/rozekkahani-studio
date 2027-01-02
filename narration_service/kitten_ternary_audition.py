@@ -118,7 +118,7 @@ def synthesize(story, folder, model_path):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("stage",choices=("download","synthesize","story"))
+    p.add_argument("stage",choices=("download","synthesize","story","story-expression"))
     p.add_argument("folder",type=Path)
     p.add_argument("--model",type=Path,required=True)
     a=p.parse_args()
@@ -130,9 +130,9 @@ def main():
             story=json.loads((a.folder/"story.json").read_text(encoding="utf8"))
             # Inference libraries may print private words. Never put raw output in CI logs.
             with open(os.devnull,"w") as quiet,redirect_stdout(quiet),redirect_stderr(quiet):
-                if a.stage=="story":
+                if a.stage in ("story","story-expression"):
                     from narration_service.kitten_ternary_story import generate
-                    generate(story,a.folder,a.model)
+                    generate(story,a.folder,a.model,refine=a.stage=="story-expression")
                 else:
                     synthesize(story,a.folder,a.model)
             print("Private Kitten TTS 2 audio generated and technically checked.")
@@ -141,7 +141,7 @@ def main():
                "VOCODER_MISSING","VOCODER_CACHE_MISMATCH","INVALID_AUDIO","WRONG_RATE","OWNER_SCENE_REQUIRED","EMOTION_NOT_UNIQUE","INVALID_DIALOGUE_MARKUP","VOCODER_LIMIT_CHANGED","RAW_PEAK_UNSAFE","SATURATED_PEAKS","PCM_HEADROOM","WORD_COVERAGE"}
         code=str(exc) if isinstance(exc,ValueError) and str(exc) in known else type(exc).__name__
         phase=a.stage
-        if a.stage in ("synthesize","story") and (a.folder/"phase.txt").is_file():
+        if a.stage in ("synthesize","story","story-expression") and (a.folder/"phase.txt").is_file():
             phase=(a.folder/"phase.txt").read_text(encoding="ascii")
         # Only static source basename, line and function. No raw traceback, paths,
         # exception message, input text, reference prompt or connection credentials.

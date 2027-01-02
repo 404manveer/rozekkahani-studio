@@ -1,4 +1,4 @@
-name: Private Kitten TTS 2 high-quality story audition
+name: Private Kitten TTS 2 subtle expression audition
 on:
   workflow_dispatch:
   push:
@@ -56,14 +56,14 @@ jobs:
         timeout-minutes: 10
         run: |
           "$RUNNER_TEMP/ternary-story-venv/bin/python" -m narration_service.kitten_ternary_audition download "$RUNNER_TEMP/ternary-story" --model "$RUNNER_TEMP/ternary-story-model"
-      - name: Generate complete Hindi story with stock decoder and peak QA
+      - name: Generate full story with subtle native emphasis and peak QA
         id: synthesis
         timeout-minutes: 30
         env:
           HF_HUB_OFFLINE: '1'
           TRANSFORMERS_OFFLINE: '1'
         run: |
-          "$RUNNER_TEMP/ternary-story-venv/bin/python" -m narration_service.kitten_ternary_audition story "$RUNNER_TEMP/ternary-story" --model "$RUNNER_TEMP/ternary-story-model"
+          "$RUNNER_TEMP/ternary-story-venv/bin/python" -m narration_service.kitten_ternary_audition story-expression "$RUNNER_TEMP/ternary-story" --model "$RUNNER_TEMP/ternary-story-model"
       - name: Deliver complete story privately
         if: always() && !cancelled()
         env:
@@ -83,7 +83,7 @@ jobs:
             jq -e '.ok == true' "$P/telegram.json" >/dev/null
           }
           if [[ "$SYNTHESIS" == success && -s "$P/full_story.wav" ]]; then
-            send sendDocument -F "document=@$P/full_story.wav" --form-string "caption=Private full Hindi story | Kitten TTS 2 DEFAULT decoder | unclipped waveform and -3 dBFS headroom | same Hindi voice. Listen for crackling, clarity and storytelling. No music or post."
+            send sendDocument -F "document=@$P/full_story.wav;filename=full_story_refined.wav" --form-string "caption=Private full Hindi story | accepted high-quality DEFAULT decoder | subtle native emphasis + gentle phrase dynamics. Compare with prior 98% sample. No music or post."
             echo "Telegram accepted complete story audio."
           else
             CODE=unavailable
