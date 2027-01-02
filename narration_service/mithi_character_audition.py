@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import sys
 import traceback
+import tempfile
 
 REPO="Oomni/mithi-v2-flash"
 REVISION_PREFIX="1fc0dd6"
@@ -35,6 +36,23 @@ def verify_sandbox(expected_uid, expected_gid, status=None):
     if fields.get("NoNewPrivs","").strip()!="1":
         raise ValueError("MITHI_NO_NEW_PRIVS_MISSING")
     print("Verified unprivileged inference, no remaining Linux capabilities.")
+
+def verify_temp_mounts(mountinfo=None, temp_path=None):
+    """Phonemizer dlopens a copied shared library from tempfile.TemporaryDirectory."""
+    if mountinfo is None: mountinfo=Path("/proc/self/mountinfo").read_text()
+    if temp_path is None: temp_path=tempfile.gettempdir()
+    mounts={}
+    for line in mountinfo.splitlines():
+        left,sep,right=line.partition(" - ")
+        fields=left.split()
+        if sep and len(fields)>=6 and right.split():
+            mounts[fields[4]]=(right.split()[0],set(fields[5].split(",")))
+    for path,executable in (("/tmp",False),("/phonemizer-tmp",True)):
+        fs,options=mounts.get(path,("",set()))
+        if fs!="tmpfs" or not {"rw","nosuid","nodev"}<=options or ("noexec" in options)==executable:
+            raise ValueError("MITHI_TEMP_MOUNT_POLICY")
+    if temp_path!="/phonemizer-tmp": raise ValueError("MITHI_TEMP_PATH_MISMATCH")
+    print("Verified restricted executable tmpfs for phonemizer shared library.")
 
 def synthesize(folder, source, dest):
     import numpy as np
@@ -82,10 +100,12 @@ def main():
         if a.stage=="download": download(a.folder)
         elif a.stage=="probe":
             verify_sandbox(a.expected_uid,a.expected_gid)
+            verify_temp_mounts()
             public_probe(a.folder,a.dest)
         else:
             (a.dest/"diagnostic.txt").write_text("MITHI_PREFLIGHT_INCOMPLETE")
             verify_sandbox(a.expected_uid,a.expected_gid)
+            verify_temp_mounts()
             from contextlib import redirect_stdout,redirect_stderr
             with open(os.devnull,"w") as quiet,redirect_stdout(quiet),redirect_stderr(quiet):
                 synthesize(a.folder,a.source,a.dest)

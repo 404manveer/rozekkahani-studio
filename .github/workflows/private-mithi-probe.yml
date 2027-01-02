@@ -42,13 +42,7 @@ jobs:
           set -euo pipefail
           OUT="$RUNNER_TEMP/mithi-probe"
           mkdir -m 700 "$OUT"
-          docker run --rm --network none --read-only --cap-drop ALL \
-            --security-opt no-new-privileges --user "$(id -u):$(id -g)" \
-            --tmpfs /tmp:rw,nosuid,nodev,size=512m --cpus 4 --pids-limit 512 \
-            --mount "type=bind,source=$RUNNER_TEMP/mithi-model,target=/model,readonly" \
-            --mount "type=bind,source=$OUT,target=/output" \
-            "studio-mithi-probe:$GITHUB_RUN_ID" probe /model \
-            --dest /output --expected-uid "$(id -u)" --expected-gid "$(id -g)"
+          bash narration_service/run_mithi_container.sh "studio-mithi-probe:$GITHUB_RUN_ID" "$RUNNER_TEMP/mithi-model" "$OUT" probe
       - name: Clean diagnostic
         if: always()
         run: |

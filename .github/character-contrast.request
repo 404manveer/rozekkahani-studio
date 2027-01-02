@@ -1,1 +1,1 @@
-Retry with Docker-managed unprivileged identity after two bwrap/setpriv failures; same story.
+Root cause confirmed by public probe: phonemizer shared object dlopen on noexec tmpfs. Public probe gate required before private story.

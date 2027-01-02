@@ -6,7 +6,7 @@ Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, th
 
 ## Where we are now (2 Jan 2027)
 
-- Mithi contrast run 53280359661 confirmed Docker identity/capability checks pass, then failed with OSError inside model inference. Diagnose with separate no-secrets offline public greeting and full traceback (same model and dependencies). Full private story waits for verified runtime repair; no production changes.
+- Mithi contrast run 53280359661 confirmed Docker identity/capability checks pass, then failed with OSError inside model inference. Public probe 53281966540 reproduced the error: phonemizer copied libespeak-ng.so into default noexec /tmp; ctypes could not map its executable segment. Fix: dedicated executable anonymous tmpfs via TMPDIR, regular /tmp stays noexec, no network/privileges, identical wrapper for diagnosis and story. The full private story is gated on a successful real greeting probe. No production changes.
 
 - Character contrast run 53279386274 reached model download, but the sandbox stripped the capabilities needed to switch to the runner UID before executing Mithi. Recovery preserves the offline/read-only isolation, explicitly drops the three temporary transition capabilities, validates actual process credentials and reports a safe failure phase. Retry 53279939535 still failed at setresuid; replace the custom transition with Docker's unprivileged UID/GID, network none, read-only root, dropped Linux caps, and only the alternate lines/model/output mounts. A real complete-story audition is still required; no live voice change.
 
