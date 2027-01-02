@@ -6,6 +6,8 @@ Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, th
 
 ## Where we are now (2 Jan 2027)
 
+- Character contrast run 53279386274 reached model download, but the sandbox stripped the capabilities needed to switch to the runner UID before executing Mithi. Recovery preserves the offline/read-only isolation, explicitly drops the three temporary transition capabilities, validates actual process credentials and reports a safe failure phase. A real complete-story audition is still required; no live voice change.
+
 - Private character timbre contrast: retain approved Dadi and Meera (Ananya); test Mithi v2 Flash Vaidehi for Radha on the same owner story. Independent CPU model, no paid API, offline inference; listening approval required because native timbre and emotion may differ. The original three-voice path stays available; no production change.
 
 **Character story source recovery:** run 53270039119 passed 12 workflow contracts but failed parse_story line 42 (a row did not contain exactly three pipe-separated fields), before model installation. Exact secret contents are not accessible; possible copied command wrappers. Accept only the recognized outer Markdown fence and exact PowerShell here-string command wrappers without changing story rows. Report safe line number and field count or label/Hindi failure, no source text. 30 focused tests passed; one private recovery of the existing input, not a model or production change.

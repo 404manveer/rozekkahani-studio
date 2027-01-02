@@ -20,14 +20,31 @@ def download(folder):
     for file in ("run.py","config.json","decoder.safetensors","writer.safetensors","voices.safetensors"):
         if not (folder/file).is_file(): raise ValueError("MITHI_FILE_MISSING")
 
+def verify_sandbox(expected_uid, expected_gid, status=None):
+    """Fail before loading third-party code unless privileges are fully removed."""
+    if expected_uid is None or expected_gid is None or expected_uid==0 or expected_gid==0:
+        raise ValueError("MITHI_EXPECTED_UNPRIVILEGED_ID")
+    if os.getresuid()!=(expected_uid,)*3 or os.getresgid()!=(expected_gid,)*3:
+        raise ValueError("MITHI_UID_GID_MISMATCH")
+    if os.getgroups(): raise ValueError("MITHI_SUPPLEMENTARY_GROUPS")
+    if status is None: status=Path("/proc/self/status").read_text()
+    fields=dict(line.split(":",1) for line in status.splitlines() if ":" in line)
+    if any(int(fields.get(k,"1").strip(),16) for k in ("CapInh","CapPrm","CapEff","CapBnd","CapAmb")):
+        raise ValueError("MITHI_CAPABILITIES_REMAIN")
+    if fields.get("NoNewPrivs","").strip()!="1":
+        raise ValueError("MITHI_NO_NEW_PRIVS_MISSING")
+    print("Verified unprivileged inference, no remaining Linux capabilities.")
+
 def synthesize(folder, source, dest):
     import numpy as np
     import torch
+    (dest/"diagnostic.txt").write_text("MITHI_MODEL_LOAD_INCOMPLETE")
     spec=importlib.util.spec_from_file_location("mithi_local",folder/"run.py")
     module=importlib.util.module_from_spec(spec)
     sys.modules[spec.name]=module
     spec.loader.exec_module(module)
     model=module.Mithi(device="cpu")
+    (dest/"diagnostic.txt").write_text("MITHI_SYNTHESIS_INCOMPLETE")
     rows=json.loads(source.read_text(encoding="utf8"))
     for key,text in rows.items():
         if not key.isdecimal() or not isinstance(text,str): raise ValueError("MITHI_TURN_INVALID")
@@ -45,16 +62,26 @@ def main():
     p.add_argument("folder",type=Path)
     p.add_argument("--source",type=Path)
     p.add_argument("--dest",type=Path)
+    p.add_argument("--expected-uid",type=int)
+    p.add_argument("--expected-gid",type=int)
     a=p.parse_args()
     os.umask(0o077)
     try:
         if a.stage=="download": download(a.folder)
         else:
+            (a.dest/"diagnostic.txt").write_text("MITHI_PREFLIGHT_INCOMPLETE")
+            verify_sandbox(a.expected_uid,a.expected_gid)
             from contextlib import redirect_stdout,redirect_stderr
             with open(os.devnull,"w") as quiet,redirect_stdout(quiet),redirect_stderr(quiet):
                 synthesize(a.folder,a.source,a.dest)
         print("Mithi local "+a.stage+" complete.")
     except Exception as exc:
+        if a.stage=="synthesize" and a.dest and a.dest.is_dir():
+            diagnostic=a.dest/"diagnostic.txt"
+            previous=diagnostic.read_text() if diagnostic.is_file() else "MITHI_PREFLIGHT_INCOMPLETE"
+            phase=previous.rsplit("_",1)[0]
+            if phase not in ("MITHI_PREFLIGHT","MITHI_MODEL_LOAD","MITHI_SYNTHESIS","MITHI_VALIDATION"): phase="MITHI_VALIDATION"
+            diagnostic.write_text(phase+"_"+type(exc).__name__)
         print("Mithi local "+a.stage+" held: "+type(exc).__name__)
         sys.exit(1)
 

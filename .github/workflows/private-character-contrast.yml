@@ -36,7 +36,7 @@ jobs:
           umask 077
           P="$RUNNER_TEMP/character-story"
           mkdir -p "$P"
-          python -m unittest narration_service.test_character_story_audition narration_service.test_kitten_audio_quality narration_service.test_kitten_ternary_audition narration_service.test_kitten_ternary_story -q
+          python -m unittest narration_service.test_mithi_character_audition narration_service.test_character_story_audition narration_service.test_kitten_audio_quality narration_service.test_kitten_ternary_audition narration_service.test_kitten_ternary_story -q
           python -m narration_service.character_story_audition source "$P"
           python -c 'import json,sys,pathlib; p=pathlib.Path(sys.argv[1]); rows=json.loads((p/"story.json").read_text()); (p/"b-only.json").write_text(json.dumps({str(i):t["text"] for i,t in enumerate(rows) if t["who"]=="b"},ensure_ascii=False))' "$P"
       - name: Install pinned free local inference
@@ -75,7 +75,21 @@ jobs:
           # Read-only host; only the output is writable, no network or inherited credentials.
           # Mask the complete story and expose only the alternate actor's lines.
           cp "$P/b-only.json" "$RUNNER_TEMP/mithi-b-only.json"
-          sudo bwrap --unshare-net --unshare-pid --unshare-ipc --unshare-uts --die-with-parent --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --tmpfs "$P" --bind "$OUT" "$OUT" --clearenv --setenv HOME /tmp --setenv PATH /usr/bin:/bin --setenv HF_HUB_OFFLINE 1 --setenv TRANSFORMERS_OFFLINE 1 --setenv OMP_NUM_THREADS 4 --setenv MKL_NUM_THREADS 4 -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --no-new-privs --bounding-set=-all "$RUNNER_TEMP/mithi-venv/bin/python" -m narration_service.mithi_character_audition synthesize "$RUNNER_TEMP/mithi-model" --source "$RUNNER_TEMP/mithi-b-only.json" --dest "$OUT"
+          # bwrap deliberately drops all caps by default. Retain only the three
+          # needed by setpriv to change UID/GID and discard its own privileges.
+          # The adapter independently checks that no privileges survive before inference.
+          printf "MITHI_ISOLATION_PREFLIGHT\n" > "$P/status.txt"
+          sudo bwrap --cap-add CAP_SETUID --cap-add CAP_SETGID --cap-add CAP_SETPCAP --new-session --unshare-net --unshare-pid --unshare-ipc --unshare-uts --die-with-parent --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --tmpfs /run --tmpfs "$P" --bind "$OUT" "$OUT" --clearenv --setenv HOME /tmp --setenv PATH /usr/bin:/bin --setenv LD_LIBRARY_PATH "$pythonLocation/lib" --setenv PYTHONUNBUFFERED 1 --setenv HF_HUB_OFFLINE 1 --setenv TRANSFORMERS_OFFLINE 1 --setenv OMP_NUM_THREADS 4 --setenv MKL_NUM_THREADS 4 -- /usr/bin/setpriv --reuid "$(id -u)" --regid "$(id -g)" --clear-groups --no-new-privs --bounding-set=-all --inh-caps=-all --ambient-caps=-all "$RUNNER_TEMP/mithi-venv/bin/python" -m narration_service.mithi_character_audition synthesize "$RUNNER_TEMP/mithi-model" --source "$RUNNER_TEMP/mithi-b-only.json" --dest "$OUT" --expected-uid "$(id -u)" --expected-gid "$(id -g)" || {
+            rc=$?
+            CODE="MITHI_ISOLATION_EXIT_$rc"
+            if [[ -f "$OUT/diagnostic.txt" && ! -L "$OUT/diagnostic.txt" ]] && [[ $(wc -c < "$OUT/diagnostic.txt") -le 120 ]]; then
+              candidate=$(cat "$OUT/diagnostic.txt")
+              if [[ "$candidate" =~ ^MITHI_(PREFLIGHT|MODEL_LOAD|SYNTHESIS|VALIDATION)_[A-Za-z0-9_]+$ ]]; then CODE="$candidate"; fi
+            fi
+            printf "%s\n" "$CODE" > "$P/status.txt"
+            exit "$rc"
+          }
+          rm -f "$P/status.txt"
       - name: Download approved narrator and float32 character models
         id: download
         timeout-minutes: 12
