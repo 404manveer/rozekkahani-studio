@@ -1,0 +1,258 @@
+name: Private morning multi-character reel
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/character-dialogue-v1]
+    paths: [.github/morning-dialogue.request]
+permissions:
+  contents: read
+concurrency:
+  group: private-morning-dialogue
+  cancel-in-progress: false
+jobs:
+  morning:
+    if: github.ref == 'refs/heads/experiment/character-dialogue-v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 160
+    env:
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      ROZ_MODELS: ${{ github.workspace }}/models
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate private morning story and visual plan
+        id: source
+        env:
+          STUDIO_MORNING_DIALOGUE: ${{ secrets.STUDIO_MORNING_DIALOGUE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          P="$RUNNER_TEMP/character-story"
+          mkdir -p "$P"
+          python -m pip install -q jsonschema
+          python -m unittest narration_service.test_morning_dialogue narration_service.test_mithi_character_audition narration_service.test_character_story_audition narration_service.test_kitten_audio_quality narration_service.test_kitten_ternary_audition narration_service.test_kitten_ternary_story -q
+          python -m narration_service.morning_dialogue source "$P"
+          mkdir -p out
+          python -m director.plan "$P/story.txt" out/plan.json
+          python -m director.validate_plan out/plan.json > out/plan_check.txt 2>&1
+      - name: Install pinned free local inference
+        id: setup
+        timeout-minutes: 9
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/character-venv"
+          V="$RUNNER_TEMP/character-venv/bin/python"
+          "$V" -m pip install -q --no-cache-dir torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          "$V" -m pip install -q --no-cache-dir kittenml==0.9.9 'transformers>=4.55,<5' soundfile
+      - name: Build isolated Mithi CPU runtime
+        id: alternate_setup
+        timeout-minutes: 16
+        run: |
+          set -euo pipefail
+          docker version >/dev/null
+          # Build context has only dependencies and code, never the private story.
+          CTX="$RUNNER_TEMP/mithi-build"
+          mkdir -p "$CTX"
+          cp narration_service/mithi.Dockerfile "$CTX/Dockerfile"
+          cp narration_service/mithi_character_audition.py "$CTX/"
+          docker build --tag "studio-mithi-audition:$GITHUB_RUN_ID" "$CTX"
+      - name: Download pinned alternate model
+        id: alternate_download
+        timeout-minutes: 8
+        run: |
+          "$RUNNER_TEMP/character-venv/bin/python" -m narration_service.mithi_character_audition download "$RUNNER_TEMP/mithi-model"
+      - name: Verify phonemizer and complete public Hindi probe before private synthesis
+        id: public_probe
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/mithi-probe"
+          mkdir -m 700 "$OUT"
+          bash narration_service/run_mithi_container.sh "studio-mithi-audition:$GITHUB_RUN_ID" "$RUNNER_TEMP/mithi-model" "$OUT" probe
+      - name: Generate Radha voice offline
+        id: alternate_synthesis
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          P="$RUNNER_TEMP/character-story"
+          OUT="$RUNNER_TEMP/mithi-output"
+          mkdir -m 700 "$OUT"
+          printf "MITHI_ISOLATION_PREFLIGHT\n" > "$P/status.txt"
+          # Docker assigns unprivileged identity before exec: no setpriv or custom cap transition.
+          # No host checkout, credentials, full story, Docker socket, or network in the container.
+          bash narration_service/run_mithi_container.sh "studio-mithi-audition:$GITHUB_RUN_ID" "$RUNNER_TEMP/mithi-model" "$OUT" synthesize "$P/b-only.json" || {
+              rc=$?
+              CODE="MITHI_ISOLATION_EXIT_$rc"
+              if [[ -f "$OUT/diagnostic.txt" && ! -L "$OUT/diagnostic.txt" ]] && [[ $(wc -c < "$OUT/diagnostic.txt") -le 120 ]]; then
+                candidate=$(cat "$OUT/diagnostic.txt")
+                if [[ "$candidate" =~ ^MITHI_(PREFLIGHT|MODEL_LOAD|SYNTHESIS|VALIDATION)_[A-Za-z0-9_]+$ ]]; then CODE="$candidate"; fi
+              fi
+              printf "%s\n" "$CODE" > "$P/status.txt"
+              exit "$rc"
+            }
+          rm -f "$P/status.txt"
+      - name: Download approved narrator and float32 character models
+        id: download
+        timeout-minutes: 12
+        run: |
+          "$RUNNER_TEMP/character-venv/bin/python" -m narration_service.character_story_audition download "$RUNNER_TEMP/character-story" --models "$RUNNER_TEMP/character-models"
+      - name: Synthesize distinct voices and measured speech timeline
+        id: synthesis
+        timeout-minutes: 25
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: |
+          "$RUNNER_TEMP/character-venv/bin/python" -m narration_service.character_story_audition generate "$RUNNER_TEMP/character-story" --models "$RUNNER_TEMP/character-models" --alternate-b "$RUNNER_TEMP/mithi-output"
+      - name: Attach validated audio to the existing morning renderer
+        id: handoff
+        run: |
+          python -m narration_service.morning_dialogue attach "$RUNNER_TEMP/character-story" --out out
+          python -m mystery.narration_plan out/story.json out/plan.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg libegl1 libgles2 libgl1
+          unzip -q engine2.zip -d engine
+          cp engine_patch/gemini.py engine_patch/autorig.py engine/pipeline/   # fixes: Gemini model chain, solid (not see-through) animals
+          cp engine_patch/compose.py engine/pipeline/          # no whoosh/chime sound on scene changes; outro card support
+          cp mystery/narration_timing.py engine/
+          cp engine_patch/make.py engine_patch/to_story_json.py engine/   # fixed closing card instead of the written ending line
+          mkdir -p engine/assets/outro && cp engine_patch/outro/*.png engine/assets/outro/
+          cp engine_patch/qa_video.py engine/                   # checks of the real rendered video
+          nproc; free -g
+
+      - name: Check the character library
+        run: |
+          pip install -q jsonschema pillow
+          python -m assetlib.cli validate
+
+      - name: Make scene pictures
+        id: pictures
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          STORY_FILE: ${{ runner.temp }}/character-story/story.txt
+          STUDIO_STRICT_VISUALS: 'yes'
+        run: |
+          python3 - <<'PY'
+          import json, os
+          s = open(os.environ["STORY_FILE"], encoding="utf-8").read()
+          json.dump({"id": "enginetest", "title": "Engine test", "lang": "hi", "script": s}, open("payload.json", "w"), ensure_ascii=False)
+          PY
+          export PAYLOAD="$(cat payload.json)"
+          python3 scripts/images.py > out/image_run.log 2>&1
+          ls out | head -40
+
+      - name: Director - check the pictures, redraw only the bad ones (Gate 2)
+        id: image_gate
+        env:
+          STORY_FILE: ${{ runner.temp }}/character-story/story.txt
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          STUDIO_STRICT_VISUALS: 'yes'
+        run: python -m director.image_loop out/plan.json out > out/image_loop.log 2>&1
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            models
+            ~/.cache/hyperframes
+          key: roz-engine-v1-${{ hashFiles('engine2.zip') }}
+
+      - name: Install engine
+        working-directory: engine
+        run: |
+          pip install -q -r requirements.lock.txt
+          pip install -q jsonschema
+          npm ci --no-audit --no-fund
+          python -m pipeline.models
+
+      - name: Make the video
+        id: render
+        working-directory: engine
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python make.py ../out/story.json --out ../out/final.mp4 > ../out/render.log 2>&1
+      - name: Add the existing permanent closing card
+        id: outro
+        run: |
+          python3 components/magical-night-outro/validate.py
+          python3 components/magical-night-outro/render_preview.py --engine engine --out out/outro.mp4 --blend
+          cp out/final.mp4 out/story_only.mp4
+          python3 components/magical-night-outro/append_outro.py out/story_only.mp4 out/outro.mp4 out/final.mp4
+      - name: Check real rendered frames and audio
+        id: qa
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          (cd engine && python qa_video.py ../out/final.mp4 ../out/final.mp4.report.json ../out/work --outdir ../out/qa --max-seconds 90 > ../out/qa_run.log 2>&1)
+          python -m director.preview_quality out/story_only.mp4 out/final.mp4.report.json out/preview-quality.json
+          jq -e '.status == "PASS"' out/preview-quality.json >/dev/null
+          jq -e '[.results[] | select(.critical == true and .status != "PASS")] | length == 0' out/qa/qa_report.json >/dev/null
+          jq -e '.ok == true and .mode == "3d" and ([.shots[]|select(.mode=="animated")]|length)>0' out/final.mp4.report.json >/dev/null
+      - name: Generate private SEO and cover
+        id: seo
+        run: |
+          python -m mystery.studio_seo morning "$RUNNER_TEMP/character-story/seo-source.json" out/final.mp4 out
+          test -s out/seo.json && test -s out/cover.jpg
+      - name: Deliver complete reel, cover and SEO privately
+        id: deliver
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          OWNER_CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          ffmpeg -y -loglevel error -i out/final.mp4 -vf scale=720:-2 -c:v libx264 -preset veryfast -crf 23 -maxrate 3500k -bufsize 7000k -c:a aac -b:a 160k -movflags +faststart out/preview.mp4
+          send() {
+            local method="$1"; shift
+            curl -fsS --retry 2 --retry-all-errors --max-time 120 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/$method" -F "chat_id=$OWNER_CHAT_ID" "$@" > "$RUNNER_TEMP/telegram.json"
+            jq -e '.ok == true' "$RUNNER_TEMP/telegram.json" >/dev/null
+          }
+          send sendVideo -F "video=@out/preview.mp4" -F "supports_streaming=true" --form-string "caption=☀️ Private morning reel: Dadi + Ananya + Vaidehi, measured dialogue audio. Existing animation (no phoneme-level lip-sync yet). Not published."
+          send sendPhoto -F "photo=@out/cover.jpg"
+          send sendDocument -F "document=@out/seo.json" --form-string "caption=Private SEO. Not published."
+      - name: Report exact failed stage privately
+        if: failure() && !cancelled()
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          OWNER_CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+          SOURCE: ${{ steps.source.outcome }}
+          SETUP: ${{ steps.setup.outcome }}
+          ALT: ${{ steps.alternate_synthesis.outcome }}
+          AUDIO: ${{ steps.synthesis.outcome }}
+          HANDOFF: ${{ steps.handoff.outcome }}
+          PICTURES: ${{ steps.pictures.outcome }}
+          GATE: ${{ steps.image_gate.outcome }}
+          RENDER: ${{ steps.render.outcome }}
+          OUTRO: ${{ steps.outro.outcome }}
+          QA: ${{ steps.qa.outcome }}
+          SEO: ${{ steps.seo.outcome }}
+          DELIVERY: ${{ steps.deliver.outcome }}
+        run: |
+          DETAIL=""
+          if [ -s out/needs_human.json ]; then
+            DETAIL=$(jq -c '[.[]|{shot,status}]' out/needs_human.json)
+          elif [ -s "$RUNNER_TEMP/character-story/status.txt" ]; then
+            DETAIL=$(cat "$RUNNER_TEMP/character-story/status.txt")
+          fi
+          curl -fsS --max-time 30 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" -F "chat_id=$OWNER_CHAT_ID" --form-string "text=Private morning dialogue reel held: source=$SOURCE, setup=$SETUP, alternate=$ALT, speech=$AUDIO, handoff=$HANDOFF, pictures=$PICTURES, gate=$GATE, render=$RENDER, outro=$OUTRO, QA=$QA, SEO=$SEO, delivery=$DELIVERY. $DETAIL. No public post." > /dev/null
+      - name: Remove private files
+        if: always()
+        run: |
+          docker image rm "studio-mithi-audition:$GITHUB_RUN_ID" >/dev/null 2>&1 || true
+          rm -rf out payload.json overrides.json "$RUNNER_TEMP/mithi-probe" "$RUNNER_TEMP/mithi-build" "$RUNNER_TEMP/mithi-output" "$RUNNER_TEMP/mithi-model" "$RUNNER_TEMP/character-story" "$RUNNER_TEMP/character-venv" "$RUNNER_TEMP/character-models" "$RUNNER_TEMP/telegram.json"
+
