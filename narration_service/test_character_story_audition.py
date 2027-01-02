@@ -48,3 +48,14 @@ class CharacterStoryTests(unittest.TestCase):
                 generate(parse_story(self.fixture()),root,root,narrator_loader=Mock(),
                          narrator_render=Mock(side_effect=RuntimeError))
             self.assertFalse((root/"character_story.wav").exists())
+
+    def test_recognized_copy_wrappers_and_safe_row_diagnostics(self):
+        raw=self.fixture()
+        wrapped="```powershell\n@'\n"+raw+"\n'@ | gh secret set STUDIO_DIALOGUE_STORY --repo 404manveer/rozekkahani-studio\n```"
+        self.assertEqual(parse_story(wrapped),parse_story(raw))
+        with self.assertRaisesRegex(ValueError,"MANUAL_ROW_FIELDS_1_1"):
+            parse_story("bad wrapper\n"+raw)
+        with self.assertRaisesRegex(ValueError,"MANUAL_ROW_FIELDS_2_2"):
+            parse_story(raw.replace("a|suspicion|","a|",1))
+        with self.assertRaisesRegex(ValueError,"MANUAL_ROW_LABEL_OR_TEXT_2"):
+            parse_story(raw.replace("a|suspicion|","a|unknown|",1))

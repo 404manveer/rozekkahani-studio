@@ -30,20 +30,33 @@ MOODS={"calm":"mundane","suspicion":"contemplative","fear":"nervous",
 PACE={"calm":.90,"suspicion":.88,"fear":.92,"urgent":.95,"surprise":.94,
       "anger":.94,"affection":.86,"warm":.87,"sad":.86}
 
+def unwrap_story(raw):
+    """Accept only known copy/paste wrappers, never discard story rows."""
+    rows=raw.lstrip("\ufeff").strip().splitlines()
+    if len(rows)>=2 and rows[0].strip() in ("```","```powershell","```text") and rows[-1].strip()=="```":
+        rows=rows[1:-1]
+    if len(rows)>=2 and rows[0].strip()=="@'" and rows[-1].strip() in (
+        "'@", "'@ | gh secret set STUDIO_DIALOGUE_STORY --repo 404manveer/rozekkahani-studio"):
+        rows=rows[1:-1]
+    return rows
+
 def parse_story(raw):
     if not isinstance(raw,str) or not raw.strip():
         raise ValueError("MANUAL_STORY_MISSING")
     if len(raw)>5000:
         raise ValueError("MANUAL_STORY_INVALID")
     turns=[]
-    for line in raw.lstrip("\ufeff").splitlines():
+    for number,line in enumerate(unwrap_story(raw),1):
         if not line.strip(): continue
         parts=line.split("|")
-        if len(parts)!=3: raise ValueError("MANUAL_STORY_INVALID")
+        if len(parts)!=3: raise ValueError(f"MANUAL_ROW_FIELDS_{number}_{len(parts)}")
         who,mood,text=(p.strip() for p in parts)
         if who not in CAST or mood not in MOODS or any(c in text for c in "[]<>()") or re.search(r"[A-Za-z]",text):
-            raise ValueError("MANUAL_STORY_INVALID")
-        Sample("mystery",text) # bounded Hindi input, no accidental rewrite
+            raise ValueError(f"MANUAL_ROW_LABEL_OR_TEXT_{number}")
+        try:
+            Sample("mystery",text) # bounded Hindi input, no accidental rewrite
+        except ValueError as exc:
+            raise ValueError(f"MANUAL_ROW_HINDI_{number}") from exc
         turns.append({"who":who,"mood":mood,"text":text})
     validate_turns(turns)
     return turns
@@ -172,7 +185,7 @@ def main():
         known={"MANUAL_STORY_MISSING","MANUAL_STORY_INVALID","MODEL_REVISION_UNAVAILABLE","MODEL_FILE_MISSING",
                "CHARACTER_VOICE_UNAVAILABLE","WRONG_RATE","INVALID_AUDIO","RAW_PEAK_UNSAFE","SATURATED_PEAKS",
                "PCM_HEADROOM","MEASURED_STORY_DURATION","VOCODER_LIMIT_CHANGED"}
-        code=str(exc) if isinstance(exc,ValueError) and str(exc) in known else type(exc).__name__
+        code=str(exc) if isinstance(exc,ValueError) and (str(exc) in known or re.fullmatch(r"MANUAL_ROW_(?:FIELDS_[0-9]+_[0-9]+|LABEL_OR_TEXT_[0-9]+|HINDI_[0-9]+)",str(exc))) else type(exc).__name__
         phase=a.stage
         if a.stage=="generate" and (a.folder/"phase.txt").is_file():
             phase=(a.folder/"phase.txt").read_text(encoding="ascii")
