@@ -21,10 +21,26 @@ def line(value, maximum):
         raise ValueError("MORNING_DIALOGUE_FIELD")
     return value
 
-def prepare(raw, folder):
-    if not raw or len(raw)>24000:
+def decode_private_json(raw):
+    """Normalize known mobile copy wrappers only; never repair or replace story words."""
+    if not isinstance(raw,str) or not raw.strip() or len(raw)>24000:
         raise ValueError("MORNING_DIALOGUE_SOURCE")
-    data=json.loads(raw.lstrip("\ufeff"))
+    value=raw.strip().lstrip("\ufeff").strip()
+    lines=value.splitlines()
+    if len(lines)>=2 and lines[0].strip().lower() in ("```json","```") and lines[-1].strip()=="```":
+        value="\n".join(lines[1:-1]).strip()
+    try:
+        data=json.loads(value)
+        if isinstance(data,str):
+            data=json.loads(data)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"MORNING_DIALOGUE_JSON_LINE_{exc.lineno}_COLUMN_{exc.colno}") from None
+    if not isinstance(data,dict):
+        raise ValueError("MORNING_DIALOGUE_SCHEMA")
+    return data
+
+def prepare(raw, folder):
+    data=decode_private_json(raw)
     if set(data)!={"title","genre","caption","cast","turns"} or data["genre"] not in {"lesson","motivation","emotional"}:
         raise ValueError("MORNING_DIALOGUE_SCHEMA")
     title=line(data["title"],100); caption=line(data["caption"],160)
@@ -108,7 +124,9 @@ def main():
         if a.stage=="source": prepare(os.environ.pop("STUDIO_MORNING_DIALOGUE",""),a.folder)
         else: attach(a.folder,a.out)
     except Exception as exc:
-        code=str(exc) if re.fullmatch(r"MORNING_DIALOGUE_[A-Z_]+",str(exc)) else type(exc).__name__
+        code=str(exc) if re.fullmatch(r"MORNING_DIALOGUE_[A-Z_0-9]+",str(exc)) else type(exc).__name__
+        a.folder.mkdir(parents=True,exist_ok=True)
+        (a.folder/"status.txt").write_text(code, encoding="ascii")
         print("Private morning dialogue held:",code)
         return 1
     print("Private morning dialogue:",a.stage,"complete.")
