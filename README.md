@@ -6,6 +6,8 @@ Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, th
 
 ## Where we are now (2 Jan 2027)
 
+- Mithi contrast run 53280359661 confirmed Docker identity/capability checks pass, then failed with OSError inside model inference. Diagnose with separate no-secrets offline public greeting and full traceback (same model and dependencies). Full private story waits for verified runtime repair; no production changes.
+
 - Character contrast run 53279386274 reached model download, but the sandbox stripped the capabilities needed to switch to the runner UID before executing Mithi. Recovery preserves the offline/read-only isolation, explicitly drops the three temporary transition capabilities, validates actual process credentials and reports a safe failure phase. Retry 53279939535 still failed at setresuid; replace the custom transition with Docker's unprivileged UID/GID, network none, read-only root, dropped Linux caps, and only the alternate lines/model/output mounts. A real complete-story audition is still required; no live voice change.
 
 - Private character timbre contrast: retain approved Dadi and Meera (Ananya); test Mithi v2 Flash Vaidehi for Radha on the same owner story. Independent CPU model, no paid API, offline inference; listening approval required because native timbre and emotion may differ. The original three-voice path stays available; no production change.

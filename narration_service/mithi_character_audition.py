@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import traceback
 
 REPO="Oomni/mithi-v2-flash"
 REVISION_PREFIX="1fc0dd6"
@@ -56,9 +57,20 @@ def synthesize(folder, source, dest):
             raise ValueError("MITHI_INVALID_AUDIO")
         np.save(dest/f"{key}.npy",wav,allow_pickle=False)
 
+def public_probe(folder, dest):
+    """Same inference path, no private inputs or secrets; full traceback is safe here."""
+    source=dest/"public_probe.json"
+    source.write_text(json.dumps({"0":"नमस्ते।"},ensure_ascii=False),encoding="utf8")
+    synthesize(folder,source,dest)
+    import numpy as np
+    wav=np.load(dest/"0.npy",allow_pickle=False)
+    if len(wav)<2400 or float(np.max(np.abs(wav)))<0.001:
+        raise ValueError("MITHI_PROBE_SILENT")
+    print(f"Public Hindi probe passed: {len(wav)} samples, peak {float(np.max(np.abs(wav))):.4f}")
+
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("stage",choices=("download","synthesize"))
+    p.add_argument("stage",choices=("download","synthesize","probe"))
     p.add_argument("folder",type=Path)
     p.add_argument("--source",type=Path)
     p.add_argument("--dest",type=Path)
@@ -68,6 +80,9 @@ def main():
     os.umask(0o077)
     try:
         if a.stage=="download": download(a.folder)
+        elif a.stage=="probe":
+            verify_sandbox(a.expected_uid,a.expected_gid)
+            public_probe(a.folder,a.dest)
         else:
             (a.dest/"diagnostic.txt").write_text("MITHI_PREFLIGHT_INCOMPLETE")
             verify_sandbox(a.expected_uid,a.expected_gid)
@@ -82,6 +97,8 @@ def main():
             phase=previous.rsplit("_",1)[0]
             if phase not in ("MITHI_PREFLIGHT","MITHI_MODEL_LOAD","MITHI_SYNTHESIS","MITHI_VALIDATION"): phase="MITHI_VALIDATION"
             diagnostic.write_text(phase+"_"+type(exc).__name__)
+        if a.stage=="probe":
+            traceback.print_exc()
         print("Mithi local "+a.stage+" held: "+type(exc).__name__)
         sys.exit(1)
 

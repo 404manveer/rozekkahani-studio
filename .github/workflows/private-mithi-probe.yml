@@ -1,0 +1,56 @@
+name: Public-text Mithi runtime diagnosis
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment/character-dialogue-v1]
+    paths: [.github/mithi-probe.request]
+permissions:
+  contents: read
+concurrency:
+  group: mithi-runtime-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/experiment/character-dialogue-v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build same isolated runtime
+        timeout-minutes: 16
+        run: |
+          set -euo pipefail
+          CTX="$RUNNER_TEMP/mithi-build"
+          mkdir -p "$CTX"
+          cp narration_service/mithi.Dockerfile "$CTX/Dockerfile"
+          cp narration_service/mithi_character_audition.py "$CTX/"
+          docker build --tag "studio-mithi-probe:$GITHUB_RUN_ID" "$CTX"
+      - name: Download exact pinned public model
+        timeout-minutes: 7
+        run: |
+          set -euo pipefail
+          python -m pip install -q huggingface_hub
+          python -m narration_service.mithi_character_audition download "$RUNNER_TEMP/mithi-model"
+      - name: Diagnose exact failure with nonprivate Hindi greeting
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/mithi-probe"
+          mkdir -m 700 "$OUT"
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --user "$(id -u):$(id -g)" \
+            --tmpfs /tmp:rw,nosuid,nodev,size=512m --cpus 4 --pids-limit 512 \
+            --mount "type=bind,source=$RUNNER_TEMP/mithi-model,target=/model,readonly" \
+            --mount "type=bind,source=$OUT,target=/output" \
+            "studio-mithi-probe:$GITHUB_RUN_ID" probe /model \
+            --dest /output --expected-uid "$(id -u)" --expected-gid "$(id -g)"
+      - name: Clean diagnostic
+        if: always()
+        run: |
+          docker image rm "studio-mithi-probe:$GITHUB_RUN_ID" >/dev/null 2>&1 || true
+          rm -rf "$RUNNER_TEMP/mithi-build" "$RUNNER_TEMP/mithi-model" "$RUNNER_TEMP/mithi-probe"
