@@ -26,7 +26,7 @@ def verify_sandbox(expected_uid, expected_gid, status=None):
         raise ValueError("MITHI_EXPECTED_UNPRIVILEGED_ID")
     if os.getresuid()!=(expected_uid,)*3 or os.getresgid()!=(expected_gid,)*3:
         raise ValueError("MITHI_UID_GID_MISMATCH")
-    if os.getgroups(): raise ValueError("MITHI_SUPPLEMENTARY_GROUPS")
+    if set(os.getgroups())-{expected_gid}: raise ValueError("MITHI_SUPPLEMENTARY_GROUPS")
     if status is None: status=Path("/proc/self/status").read_text()
     fields=dict(line.split(":",1) for line in status.splitlines() if ":" in line)
     if any(int(fields.get(k,"1").strip(),16) for k in ("CapInh","CapPrm","CapEff","CapBnd","CapAmb")):

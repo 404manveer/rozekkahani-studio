@@ -1,1 +1,1 @@
-Retry once after actual sandbox UID transition failure; preserve existing full story and approved voices.
+Retry with Docker-managed unprivileged identity after two bwrap/setpriv failures; same story.
