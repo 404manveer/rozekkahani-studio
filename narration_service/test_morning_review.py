@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 from narration_service.morning_review import image_status, video_status
 
 class ReviewTests(unittest.TestCase):
@@ -14,4 +15,9 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(video_status(report,visual,1),"FAIL")
         visual["shots"]=[]
         with self.assertRaises(ValueError): video_status(report,visual,1)
+    def test_voice_and_renderer_python_versions_are_separate(self):
+        workflow=(Path(__file__).resolve().parents[1]/".github/workflows/private-morning-dialogue.yml").read_text()
+        self.assertLess(workflow.index("python-version: '3.11'"),workflow.index("id: synthesis"))
+        self.assertLess(workflow.index("id: synthesis"),workflow.index("python-version: '3.13'"))
+        self.assertLess(workflow.index("python-version: '3.13'"),workflow.index("id: engine_install"))
 if __name__=="__main__":unittest.main()
