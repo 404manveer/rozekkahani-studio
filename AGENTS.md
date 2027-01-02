@@ -2,6 +2,8 @@
 
 This repo makes a daily Hindi kids' cartoon Reel. The owner approves every post on Telegram. Free-tier only; never add paid services without approval.
 
+Quality first (owner, 2 Jan 2027): choose the highest-quality feasible model/decoder, visual and speech settings within free infrastructure. Do not trade perceived quality for shorter render time or smaller weights without owner approval. If free hardware cannot support the intended quality, hold or use the owner's local GPU option; never silently downgrade.
+
 ## Repository and README (owner, 30 Dec 2026)
 - The repository holds code and rules only. No stories, scripts, sample or dummy stories. Stories and characters go in the private database.
 - Every change updates the README section "Where we are now" (what runs, what changed, what was tested, what is next) in the same pull request.

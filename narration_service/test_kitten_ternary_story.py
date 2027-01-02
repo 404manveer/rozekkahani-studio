@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock
-import wave, struct
+import wave, struct, math
 from narration_service.kitten_ternary_story import direction,generate
 
 class StoryTests(unittest.TestCase):
@@ -19,12 +19,13 @@ class StoryTests(unittest.TestCase):
         data=self.data()
         with TemporaryDirectory() as folder:
             root=Path(folder)
-            def fake(model,text,path,**kw):
+            raw=[.2*math.sin(2*math.pi*173.3*i/24000) for i in range(24000)]
+            def fake_write(wav,path,gain):
                 with wave.open(str(path),"wb") as w:
                     w.setparams((1,2,24000,0,"NONE","not compressed"))
-                    w.writeframes(struct.pack("<h",400)*24000)
-            render=Mock(side_effect=fake)
-            generate(data,root,root,loader=Mock(return_value=object()),render=render)
+                    w.writeframes(b"".join(struct.pack("<h",round(v*gain*32767)) for v in wav))
+            render=Mock(return_value=raw)
+            generate(data,root,root,loader=Mock(return_value=object()),render=render,write=fake_write)
             self.assertEqual([c.args[1].split("] ",1)[1] for c in render.call_args_list],data["groups"])
             with wave.open(str(root/"full_story.wav")) as w:
                 self.assertAlmostEqual(w.getnframes()/w.getframerate(),4.24,places=2)

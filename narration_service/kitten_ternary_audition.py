@@ -9,6 +9,7 @@ import sys
 import traceback
 
 from narration_service.backend import check_audio
+from narration_service.kitten_audio_quality import allow_unclipped_output, check_raw, story_gain, check_pcm
 from mystery.dialogue_rehearsal import lines
 
 MODEL = "KittenML/kitten-tts-2"
@@ -16,10 +17,10 @@ MODEL_REVISION = "c93cb7c271baa51d9ae8204d5277988906f235a2"
 VOCODER_REPO = "ResembleAI/chatterbox-turbo"
 VOCODER_FILE = "s3gen_meanflow.safetensors"
 VOICE = "Hindi"
+DECODER = "default"
 ORDER = (("anger", "angry"), ("affection", "tender"))
 PATTERNS = ("config.json", "LICENSE*", "README.md", "lm/*.json", "lm/*.txt",
-            "lm/model-tl2-emb4.safetensors", "voices/**", "speaker/**",
-            "decoders/student_w4.pt")
+            "lm/model-tl2-emb4.safetensors", "voices/**", "speaker/**")
 
 def prompts(story):
     if story.get("manual_rehearsal") is not True:
@@ -53,11 +54,11 @@ def download(folder):
         raise ValueError("MODEL_REVISION_UNAVAILABLE")
     snapshot_download(repo_id=MODEL, revision=sha, local_dir=str(folder),
                       allow_patterns=list(PATTERNS), token=False)
-    for name in ("config.json", "lm/model-tl2-emb4.safetensors", "voices/voices.json", "decoders/student_w4.pt"):
+    for name in ("config.json", "lm/model-tl2-emb4.safetensors", "voices/voices.json"):
         if not (folder/name).is_file():
             raise ValueError("MODEL_FILE_MISSING")
-    # student_w4 replaces the flow only; the S3 tokenizer/vocoder still comes
-    # from Chatterbox. A local Kitten snapshot alone is not an offline install.
+    # The default flow and vocoder are in the separate Chatterbox checkpoint.
+    # A local Kitten snapshot alone is not an offline install.
     cached = vocoder_cache(folder,offline=False)
     offline = vocoder_cache(folder,offline=True)
     if cached != offline:
@@ -75,15 +76,15 @@ def load_model(folder, model_path):
     (folder/"phase.txt").write_text("vocoder_preflight",encoding="ascii")
     vocoder_cache(model_path,offline=True)
     (folder/"phase.txt").write_text("model_load",encoding="ascii")
-    model=KittenTTS(str(model_path),device="cpu",weights="emb4",decoder="student_w4",
+    model=KittenTTS(str(model_path),device="cpu",weights="emb4",decoder=DECODER,
                     cache_dir=str(model_path/"hub-cache"))
     if VOICE not in model.available_voices:
         raise ValueError("HINDI_VOICE_UNAVAILABLE")
+    allow_unclipped_output(model)
     return model
 
-def render_segment(model, text, path, *, seed, max_tokens):
+def synthesize_raw(model, text, *, seed, max_tokens):
     import numpy as np
-    import soundfile as sf
     import torch
     torch.manual_seed(seed)
     wav=np.asarray(model.generate(text,voice=VOICE,normalize=False,
@@ -92,10 +93,21 @@ def render_segment(model, text, path, *, seed, max_tokens):
         raise ValueError("INVALID_AUDIO")
     if int(model.sample_rate)!=24000:
         raise ValueError("WRONG_RATE")
+    check_raw(wav)
+    return wav
+
+def write_segment(wav, path, gain):
+    import numpy as np
+    import soundfile as sf
     tmp=path.with_suffix(".partial.wav")
-    sf.write(str(tmp),wav,24000,subtype="PCM_16")
+    sf.write(str(tmp),np.asarray(wav)*gain,24000,subtype="PCM_16")
     check_audio(tmp)
+    check_pcm(tmp)
     tmp.replace(path)
+
+def render_segment(model, text, path, *, seed, max_tokens):
+    wav=synthesize_raw(model,text,seed=seed,max_tokens=max_tokens)
+    write_segment(wav,path,story_gain([wav]))
 
 def synthesize(story, folder, model_path):
     direction=prompts(story)
@@ -126,7 +138,7 @@ def main():
             print("Private Kitten TTS 2 audio generated and technically checked.")
     except Exception as exc:
         known={"MODEL_REVISION_UNAVAILABLE","MODEL_FILE_MISSING","HINDI_VOICE_UNAVAILABLE",
-               "VOCODER_MISSING","VOCODER_CACHE_MISMATCH","INVALID_AUDIO","WRONG_RATE","OWNER_SCENE_REQUIRED","EMOTION_NOT_UNIQUE","INVALID_DIALOGUE_MARKUP"}
+               "VOCODER_MISSING","VOCODER_CACHE_MISMATCH","INVALID_AUDIO","WRONG_RATE","OWNER_SCENE_REQUIRED","EMOTION_NOT_UNIQUE","INVALID_DIALOGUE_MARKUP","VOCODER_LIMIT_CHANGED","RAW_PEAK_UNSAFE","SATURATED_PEAKS","PCM_HEADROOM","WORD_COVERAGE"}
         code=str(exc) if isinstance(exc,ValueError) and str(exc) in known else type(exc).__name__
         phase=a.stage
         if a.stage in ("synthesize","story") and (a.folder/"phase.txt").is_file():

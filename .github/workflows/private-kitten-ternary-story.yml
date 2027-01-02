@@ -1,4 +1,4 @@
-name: Private Kitten TTS 2 full story audition
+name: Private Kitten TTS 2 high-quality story audition
 on:
   workflow_dispatch:
   push:
@@ -13,7 +13,7 @@ jobs:
   audition:
     if: github.ref == 'refs/heads/experiment/character-dialogue-v1'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 55
     env:
       OMP_NUM_THREADS: '4'
       MKL_NUM_THREADS: '4'
@@ -38,7 +38,7 @@ jobs:
           umask 077
           P="$RUNNER_TEMP/ternary-story"
           mkdir -p "$P"
-          python -m unittest narration_service.test_kitten_ternary_audition narration_service.test_kitten_ternary_story -q
+          python -m unittest narration_service.test_kitten_ternary_audition narration_service.test_kitten_ternary_story narration_service.test_kitten_audio_quality -q
           python -m pip install -q jsonschema requests
           python -m narration_service.audition.ananya_preview source "$P/story.json"
           python -c 'import json,sys; from narration_service.kitten_ternary_story import direction; direction(json.load(open(sys.argv[1])))' "$P/story.json"
@@ -56,9 +56,9 @@ jobs:
         timeout-minutes: 10
         run: |
           "$RUNNER_TEMP/ternary-story-venv/bin/python" -m narration_service.kitten_ternary_audition download "$RUNNER_TEMP/ternary-story" --model "$RUNNER_TEMP/ternary-story-model"
-      - name: Generate complete Hindi story with native emotion direction
+      - name: Generate complete Hindi story with stock decoder and peak QA
         id: synthesis
-        timeout-minutes: 22
+        timeout-minutes: 30
         env:
           HF_HUB_OFFLINE: '1'
           TRANSFORMERS_OFFLINE: '1'
@@ -83,7 +83,7 @@ jobs:
             jq -e '.ok == true' "$P/telegram.json" >/dev/null
           }
           if [[ "$SYNTHESIS" == success && -s "$P/full_story.wav" ]]; then
-            send sendDocument -F "document=@$P/full_story.wav" --form-string "caption=Private full Hindi story | Kitten TTS 2 native expression | same stock Hindi voice. Listen for natural pacing, dialogue emotion and pronunciation. No music or post."
+            send sendDocument -F "document=@$P/full_story.wav" --form-string "caption=Private full Hindi story | Kitten TTS 2 DEFAULT decoder | unclipped waveform and -3 dBFS headroom | same Hindi voice. Listen for crackling, clarity and storytelling. No music or post."
             echo "Telegram accepted complete story audio."
           else
             CODE=unavailable

@@ -36,7 +36,7 @@ jobs:
           umask 077
           P="$RUNNER_TEMP/ternary-audition"
           mkdir -p "$P"
-          python -m unittest narration_service.test_kitten_ternary_audition -q
+          python -m unittest narration_service.test_kitten_ternary_audition narration_service.test_kitten_audio_quality -q
           python -m mystery.dialogue_rehearsal manual "$P/story.json" --folder "$P"
           python -c 'import json,sys; from narration_service.kitten_ternary_audition import prompts; prompts(json.load(open(sys.argv[1])))' "$P/story.json"
       - name: Install pinned local CPU inference
@@ -82,7 +82,7 @@ jobs:
           }
           for item in anger affection; do
             if [[ -s "$P/$item.wav" ]]; then
-              send sendDocument -F "document=@$P/$item.wav" --form-string "caption=Private Kitten TTS 2 stock Hindi | $item | emb4 + student_w4. Please judge pronunciation and expression. Nothing posted."
+              send sendDocument -F "document=@$P/$item.wav" --form-string "caption=Private Kitten TTS 2 stock Hindi | $item | emb4 + default decoder; headroom checked. Please judge pronunciation and expression. Nothing posted."
               sent=$((sent+1))
               echo "Delivered $item sample."
             fi

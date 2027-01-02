@@ -5,8 +5,9 @@ speaker cloning, voice conversion, hosted inference, editorial calls or posting.
 from narration_service.audition.ananya_preview import GENRES, MAX_GROUPS
 from narration_service.audition.contracts import Sample
 from narration_service.audition.directed import plan
-from narration_service.kitten_ternary_audition import load_model, render_segment
+from narration_service.kitten_ternary_audition import load_model, synthesize_raw, write_segment
 from narration_service.backend import check_audio
+from narration_service.kitten_audio_quality import story_gain, check_pcm
 from mystery.connected_voice_preview import concatenate
 from mystery.narration_timing import trim_edges
 
@@ -25,14 +26,19 @@ def direction(data):
     # Heuristic native tags guide delivery, not separate speakers or guaranteed emotions.
     return [(TAGS[d.label],g) for d,g in zip(plan(groups),groups)]
 
-def generate(data,folder,model_path,loader=load_model,render=render_segment):
+def generate(data,folder,model_path,loader=load_model,render=synthesize_raw,write=write_segment):
     beats=direction(data)
     model=loader(folder,model_path)
-    paths=[]
+    raw=[]
     for i,(tag,text) in enumerate(beats,1):
         (folder/"phase.txt").write_text(f"story_beat_{i}",encoding="ascii")
+        raw.append(render(model,f"[{tag}] {text}",seed=42+i,max_tokens=700))
+    (folder/"phase.txt").write_text("story_headroom",encoding="ascii")
+    gain=story_gain(raw)
+    paths=[]
+    for i,wav in enumerate(raw,1):
         path=folder/f"beat_{i:02d}.wav"
-        render(model,f"[{tag}] {text}",path,seed=42+i,max_tokens=700)
+        write(wav,path,gain)
         trim_edges(path)
         check_audio(path)
         paths.append(path)
@@ -42,4 +48,5 @@ def generate(data,folder,model_path,loader=load_model,render=render_segment):
     spans=concatenate(paths,tmp)
     if len(spans)!=len(beats):
         raise ValueError("WORD_COVERAGE")
+    check_pcm(tmp)
     tmp.replace(folder/"full_story.wav")
