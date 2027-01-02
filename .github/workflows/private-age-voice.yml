@@ -1,0 +1,97 @@
+name: Private age-designed Hindi dialogue audition
+on:
+  push:
+    branches: [experiment/character-dialogue-v1]
+    paths: [.github/age-voice.request]
+permissions:
+  contents: read
+concurrency:
+  group: private-age-voice
+  cancel-in-progress: false
+jobs:
+  audition:
+    if: github.ref == 'refs/heads/experiment/character-dialogue-v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Select exact existing child and mother dialogue
+        id: source
+        env:
+          STUDIO_MORNING_DIALOGUE: ${{ secrets.STUDIO_MORNING_DIALOGUE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/age-source" "$RUNNER_TEMP/age-output" "$RUNNER_TEMP/age-model"
+          python -m unittest narration_service.test_voxcpm_age_audition -q
+          python -m narration_service.voxcpm_age_audition source "$RUNNER_TEMP/age-source/turns.json"
+      - name: Build CPU runtime without secrets
+        id: setup
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          CTX="$RUNNER_TEMP/age-build"
+          mkdir -p "$CTX"
+          cp narration_service/voxcpm_age_audition.py "$CTX/"
+          cp narration_service/voxcpm_age.Dockerfile "$CTX/Dockerfile"
+          docker build -t "studio-age-voice:$GITHUB_RUN_ID" "$CTX"
+      - name: Download pinned public model without private data
+        id: download
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          docker run --rm --user "$(id -u):$(id -g)" --cap-drop=ALL --security-opt=no-new-privileges \
+            -e HOME=/tmp -e HF_HOME=/tmp/hf -e HF_HUB_DISABLE_IMPLICIT_TOKEN=1 -e HF_HUB_DISABLE_TELEMETRY=1 \
+            -v "$RUNNER_TEMP/age-model:/model" "studio-age-voice:$GITHUB_RUN_ID" download /model
+      - name: Generate child and mother with native age control
+        id: synthesis
+        timeout-minutes: 25
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --read-only --user "$(id -u):$(id -g)" --cap-drop=ALL --security-opt=no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,size=1g -e HOME=/tmp -e HF_HOME=/tmp/hf -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 \
+            -e OMP_NUM_THREADS=4 -e MKL_NUM_THREADS=4 \
+            -v "$RUNNER_TEMP/age-model:/model:ro" -v "$RUNNER_TEMP/age-source/turns.json:/source.json:ro" \
+            -v "$RUNNER_TEMP/age-output:/out" "studio-age-voice:$GITHUB_RUN_ID" synthesize /model --source /source.json --dest /out/dialogue.wav
+          test -f "$RUNNER_TEMP/age-output/dialogue.wav" && test ! -L "$RUNNER_TEMP/age-output/dialogue.wav"
+          python -c 'import sys,wave; w=wave.open(sys.argv[1],"rb"); assert w.getframerate()==48000 and w.getnchannels()==1 and w.getsampwidth()==3 and 0.8<w.getnframes()/48000<61; assert len(w.readframes(w.getnframes()))==w.getnframes()*3' "$RUNNER_TEMP/age-output/dialogue.wav"
+      - name: Deliver only to owner
+        id: delivery
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          OWNER_CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 90 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" \
+            -F "chat_id=$OWNER_CHAT_ID" -F "document=@$RUNNER_TEMP/age-output/dialogue.wav" \
+            --form-string "caption=Private VoxCPM2 age-designed audition: Meera (child) and Maa (adult) in their original dialogue order. Please judge age, clarity, natural delivery and contrast. No pitch shift, no post." | jq -e '.ok == true' >/dev/null
+      - name: Report hold privately
+        if: failure() && !cancelled()
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          OWNER_CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+          SOURCE: ${{ steps.source.outcome }}
+          SETUP: ${{ steps.setup.outcome }}
+          DOWNLOAD: ${{ steps.download.outcome }}
+          VOICE: ${{ steps.synthesis.outcome }}
+          DELIVERY: ${{ steps.delivery.outcome }}
+        run: |
+          DETAIL=""
+          for p in "$RUNNER_TEMP/age-source/turns.status" "$RUNNER_TEMP/age-output/status.txt"; do
+            if [[ -f "$p" && ! -L "$p" && $(wc -c < "$p") -le 100 ]]; then
+              C=$(cat "$p")
+              if [[ "$C" =~ ^[A-Za-z0-9_]+$ ]]; then DETAIL="$C"; fi
+            fi
+          done
+          curl -fsS --max-time 30 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" -F "chat_id=$OWNER_CHAT_ID" \
+            --form-string "text=Private age-designed voice audition held: source=$SOURCE, setup=$SETUP, download=$DOWNLOAD, synthesis=$VOICE, delivery=$DELIVERY. code=$DETAIL. No production change or post." >/dev/null
+      - name: Clear all private material
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/age-source" "$RUNNER_TEMP/age-output" "$RUNNER_TEMP/age-build" "$RUNNER_TEMP/age-model"
+          docker image rm "studio-age-voice:$GITHUB_RUN_ID" >/dev/null 2>&1 || true
