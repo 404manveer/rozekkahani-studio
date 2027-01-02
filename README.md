@@ -4,7 +4,7 @@ Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, th
 
 **Read "Where we are now" first. It is updated with every change.**
 
-## Where we are now (30 Dec 2026)
+## Where we are now (3 Jan 2027)
 
 - **No posting until the new story and script setup works** (owner). The owner turns the two Telegram switches off (`/autopilot off`, `/evening off`); the code does not do this by itself.
 - **The repository holds code and rules only.** No stories, scripts or story data. Stories and saved characters live in the private database (Cloudflare D1).
@@ -17,6 +17,8 @@ Daily Hindi stories for Dadi Ki Kahani Potli. Start here for project context, th
 | Evening reel | Still writes with Gemini and keeps its memory on the branch `evening-state`, not in the database |
 | Test jobs `Test engine`, `Morning cast test` | Need a story; they stop with a message until they can read one from the database |
 | Branches | `main` and `evening-state` |
+
+**Approved morning voices (3 Jan 2027):** private mixed-engine audition [53337535827](https://github.com/404manveer/rozekkahani-studio/actions/runs/53337535827) succeeded and the owner approved the complete audio. Dadi = Kitten TTS 2 native Hindi high-quality decoder; Meera = Kokoro `hf_beta` (approved for this story, not a documented child preset); Maa = Mithi Vaidehi. Stock models, offline generation, no pitch shifting, no paid API, no story rewrites. The voice code and manual **Private approved morning voices** workflow are available; only the existing owner-only Telegram destination receives the audition. The daily `make-video.yml`, evening workflow, scheduler and posting are unchanged until a complete new reel is approved. Other unapproved experiments stay on their branch. Release checks: 25 offline voice tests passed on the focused main-based source; workflow YAML and shell syntax validated. The previous 29-test audition included separate experimental rendering tests, which are not part of this release. Cloudflare cache restore uses the existing D1 tables without running migrations. A new cache fingerprint may require re-synthesis. Next: integrate measured dialogue clips in a private rendered morning reel and validate animation, pronunciation and pacing before switching daily production.
 
 ### What we did
 

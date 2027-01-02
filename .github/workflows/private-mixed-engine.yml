@@ -1,0 +1,200 @@
+name: Private approved morning voices
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: private-mixed-engine-dialogue
+  cancel-in-progress: false
+jobs:
+  morning:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 95
+    env:
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      ROZ_MODELS: ${{ github.workspace }}/models
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate private morning story and exact cast
+        id: source
+        env:
+          STUDIO_MORNING_DIALOGUE: ${{ secrets.STUDIO_MORNING_DIALOGUE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          P="$RUNNER_TEMP/character-story"
+          mkdir -p "$P"
+          python -m unittest narration_service.test_morning_checkpoint narration_service.test_morning_dialogue narration_service.test_mithi_character_audition narration_service.test_character_story_audition narration_service.test_kitten_audio_quality narration_service.test_kitten_ternary_audition narration_service.test_kitten_ternary_story -q
+          python -m unittest narration_service.test_multi_engine_audition -q
+          python -m narration_service.multi_engine_audition source "$P"
+          mkdir -p out
+      - name: Restore private audio checkpoint
+        id: audio_cache
+        env:
+          STUDIO_D1_ID: ${{ vars.STUDIO_D1_ID }}
+          STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          RESULT=$(python -m narration_service.morning_checkpoint restore audio "$RUNNER_TEMP/character-story" out) || { printf '%s\n' "$RESULT"; exit 1; }
+          [[ "$RESULT" == hit || "$RESULT" == miss ]]
+          echo "result=$RESULT" >> "$GITHUB_OUTPUT"
+          echo "Private audio checkpoint: $RESULT"
+      - name: Install pinned free local inference
+        id: setup
+        if: steps.audio_cache.outputs.result == 'miss'
+        timeout-minutes: 9
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/character-venv"
+          V="$RUNNER_TEMP/character-venv/bin/python"
+          "$V" -m pip install -q --no-cache-dir torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          "$V" -m pip install -q --no-cache-dir kittenml==0.9.9 'transformers>=4.55,<5' soundfile
+      - name: Build isolated Mithi CPU runtime
+        id: alternate_setup
+        if: steps.audio_cache.outputs.result == 'miss'
+        timeout-minutes: 16
+        run: |
+          set -euo pipefail
+          docker version >/dev/null
+          # Build context has only dependencies and code, never the private story.
+          CTX="$RUNNER_TEMP/mithi-build"
+          mkdir -p "$CTX"
+          cp narration_service/mithi.Dockerfile "$CTX/Dockerfile"
+          cp narration_service/mithi_character_audition.py "$CTX/"
+          docker build --tag "studio-mithi-audition:$GITHUB_RUN_ID" "$CTX"
+      - name: Download pinned alternate model
+        id: alternate_download
+        if: steps.audio_cache.outputs.result == 'miss'
+        timeout-minutes: 8
+        run: |
+          "$RUNNER_TEMP/character-venv/bin/python" -m narration_service.mithi_character_audition download "$RUNNER_TEMP/mithi-model"
+      - name: Verify phonemizer and complete public Hindi probe before private synthesis
+        id: public_probe
+        if: steps.audio_cache.outputs.result == 'miss'
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/mithi-probe"
+          mkdir -m 700 "$OUT"
+          bash narration_service/run_mithi_container.sh "studio-mithi-audition:$GITHUB_RUN_ID" "$RUNNER_TEMP/mithi-model" "$OUT" probe
+      - name: Generate mother voice offline
+        id: alternate_synthesis
+        if: steps.audio_cache.outputs.result == 'miss'
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          P="$RUNNER_TEMP/character-story"
+          OUT="$RUNNER_TEMP/mithi-output"
+          mkdir -m 700 "$OUT"
+          printf "MITHI_ISOLATION_PREFLIGHT\n" > "$P/status.txt"
+          # Docker assigns unprivileged identity before exec: no setpriv or custom cap transition.
+          # No host checkout, credentials, full story, Docker socket, or network in the container.
+          bash narration_service/run_mithi_container.sh "studio-mithi-audition:$GITHUB_RUN_ID" "$RUNNER_TEMP/mithi-model" "$OUT" synthesize "$P/b-only.json" || {
+              rc=$?
+              CODE="MITHI_ISOLATION_EXIT_$rc"
+              if [[ -f "$OUT/diagnostic.txt" && ! -L "$OUT/diagnostic.txt" ]] && [[ $(wc -c < "$OUT/diagnostic.txt") -le 120 ]]; then
+                candidate=$(cat "$OUT/diagnostic.txt")
+                if [[ "$candidate" =~ ^MITHI_(PREFLIGHT|MODEL_LOAD|SYNTHESIS|VALIDATION)_[A-Za-z0-9_]+$ ]]; then CODE="$candidate"; fi
+              fi
+              printf "%s\n" "$CODE" > "$P/status.txt"
+              exit "$rc"
+            }
+          rm -f "$P/status.txt"
+      - name: Download approved narrator and float32 character models
+        id: download
+        if: steps.audio_cache.outputs.result == 'miss'
+        timeout-minutes: 12
+        run: |
+          "$RUNNER_TEMP/character-venv/bin/python" -m narration_service.character_story_audition download "$RUNNER_TEMP/character-story" --models "$RUNNER_TEMP/character-models"
+      - name: Synthesize distinct voices and measured speech timeline
+        id: synthesis
+        if: steps.audio_cache.outputs.result == 'miss'
+        timeout-minutes: 25
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: |
+          "$RUNNER_TEMP/character-venv/bin/python" -m narration_service.character_story_audition generate "$RUNNER_TEMP/character-story" --models "$RUNNER_TEMP/character-models" --alternate-b "$RUNNER_TEMP/mithi-output"
+      - name: Build isolated Kokoro runtime
+        id: child_setup
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          CTX="$RUNNER_TEMP/kokoro-build"
+          mkdir -p "$CTX" "$RUNNER_TEMP/kokoro-model" "$RUNNER_TEMP/kokoro-output"
+          cp narration_service/kokoro_child.Dockerfile "$CTX/Dockerfile"
+          cp narration_service/kokoro_child_audition.py narration_service/kitten_audio_quality.py "$CTX/"
+          docker build --tag "studio-kokoro:$GITHUB_RUN_ID" "$CTX"
+      - name: Download pinned stock Hindi voice
+        id: child_download
+        timeout-minutes: 9
+        run: |
+          set -euo pipefail
+          docker run --rm --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
+            --env HOME=/tmp --env HF_HOME=/tmp/hf --env HF_HUB_DISABLE_IMPLICIT_TOKEN=1 --env HF_HUB_DISABLE_TELEMETRY=1 \
+            --mount "type=bind,source=$RUNNER_TEMP/kokoro-model,target=/model" \
+            "studio-kokoro:$GITHUB_RUN_ID" download /model
+      - name: Generate only Meera dialogue using Kokoro
+        id: child
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --read-only --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,mode=1777,size=512m --tmpfs /phonemizer-tmp:rw,exec,nosuid,nodev,mode=1777,size=256m \
+            --env TMPDIR=/phonemizer-tmp --env HOME=/tmp --env HF_HOME=/tmp/hf --env HF_HUB_OFFLINE=1 --env TRANSFORMERS_OFFLINE=1 \
+            --mount "type=bind,source=$RUNNER_TEMP/kokoro-model,target=/model,readonly" \
+            --mount "type=bind,source=$RUNNER_TEMP/character-story/a-only.json,target=/input.json,readonly" \
+            --mount "type=bind,source=$RUNNER_TEMP/kokoro-output,target=/output" \
+            "studio-kokoro:$GITHUB_RUN_ID" render /model --source /input.json --out /output
+      - name: Assemble exact complete story
+        id: mix
+        run: |
+          python -m narration_service.multi_engine_audition mix "$RUNNER_TEMP/character-story" --candidate "$RUNNER_TEMP/kokoro-output" --out "$RUNNER_TEMP/character-story/mixed.wav"
+      - name: Deliver private audio only
+        id: deliver
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          OWNER_CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 90 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F "chat_id=$OWNER_CHAT_ID" \
+            -F "document=@$RUNNER_TEMP/character-story/mixed.wav" --form-string "caption=Private complete morning story: Dadi Kitten TTS 2, Meera Kokoro hf_beta (owner-approved for this story), Maa Mithi Vaidehi. Same dialogue, no pitch shift or post. Judge whether the child sounds natural and clear." | jq -e '.ok == true' >/dev/null
+      - name: Report exact held stage privately
+        if: failure() && !cancelled()
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          OWNER_CHAT_ID: ${{ secrets.OWNER_CHAT_ID }}
+          SOURCE: ${{ steps.source.outcome }}
+          CACHE: ${{ steps.audio_cache.outputs.result }}
+          BASELINE: ${{ steps.synthesis.outcome }}
+          CHILD_SETUP: ${{ steps.child_setup.outcome }}
+          CHILD_DOWNLOAD: ${{ steps.child_download.outcome }}
+          CHILD: ${{ steps.child.outcome }}
+          MIX: ${{ steps.mix.outcome }}
+        run: |
+          set -euo pipefail
+          CODE=""
+          for f in "$RUNNER_TEMP/character-story/mix-status.txt" "$RUNNER_TEMP/character-story/status.txt" "$RUNNER_TEMP/kokoro-output/status.txt"; do
+            if [[ -f "$f" && ! -L "$f" && $(wc -c < "$f") -le 500 ]]; then
+              c=$(cat "$f")
+              if [[ "$c" =~ ^[A-Za-z0-9_.:,]+$ ]]; then CODE="$c"; fi
+            fi
+          done
+          curl -fsS --max-time 30 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" -F "chat_id=$OWNER_CHAT_ID" \
+            --form-string "text=Private mixed-engine audition held: source=$SOURCE cache=$CACHE baseline=$BASELINE child_setup=$CHILD_SETUP child_download=$CHILD_DOWNLOAD child=$CHILD mix=$MIX code=$CODE. Nothing posted." >/dev/null
+      - name: Remove private files
+        if: always()
+        run: |
+          docker image rm "studio-mithi-audition:$GITHUB_RUN_ID" "studio-kokoro:$GITHUB_RUN_ID" >/dev/null 2>&1 || true
+          rm -rf out "$RUNNER_TEMP/mithi-probe" "$RUNNER_TEMP/mithi-build" "$RUNNER_TEMP/mithi-output" "$RUNNER_TEMP/mithi-model" "$RUNNER_TEMP/character-story" "$RUNNER_TEMP/character-venv" "$RUNNER_TEMP/character-models" "$RUNNER_TEMP/kokoro-build" "$RUNNER_TEMP/kokoro-model" "$RUNNER_TEMP/kokoro-output"
