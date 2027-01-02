@@ -23,6 +23,7 @@ MINI_REPO="KittenML/kitten-tts-2-mini"
 MINI_REVISION="8e89ae2a718ee4bb893c67d67657e520e6112faf"
 MINI_FILES=("config.json","vocab.json","kitten_tts_2_mini.safetensors","voices_hi.npz")
 CAST={"narrator":"Hindi","a":"Ananya","b":"Priya"}
+ALTERNATE_B="Mithi v2 Flash / Vaidehi"
 MOODS={"calm":"mundane","suspicion":"contemplative","fear":"nervous",
        "urgent":"excited","surprise":"surprised","anger":"angry",
        "affection":"tender","warm":"tender","sad":"sad"}
@@ -124,8 +125,10 @@ def soften(wav,gain):
     return wav if gain==1 else [float(v)*gain for v in wav]
 
 def generate(turns,folder,models,narrator_loader=load_model,narrator_render=synthesize_raw,
-             character_loader=load_characters,character_render=render_character,write=write_segment):
+             character_loader=load_characters,character_render=render_character,write=write_segment,alternate_b=None):
     validate_turns(turns)
+    if alternate_b is not None and set(alternate_b)!={i for i,t in enumerate(turns) if t["who"]=="b"}:
+        raise ValueError("ALTERNATE_TURN_COVERAGE")
     narration=[(i,t) for i,t in enumerate(turns) if t["who"]=="narrator"]
     directions=performance([(MOODS[t["mood"]],t["text"]) for _,t in narration])
     raw=[None]*len(turns)
@@ -140,7 +143,8 @@ def generate(turns,folder,models,narrator_loader=load_model,narrator_render=synt
     for i,t in enumerate(turns):
         if t["who"]=="narrator": continue
         (folder/"phase.txt").write_text(f"character_turn_{i+1}",encoding="ascii")
-        wav=character_render(characters,t,43+i)
+        wav=alternate_b[i] if alternate_b is not None and t["who"]=="b" else character_render(characters,t,43+i)
+        check_raw(wav)
         raw[i]=soften(wav,SOFT_GAIN if t["mood"] in ("affection","warm","sad") else 1)
     del characters
     (folder/"phase.txt").write_text("story_headroom",encoding="ascii")
@@ -160,7 +164,7 @@ def generate(turns,folder,models,narrator_loader=load_model,narrator_render=synt
     check_pcm(tmp)
     tmp.replace(folder/"character_story.wav")
     # Private timing aid; no transcript or audio in Git or Actions artifacts.
-    manifest={"voices":CAST,"turns":[dict(span,who=t["who"],mood=t["mood"]) for t,span in zip(turns,spans)],
+    manifest={"voices":dict(CAST,b=ALTERNATE_B) if alternate_b is not None else CAST,"turns":[dict(span,who=t["who"],mood=t["mood"]) for t,span in zip(turns,spans)],
               "limitation":"Narrator native expression; character native speed and gentle dynamics, not true emotion or lip-sync."}
     (folder/"timing.json").write_text(json.dumps(manifest),encoding="utf8")
 
@@ -169,6 +173,7 @@ def main():
     p.add_argument("stage",choices=("source","download","generate"))
     p.add_argument("folder",type=Path)
     p.add_argument("--models",type=Path)
+    p.add_argument("--alternate-b",type=Path)
     a=p.parse_args()
     os.umask(0o077)
     a.folder.mkdir(parents=True,exist_ok=True)
@@ -179,12 +184,19 @@ def main():
             from contextlib import redirect_stdout,redirect_stderr
             turns=json.loads((a.folder/"story.json").read_text(encoding="utf8"))
             with open(os.devnull,"w") as quiet,redirect_stdout(quiet),redirect_stderr(quiet):
-                generate(turns,a.folder,a.models)
+                alternate=None
+                if a.alternate_b:
+                    import numpy as np
+                    alternate={i:np.load(a.alternate_b/f"{i}.npy",allow_pickle=False) for i,t in enumerate(turns) if t["who"]=="b"}
+                    for wav in alternate.values():
+                        if wav.ndim!=1 or not 0<len(wav)<=24000*40 or not np.isfinite(wav).all():
+                            raise ValueError("INVALID_AUDIO")
+                generate(turns,a.folder,a.models,alternate_b=alternate)
             print("Complete three-voice story generated and checked.")
     except Exception as exc:
         known={"MANUAL_STORY_MISSING","MANUAL_STORY_INVALID","MODEL_REVISION_UNAVAILABLE","MODEL_FILE_MISSING",
                "CHARACTER_VOICE_UNAVAILABLE","WRONG_RATE","INVALID_AUDIO","RAW_PEAK_UNSAFE","SATURATED_PEAKS",
-               "PCM_HEADROOM","MEASURED_STORY_DURATION","VOCODER_LIMIT_CHANGED"}
+               "PCM_HEADROOM","MEASURED_STORY_DURATION","VOCODER_LIMIT_CHANGED","ALTERNATE_TURN_COVERAGE"}
         code=str(exc) if isinstance(exc,ValueError) and (str(exc) in known or re.fullmatch(r"MANUAL_ROW_(?:FIELDS_[0-9]+_[0-9]+|LABEL_OR_TEXT_[0-9]+|HINDI_[0-9]+)",str(exc))) else type(exc).__name__
         phase=a.stage
         if a.stage=="generate" and (a.folder/"phase.txt").is_file():

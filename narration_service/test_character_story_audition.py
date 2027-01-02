@@ -59,3 +59,21 @@ class CharacterStoryTests(unittest.TestCase):
             parse_story(raw.replace("a|suspicion|","a|",1))
         with self.assertRaisesRegex(ValueError,"MANUAL_ROW_LABEL_OR_TEXT_2"):
             parse_story(raw.replace("a|suspicion|","a|unknown|",1))
+
+    def test_alternate_covers_only_b_turns(self):
+        turns=parse_story(self.fixture())
+        with TemporaryDirectory() as folder:
+            root=Path(folder)
+            with self.assertRaisesRegex(ValueError,"ALTERNATE_TURN_COVERAGE"):
+                generate(turns,root,root,alternate_b={})
+            audio=[.2*math.sin(2*math.pi*173.3*i/24000) for i in range(72000)]
+            actor=Mock(return_value=audio)
+            def fake_write(wav,path,gain):
+                with wave.open(str(path),"wb") as w:
+                    w.setparams((1,2,24000,0,"NONE","not compressed"))
+                    w.writeframes(b"".join(struct.pack("<h",round(v*gain*32767)) for v in wav))
+            alternate={i:audio for i,t in enumerate(turns) if t["who"]=="b"}
+            generate(turns,root,root,narrator_loader=Mock(),narrator_render=Mock(return_value=audio),
+                     character_loader=Mock(),character_render=actor,write=fake_write,alternate_b=alternate)
+            self.assertEqual([c.args[1] for c in actor.call_args_list],[t for t in turns if t["who"]=="a"])
+            self.assertTrue((root/"character_story.wav").is_file())
