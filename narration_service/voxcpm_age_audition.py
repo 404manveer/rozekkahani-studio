@@ -6,6 +6,11 @@ from pathlib import Path
 import re
 import sys
 
+from narration_service.voxcpm_waveform import TARGET, audit_samples, validate_pcm
+
+INFERENCE_TIMESTEPS = 24
+CFG_VALUE = 1.6
+
 REPO = "openbmb/VoxCPM2"
 REVISION_PREFIX = "7936080"
 FILES = ("config.json","model.safetensors","audiovae.pth","tokenizer.json",
@@ -61,19 +66,23 @@ def synthesize(folder,source,destination):
         model=VoxCPM.from_pretrained(str(folder),device="cpu",optimize=False,load_denoiser=False,local_files_only=True)
         sr=int(model.tts_model.sample_rate)
         if sr!=48000: raise ValueError("AGE_SAMPLE_RATE")
+        # Preserve the stock full-size decoder, but verify its actual precision.
+        decoder_dtypes={p.dtype for p in model.tts_model.audio_vae.parameters() if p.is_floating_point()}
+        if decoder_dtypes != {torch.float32}: raise ValueError("AGE_DECODER_PRECISION")
         clips=[]
+        metrics=[]
         for i,row in enumerate(rows):
             torch.manual_seed(42+i)
-            wav=np.asarray(model.generate(text="("+PROFILES[row["role"]]+")"+row["text"],cfg_value=2.0,inference_timesteps=10),dtype=np.float32)
-            if wav.ndim!=1 or not sr*.4<=len(wav)<=sr*30 or not np.isfinite(wav).all():
-                raise ValueError("AGE_INVALID_WAVE")
-            peak=float(np.max(np.abs(wav)))
-            if peak<.01 or np.mean(np.abs(wav)>=.999)>.001: raise ValueError("AGE_SILENT_OR_CLIPPED")
+            wav=np.asarray(model.generate(text="("+PROFILES[row["role"]]+")"+row["text"],cfg_value=CFG_VALUE,inference_timesteps=INFERENCE_TIMESTEPS),dtype=np.float32)
+            if wav.ndim!=1: raise ValueError("AGE_INVALID_WAVE")
+            metrics.append({"role":row["role"],**audit_samples(wav,sr)})
             clips.append(wav)
         peak=max(float(np.max(np.abs(x))) for x in clips)
-        out=np.concatenate([clips[0],np.zeros(round(.16*sr),np.float32),clips[1]])*min(1,.707/peak)
+        out=np.concatenate([clips[0],np.zeros(round(.16*sr),np.float32),clips[1]])*min(1,TARGET/peak)
         sf.write(str(destination),out,sr,subtype="PCM_24")
-    print("Two age-designed dialogue turns generated at native 48 kHz.")
+        delivered=validate_pcm(destination,len(out))
+        destination.with_suffix(".qa.json").write_text(json.dumps({"inference_timesteps":INFERENCE_TIMESTEPS,"cfg_value":CFG_VALUE,"decoder":"float32","raw_turns":metrics,"delivered":delivered,"perceptual_quality":"UNVERIFIED"},indent=2),encoding="utf8")
+    print("High-detail native 48 kHz dialogue passed signal checks; listening remains unverified.")
 
 def main():
     p=argparse.ArgumentParser()

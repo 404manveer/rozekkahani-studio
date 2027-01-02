@@ -4,5 +4,5 @@ RUN python -m pip install --no-cache-dir torch==2.8.0 torchaudio==2.8.0 --index-
 RUN python -m pip install --no-cache-dir voxcpm==2.0.3 soundfile
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
-COPY voxcpm_age_audition.py /app/voxcpm_age_audition.py
-ENTRYPOINT ["python","/app/voxcpm_age_audition.py"]
+COPY voxcpm_age_audition.py voxcpm_waveform.py /app/narration_service/
+ENTRYPOINT ["python","-m","narration_service.voxcpm_age_audition"]

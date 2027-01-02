@@ -12,7 +12,7 @@ jobs:
   audition:
     if: github.ref == 'refs/heads/experiment/character-dialogue-v1'
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v5
         with:
@@ -28,7 +28,7 @@ jobs:
           set -euo pipefail
           umask 077
           mkdir -p "$RUNNER_TEMP/age-source" "$RUNNER_TEMP/age-output" "$RUNNER_TEMP/age-model"
-          python -m unittest narration_service.test_voxcpm_age_audition -q
+          python -m unittest narration_service.test_voxcpm_age_audition narration_service.test_voxcpm_waveform -q
           python -m narration_service.voxcpm_age_audition source "$RUNNER_TEMP/age-source/turns.json"
       - name: Build CPU runtime without secrets
         id: setup
@@ -37,7 +37,7 @@ jobs:
           set -euo pipefail
           CTX="$RUNNER_TEMP/age-build"
           mkdir -p "$CTX"
-          cp narration_service/voxcpm_age_audition.py "$CTX/"
+          cp narration_service/voxcpm_age_audition.py narration_service/voxcpm_waveform.py "$CTX/"
           cp narration_service/voxcpm_age.Dockerfile "$CTX/Dockerfile"
           docker build -t "studio-age-voice:$GITHUB_RUN_ID" "$CTX"
       - name: Download pinned public model without private data
@@ -50,7 +50,7 @@ jobs:
             -v "$RUNNER_TEMP/age-model:/model" "studio-age-voice:$GITHUB_RUN_ID" download /model
       - name: Generate child and mother with native age control
         id: synthesis
-        timeout-minutes: 25
+        timeout-minutes: 35
         run: |
           set -euo pipefail
           docker run --rm --network none --read-only --user "$(id -u):$(id -g)" --cap-drop=ALL --security-opt=no-new-privileges \
@@ -69,7 +69,11 @@ jobs:
           set -euo pipefail
           curl -fsS --max-time 90 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" \
             -F "chat_id=$OWNER_CHAT_ID" -F "document=@$RUNNER_TEMP/age-output/dialogue.wav" \
-            --form-string "caption=Private VoxCPM2 age-designed audition: Meera (child) and Maa (adult) in their original dialogue order. Please judge age, clarity, natural delivery and contrast. No pitch shift, no post." | jq -e '.ok == true' >/dev/null
+            --form-string "caption=Private VoxCPM2 high-detail retry: Meera and Maa, same dialogue. 24 steps, 1.6 guidance, native 48 kHz, verified FP32 decoder. Signal checks passed; please judge whether distortion remains. No post." | jq -e '.ok == true' >/dev/null
+          test -f "$RUNNER_TEMP/age-output/dialogue.qa.json" && test ! -L "$RUNNER_TEMP/age-output/dialogue.qa.json"
+          curl -fsS --max-time 30 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" \
+            -F "chat_id=$OWNER_CHAT_ID" -F "document=@$RUNNER_TEMP/age-output/dialogue.qa.json" \
+            --form-string "caption=Private waveform diagnostics; perceptual quality is still unverified." | jq -e '.ok == true' >/dev/null
       - name: Report hold privately
         if: failure() && !cancelled()
         env:

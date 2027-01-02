@@ -5,3 +5,5 @@
 - Critical UNVERIFIED -> mark 'human review required' in the Telegram preview. FAIL on a mandatory check -> do not offer Post.
 
 - For the private anchored profile, measure actual character-position stability across the shot, not a minimum whole-body motion threshold. Report blink and secondary motion UNVERIFIED until directly observed; retain all other checks.
+
+- Private voice audition: validate raw speech for repeated flattened peaks (also below full scale) and read back encoded headroom and length. A valid WAV and good signal metrics do not certify intelligibility, timbre or naturalness. Those remain UNVERIFIED until listening.
