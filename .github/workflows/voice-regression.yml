@@ -1,0 +1,24 @@
+name: Approved voice regression
+on:
+  pull_request:
+    paths: ['narration_service/**', 'mystery/narration_timing.py', 'mystery/studio_migrations/0006_morning_preview.sql', '.github/workflows/private-mixed-engine.yml', '.github/workflows/voice-regression.yml']
+  push:
+    branches: [main]
+    paths: ['narration_service/**', '.github/workflows/private-mixed-engine.yml']
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Voice contract tests, no secrets or model downloads
+        run: |
+          python -m unittest narration_service.test_morning_checkpoint narration_service.test_morning_dialogue narration_service.test_mithi_character_audition narration_service.test_character_story_audition narration_service.test_kitten_audio_quality narration_service.test_kitten_ternary_audition narration_service.test_kitten_ternary_story -q
+          python -m unittest narration_service.test_multi_engine_audition -q
