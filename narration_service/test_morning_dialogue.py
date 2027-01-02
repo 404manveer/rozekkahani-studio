@@ -4,7 +4,7 @@ import tempfile
 import unittest
 import wave
 
-from narration_service.morning_dialogue import prepare, attach
+from narration_service.morning_dialogue import prepare, attach, decode_private_json
 from narration_service.character_story_audition import CAST, ALTERNATE_B
 
 def fixture():
@@ -40,6 +40,13 @@ class MorningDialogueTests(unittest.TestCase):
             (f/"timing.json").write_text(json.dumps(dict(voices=dict(CAST,b=ALTERNATE_B),turns=timing)))
             with self.assertRaisesRegex(ValueError,"MORNING_DIALOGUE_TIMELINE"): attach(f,out)
 
+    def test_mobile_wrappers_preserve_data(self):
+        source=fixture()
+        raw=json.dumps(source,ensure_ascii=False)
+        for supplied in (" \ufeff "+raw,"\x60\x60\x60json\n"+raw+"\n\x60\x60\x60",json.dumps(raw)):
+            self.assertEqual(decode_private_json(supplied),source)
+        with self.assertRaisesRegex(ValueError,"MORNING_DIALOGUE_JSON_LINE_1_COLUMN_"):
+            decode_private_json("invalid")
     def test_speaker_must_be_visible(self):
         d=fixture(); d["turns"][1]["cast"]=["b"]
         with tempfile.TemporaryDirectory() as p:
