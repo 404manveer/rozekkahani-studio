@@ -38,7 +38,8 @@ def main():
     ap.add_argument("--force-mode", choices=["camera", "slideshow"], default=None, help="testing: skip animation")
     A = ap.parse_args(); T0 = time.time(); timing = {}
     story = json.load(open(A.story)); sdir = os.path.dirname(os.path.abspath(A.story))
-    safe = story.get("preview_quality") == "tight-v1"
+    anchored = story.get("motion_style") == "anchored-v1"
+    safe = anchored or story.get("preview_quality") == "tight-v1"
     if safe:
         from narration_timing import LEAD_FIRST, LEAD, TAIL, TR, span_seconds, safe_keys
     else:
@@ -105,7 +106,7 @@ def main():
         chars = m["chars"] if m else []; K = camera.keys(W, H, chars, t0, t1, i)
         tr = s.get("transition") or (trans[i % len(trans)] if isinstance(trans, list) else compose.TRANS[i % 4])
         if safe: K, tr = safe_keys(W,H,t0,t1), "fade"
-        ps = dict(safe_framing=safe, i=i, t0=t0, t1=t1, W=W, H=H, keys=K, trans_out=tr, mode="animated" if chars else "camera", meta=m, dir=d, img=img, layers=[], fails=[])
+        ps = dict(safe_framing=safe, anchored=anchored, i=i, t0=t0, t1=t1, W=W, H=H, keys=K, trans_out=tr, mode="animated" if chars else "camera", meta=m, dir=d, img=img, layers=[], fails=[])
         if s.get("outro"):
             od = os.path.join(HERE, "assets", "outro"); ps["overlays"] = [dict(src=os.path.relpath(shutil.copy(os.path.join(od, n), os.path.join(adir, "outro_" + n)), rdir), x=x, y=y, w=w, h=h, t=tt, pop=pop, rise=rise)
                 for n, x, y, w, h, tt, pop, rise in OUTRO_LAYOUT]
@@ -115,7 +116,7 @@ def main():
         for c in chars:
             outv = os.path.join(adir, f"s{i:02d}_{c['id']}.webm")
             cfg = dict(layer=os.path.join(d, c["id"] + ".png"), out=outv, seconds=round(t1 - t0, 3), fps=fps, upscale=float(story.get("upscale", 1.5)),
-                       cpu_used=4, breathe=c["breathe"], blink=c["blink"], rotate=[dict(r) for r in c["rotate"]], qa_heads=[c["head"]] if "head" in c else [])
+                       cpu_used=4, qa_heads=[c["head"]] if "head" in c else [], **compose.layer_controls(c, anchored))
             for r in cfg["rotate"]:
                 if r.pop("hold_env", False): dd = t1 - t0; r["env"] = [0.25 * dd, 0.35 * dd, 0.7 * dd, 0.8 * dd]
             jobs.append((i, c, cfg))
@@ -127,10 +128,10 @@ def main():
     for (i, c, cfg), (outv, place, q, dt) in zip(jobs, res):
         ps = plan_shots[i]; layer_times.append(round(dt, 1))
         others = [o for o in ps["meta"]["chars"] if o is not c]; approach = 0
-        if c["kind"] != "human" and others:          # a non-human character steps toward the nearest other character (as the puppy did in 3B)
+        if not anchored and c["kind"] != "human" and others:          # a non-human character steps toward the nearest other character (as the puppy did in 3B)
             cx = (c["box"][0] + c["box"][2]) / 2; ox = min(((o["box"][0] + o["box"][2]) / 2 for o in others), key=lambda v: abs(v - cx))
             approach = round(max(-95, min(95, 0.25 * (ox - cx))))
-        ps["layers"].append(dict(src=os.path.relpath(outv, rdir), place=place, kind=c["kind"], hop=c["kind"] != "human", approach=approach, qa=q))
+        ps["layers"].append(dict(src=os.path.relpath(outv, rdir), place=place, kind=c["kind"], hop=not anchored and c["kind"] != "human", approach=approach, qa=q))
     timing["layers_s"] = round(time.time() - t, 1); timing["layer_each_s"] = layer_times
     # ---- 4. checks
     for ps in plan_shots:
@@ -144,7 +145,7 @@ def main():
                                                       os.path.join(adir, f"plate{ps['i']:02d}.png")), rdir)
             if not safe and ps["mode"] == "camera" and ps["meta"] is None: ps["keys"] = camera.keys(ps["W"], ps["H"], [], ps["t0"], ps["t1"], ps["i"])
     failed = sum(1 for ps in plan_shots if ps["fails"])
-    report = dict(story=A.story, seconds=total, tts_speed=speed, shots=[], timing=timing)
+    report = dict(story=A.story, motion_style="anchored-v1" if anchored else "legacy", seconds=total, tts_speed=speed, shots=[], timing=timing)
     mode = "slideshow" if (failed > len(plan_shots) / 2 or A.force_mode == "slideshow") else "3d"
     t = time.time()
     if mode == "3d":

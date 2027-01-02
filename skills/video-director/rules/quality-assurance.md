@@ -3,3 +3,5 @@
 - Every result: PASS (verified) / FAIL (confirmed defect) / UNVERIFIED (tools cannot confirm).
 - Config is not proof: 'tail_wag: true' proves nothing; qa_video measures motion in the rendered frames.
 - Critical UNVERIFIED -> mark 'human review required' in the Telegram preview. FAIL on a mandatory check -> do not offer Post.
+
+- For the private anchored profile, measure actual character-position stability across the shot, not a minimum whole-body motion threshold. Report blink and secondary motion UNVERIFIED until directly observed; retain all other checks.

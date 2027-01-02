@@ -20,6 +20,12 @@ CSS = """ * { margin:0; padding:0; box-sizing:border-box; }
    background:radial-gradient(circle, rgba(255,240,140,.9), rgba(255,200,60,.35) 40%, rgba(255,180,40,0) 70%); mix-blend-mode:screen; }
  .vignette { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,.45) 100%); }
  #flash { position:absolute; inset:0; background:radial-gradient(circle at 50% 40%, #fff8dc, #ffd47a 45%, #ffb347 100%); opacity:0; z-index:50; }"""
+def layer_controls(character, anchored=False):
+    """The anchored profile preserves eye rigs only; no guessed hair or cloth anchors."""
+    return dict(breathe=[] if anchored else character["breathe"],
+                blink=character["blink"],
+                rotate=[] if anchored else [dict(r) for r in character["rotate"]])
+
 def build(shots, total, out_html, audio=(), fps=30):
     """shots: list of dict(name, t0, t1, W, H, plate, layers=[dict(src, place, kind, hop, approach)], keys, mode, trans_out, focus_px)."""
     sc, js = [], []
@@ -48,8 +54,8 @@ def build(shots, total, out_html, audio=(), fps=30):
     </div>
     <div class="vignette"></div>{ovl}
   </div>''')
-        moves = [dict(j=j, hop=L.get("hop", False), dx=L.get("approach", 0)) for j, L in enumerate(s["layers"])] if s["mode"] == "animated" else []
-        js.append(f'segment({i}, {s["t0"]}, {s["t1"]}, {json.dumps(s["keys"])}, {json.dumps(moves)}, {W}, {H}, {json.dumps(s.get("safe_framing", False))});')
+        moves = [dict(j=j, hop=L.get("hop", False), dx=L.get("approach", 0)) for j, L in enumerate(s["layers"])] if s["mode"] == "animated" and not s.get("anchored") else []
+        js.append(f'segment({i}, {s["t0"]}, {s["t1"]}, {json.dumps(s["keys"])}, {json.dumps(moves)}, {W}, {H}, {json.dumps(s.get("safe_framing", False))}, {json.dumps(s.get("anchored", False))});')
     tr = [(s["trans_out"], round(shots[i + 1]["t0"], 3), round(s["t1"], 3)) for i, s in enumerate(shots[:-1])]
     # no whoosh / chime: scene changes are silent (owner request, 2026-12-23)
     sfx = ""
@@ -82,7 +88,7 @@ def build(shots, total, out_html, audio=(), fps=30):
      tl.fromTo(d, {{ y: 0, x: 0, opacity: 0 }}, {{ y: -(100 + rnd()*180), x: (rnd()-0.5)*90, opacity: 0.3 + rnd()*0.5, duration: t1 - t0, ease: "none" }}, t0);
    }}
  }}
- function segment(i, t0, t1, K, moves, W, H, safe) {{
+ function segment(i, t0, t1, K, moves, W, H, safe, anchored) {{
    const d = t1 - t0, side = i % 2 ? 1 : -1;
    if (!safe) tl.fromTo("#R" + i, {{ rotationY: 2.5 * side, rotationX: 1, z: 0 }}, {{ rotationY: -2 * side, rotationX: -0.8, z: 110, duration: d, ease: "sine.inOut" }}, t0);
    cam("#C" + i, K); cam("#CP" + i, K);
@@ -101,7 +107,7 @@ def build(shots, total, out_html, audio=(), fps=30):
        tl.to(pw, {{ y: -5, duration: 0.9, ease: "sine.inOut", yoyo: true, repeat: Math.max(1, Math.floor(d / 0.9) - 1) }}, t0);
      }}
    }});
-   motes("M" + i, 24, [80, 100, 1000, 1500], t0, t1);
+   if (!anchored) motes("M" + i, 24, [80, 100, 1000, 1500], t0, t1);
  }}
  {" ".join(js)}
  const T = {json.dumps(tr)};

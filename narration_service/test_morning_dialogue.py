@@ -6,6 +6,7 @@ import wave
 
 from narration_service.morning_dialogue import prepare, attach, decode_private_json
 from narration_service.character_story_audition import CAST, ALTERNATE_B
+from engine_patch.compose import build, layer_controls
 
 def fixture():
     # Non-narrative repeated Hindi tokens only; no saved stories.
@@ -34,11 +35,27 @@ class MorningDialogueTests(unittest.TestCase):
             story=json.loads((out/"story.json").read_text())
             self.assertEqual(story["tts"],"none")
             self.assertEqual(story["speed"],1.0)
+            self.assertEqual(story["motion_style"],"anchored-v1")
             self.assertEqual([s["text"] for s in story["shots"]],[t["text"] for t in turns])
             self.assertTrue(all((out/s["audio"]).is_file() for s in story["shots"]))
             timing[1]["who"]="b"
             (f/"timing.json").write_text(json.dumps(dict(voices=dict(CAST,b=ALTERNATE_B),turns=timing)))
             with self.assertRaisesRegex(ValueError,"MORNING_DIALOGUE_TIMELINE"): attach(f,out)
+
+    def test_anchored_profile_keeps_eye_rig_and_removes_global_motion(self):
+        c = dict(breathe=[{"amount": .02}], blink=[{"eye": [.2,.3]}], rotate=[{"rigid": True}])
+        self.assertEqual(layer_controls(c, True), dict(breathe=[], blink=c["blink"], rotate=[]))
+        self.assertEqual(layer_controls(c), c)
+        shot = dict(t0=0,t1=3,W=1080,H=1920,plate="plate.png",mode="animated",trans_out="fade",
+                    safe_framing=True,anchored=True,keys=[dict(t=0,fx=540,fy=960,S=1),dict(t=3,fx=540,fy=960,S=1)],
+                    layers=[dict(src="layer.webm",place=dict(x=10,y=20,w=100,h=150),hop=True,approach=95)])
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/"index.html"
+            build([shot],3,str(path))
+            self.assertIn('], [], 1080, 1920, true, true);',path.read_text())
+            shot["anchored"]=False
+            build([shot],3,str(path))
+            self.assertIn('"dx": 95',path.read_text())
 
     def test_mobile_wrappers_preserve_data(self):
         source=fixture()

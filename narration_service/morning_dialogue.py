@@ -112,7 +112,7 @@ def attach(folder, out):
         shutil.copyfile(p,dest)
         shots.append(dict(image=f"scene_{i:02d}.jpg",audio=f"dialogue/{p.name}",text=turn["text"],speaker=turn["who"],mood=turn["mood"]))
     story=dict(title=seo["title"],tts="none",lang="hi",speed=1.0,max_seconds=90,fps=30,
-               transitions="auto",preview_quality="tight-v1",shots=shots)
+               transitions="auto",preview_quality="tight-v1",motion_style="anchored-v1",shots=shots)
     (out/"story.json").write_text(json.dumps(story,ensure_ascii=False),encoding="utf8")
 
 def main():

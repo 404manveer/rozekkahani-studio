@@ -94,9 +94,30 @@ def load_rigs(work, shot):
         if os.path.basename(m["image"]) == img or hashlib.sha256(open(m["image"], "rb").read()).hexdigest()[:16] == os.path.basename(os.path.dirname(p)):
             if os.path.basename(m["image"]) == img: return m, os.path.dirname(p)
     return None, None
+def anchored_displacement(clip, mask):
+    """Track textured features from the first frame, not summed frame-to-frame noise.
+    Return maximum median displacement in downscaled pixels, or None without evidence.
+    Local blink motion should not move most features in a character box.
+    """
+    if clip is None or len(clip) < 6 or mask.shape != clip[0].shape or np.count_nonzero(mask)<144:
+        return None
+    p = cv2.goodFeaturesToTrack(clip[0], maxCorners=80, qualityLevel=.02, minDistance=4, mask=mask)
+    if p is None or len(p) < 10:
+        return None
+    displacement = []
+    for f in clip[1:]:
+        q, status, _ = cv2.calcOpticalFlowPyrLK(clip[0], f, p, None)
+        if q is None or status is None:
+            continue
+        valid = status.ravel().astype(bool)
+        if valid.sum() < max(10, .7*len(p)):
+            continue
+        displacement.append(float(np.median(np.linalg.norm(q[valid,0]-p[valid,0],axis=1))))
+    return max(displacement) if len(displacement) >= .7*(len(clip)-1) else None
+
 def main():
     mp4, rep_p, work = sys.argv[1:4]; outdir = sys.argv[sys.argv.index("--outdir") + 1] if "--outdir" in sys.argv else "qa"; os.makedirs(outdir, exist_ok=True)
-    rep = json.load(open(rep_p)); shots = rep["shots"]
+    rep = json.load(open(rep_p)); shots = rep["shots"]; anchored = rep.get("motion_style") == "anchored-v1"
     # ---- 1. technical
     dur, w, h, fps, has_audio = probe(mp4)
     add("resolution 1080x1920", PASS if (w, h) == (1080, 1920) else FAIL, f"{w}x{h}")
@@ -123,14 +144,37 @@ def main():
             nm = f'{c["id"]} ({c["kind"]}, {c["src"]})'
             if c["kind"] in ("animal", "human"):
                 add("blink rig", PASS if c["blink"] else FAIL, f"{nm}: {len(c['blink'])} eye(s) configured", s["shot"] + 1, t0)
-            if c["kind"] == "animal":
+            if c["kind"] == "animal" and not anchored:
                 tail = [r for r in c["rotate"] if "ellipse" not in r and r.get("period", 9) < 1]
                 add("tail rig", PASS if tail else FAIL, f"{nm}: tail motion configured" if tail else f"{nm}: no tail motion configured", s["shot"] + 1, t0)
             a = cv2.imread(os.path.join(d, c["id"] + ".png"), cv2.IMREAD_UNCHANGED)[..., 3]
             core = cv2.erode((a > 128).astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
             share = float((a[core] > 235).mean()) if core.any() else 0.0
             add("character solid (opaque)", PASS if share > 0.97 else FAIL, f"{nm}: {share:.1%} of the inside is fully opaque", s["shot"] + 1, t0)
-        if s["mode"] != "animated" or "keys" not in s: continue
+        if s["mode"] != "animated" or "keys" not in s:
+            if anchored:
+                add("anchored character movement", UNV, "animation fallback; check the actual shot", s["shot"] + 1, t0)
+            continue
+        if anchored:
+            # Exclude the 120 ms fades and evaluate the whole interior, not a two-second slice.
+            start, end = t0 + .15, t1 - .15
+            clip = gray_clip(mp4, start, end-start, 10, 360, 640) if end > start else None
+            k = key_at(s["keys"], start)
+            for c in meta["chars"]:
+                # Track the character silhouette, not stationary background in its bounding box.
+                rgba = cv2.imread(os.path.join(d,c["id"]+".png"),cv2.IMREAD_UNCHANGED)
+                if rgba is None or rgba.ndim!=3 or rgba.shape[2]!=4:
+                    drift = None
+                else:
+                    scale=k["S"]/3
+                    M=np.float32([[scale,0,180-k["fx"]*scale],[0,scale,320-k["fy"]*scale]])
+                    mask=cv2.warpAffine((rgba[...,3]>230).astype(np.uint8)*255,M,(360,640),flags=cv2.INTER_NEAREST)
+                    mask=cv2.erode(mask,np.ones((5,5),np.uint8))
+                    drift=anchored_displacement(clip,mask)
+                add("anchored character stability", UNV if drift is None else PASS if drift <= 2.0 else FAIL,
+                    "insufficient tracked features" if drift is None else f"{c['id']}: max median displacement {drift:.2f}px at 360px width (limit 2px)",s["shot"]+1,start)
+                add("natural eye and secondary movement", UNV, "blink and local hair/clothing require visual inspection; no guessed secondary regions",s["shot"]+1,start)
+            continue
         # measured motion: compare movement inside the character box with the camera's movement (flow, camera fitted as one affine move)
         W0, H0, sc = 360, 640, 360 / 1080
         mid = (t0 + t1) / 2 - 1.0; clip = gray_clip(mp4, max(mid, t0 + 1.0), 2.0, 15, W0, H0)
