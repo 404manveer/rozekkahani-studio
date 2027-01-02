@@ -144,6 +144,11 @@ jobs:
           STUDIO_D1_TOKEN: ${{ secrets.STUDIO_D1_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
         run: python -m narration_service.morning_checkpoint save audio "$RUNNER_TEMP/character-story" out
+      # The pinned voice models use 3.11 in their isolated venv; the existing
+      # morning renderer lock targets Python 3.13 (contourpy >= 3.12).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -237,6 +242,7 @@ jobs:
           key: roz-engine-v1-${{ hashFiles('engine2.zip') }}
 
       - name: Install engine
+        id: engine_install
         working-directory: engine
         run: |
           pip install -q -r requirements.lock.txt
@@ -305,6 +311,7 @@ jobs:
           HANDOFF: ${{ steps.handoff.outcome }}
           PICTURES: ${{ steps.pictures.outcome }}
           GATE: ${{ steps.image_gate.outcome }}
+          ENGINE: ${{ steps.engine_install.outcome }}
           RENDER: ${{ steps.render.outcome }}
           OUTRO: ${{ steps.outro.outcome }}
           QA: ${{ steps.qa.outcome }}
@@ -312,12 +319,12 @@ jobs:
           DELIVERY: ${{ steps.deliver.outcome }}
         run: |
           DETAIL=""
-          if [ -s out/needs_human.json ]; then
+          if [[ "$GATE" == failure && -s out/needs_human.json ]]; then
             DETAIL=$(jq -c '[.[]|{shot,status,checks:[.items[]|{id,status}]}]' out/needs_human.json | cut -c1-1400)
           elif [ -s "$RUNNER_TEMP/character-story/status.txt" ]; then
             DETAIL=$(cat "$RUNNER_TEMP/character-story/status.txt")
           fi
-          curl -fsS --max-time 30 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" -F "chat_id=$OWNER_CHAT_ID" --form-string "text=Private morning dialogue reel held: source=$SOURCE, audio_cache=$AUDIO_CACHE, image_cache=$IMAGE_CACHE, setup=$SETUP, alternate=$ALT, speech=$AUDIO, handoff=$HANDOFF, pictures=$PICTURES, gate=$GATE, render=$RENDER, outro=$OUTRO, QA=$QA, SEO=$SEO, delivery=$DELIVERY. $DETAIL. No public post." > /dev/null
+          curl -fsS --max-time 30 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" -F "chat_id=$OWNER_CHAT_ID" --form-string "text=Private morning dialogue reel held: source=$SOURCE, audio_cache=$AUDIO_CACHE, image_cache=$IMAGE_CACHE, setup=$SETUP, alternate=$ALT, speech=$AUDIO, handoff=$HANDOFF, pictures=$PICTURES, gate=$GATE, engine=$ENGINE, render=$RENDER, outro=$OUTRO, QA=$QA, SEO=$SEO, delivery=$DELIVERY. $DETAIL. No public post." > /dev/null
           if [[ -s out/image_check.json && "$GATE" == failure ]]; then
             curl -fsS --max-time 60 -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F "chat_id=$OWNER_CHAT_ID" -F "document=@out/image_check.json" --form-string "caption=Private full picture QA: check IDs, model notes and exact failures." > /dev/null
             while read -r shot status; do
